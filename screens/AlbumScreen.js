@@ -238,6 +238,12 @@ function AlbumScreen({ route, navigation }) {
   }
 
   const getUserRating = () => {
+    // Use the cached user rating for albums in collection
+    const userRating = CollectionManager.getUserRating(album);
+    if (userRating) {
+      return userRating.note > 0 ? userRating.note : null;
+    }
+    // Otherwise, look for it in the album comments
     let rate = -1;
     comments.forEach(entry => {
       if (entry.username == global.login) {
