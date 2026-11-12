@@ -30,6 +30,7 @@ import { Dimensions, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Helpers from '../api/Helpers';
 import NetInfo from "@react-native-community/netinfo";
+import * as AuthManager from './AuthManager';
 
 
 // Defined global parameters that are saved/restored
@@ -46,8 +47,6 @@ let globs = [
   ['localTimestamp',         null],
   ['login',                  null],
   ['openCollection',         false],
-  ['passwd',                 null],
-  ['token',                  null],
   ['retractableButtons',     false],
   ['showBDovoreIds',         false],
   ['showConnectionMessages', false],
@@ -138,7 +137,7 @@ class CSettingsManager {
     globs.forEach(v => initialValues[v[0]] = global[v[0]]);
 
     // Fetched saved values for each global variable
-    AsyncStorage.multiGet(globs.map(v => v[0])).then(response => {
+    AsyncStorage.multiGet(globs.map(v => v[0])).then(async response => {
       const setKey = (name, value) => {
         // A value set while settings were loading (e.g. collectionFetched reset
         // after a database reset) is more recent than the stored one: keep it.
@@ -158,6 +157,7 @@ class CSettingsManager {
       });
       this.notifyGridSize();
       this.notifyGridMode();
+      await AuthManager.initialize();
       global.settingsLoaded = true;
     }).catch(() => {
       global.settingsLoaded = true;
@@ -171,7 +171,7 @@ class CSettingsManager {
       global.connectionType = state.type;
       global.isConnected = state.isConnected != null ? state.isConnected : state.isInternetReachable;
       //console.debug('Global connection state: ' + global.isConnected);
-      if (showConnectionMessages) {
+      if (global.showConnectionMessages) {
         Helpers.showToast(false, 'Connexion ' + state.type + (state.isConnected ? ' activée' : ' désactivée'));
       }
     }
