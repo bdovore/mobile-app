@@ -27,7 +27,8 @@
  */
 
 import React, { useCallback, useState, useEffect } from 'react';
-import { ActivityIndicator, FlatList, Linking, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, FlatList, Linking, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Button, ListItem } from 'react-native-elements';
 
 import { AchatSponsorIcon } from '../components/AchatSponsorIcon';
@@ -241,23 +242,36 @@ function AlbumScreen({ route, navigation }) {
     }
   }
 
-  const onSavePurchaseDate = () => {
+  // date: Date object selected in the calendar
+  const onSavePurchaseDate = (date) => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     const prevDate = colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '';
-    const isoDate = Helpers.frenchDateToISO(purchaseDate);
-    if (!isoDate) {
-      Helpers.showToast(true, "Date d'achat invalide", 'Format attendu : JJ/MM/AAAA', 2000);
-      setPurchaseDate(prevDate ? Helpers.convertDate(prevDate) : '');
-      return;
-    }
+    const isoDate = Helpers.dateToISO(date);
     if (isoDate != prevDate) {
       if (!Helpers.checkConnection()) { return; }
+      setPurchaseDate(isoDate);
       setSavingBit('purchaseDate', true);
       CollectionManager.setAlbumPurchaseDate(album, isoDate, (result) => {
         setSavingBit('purchaseDate', false);
-        if (result.error) { setPurchaseDate(prevDate ? Helpers.convertDate(prevDate) : ''); }
+        if (result.error) { setPurchaseDate(prevDate); }
       });
     }
+  }
+
+  const onPurchaseDateChange = (event, date) => {
+    if (date) {
+      onSavePurchaseDate(date);
+    }
+  }
+
+  // Android: open the native calendar dialog
+  const onShowPurchaseDatePicker = () => {
+    DateTimePickerAndroid.open({
+      value: Helpers.isoToDate(purchaseDate),
+      mode: 'date',
+      maximumDate: new Date(),
+      onValueChange: onPurchaseDateChange,
+    });
   }
 
   const onSavePrice = () => {
@@ -380,7 +394,7 @@ function AlbumScreen({ route, navigation }) {
       setBorrower(colAlb.NOM_PRET);
       setBorrowerEmail(colAlb.EMAIL_PRET);
       setComment(colAlb.comment);
-      setPurchaseDate(colAlb.DATE_ACHAT ? Helpers.dateToString(colAlb.DATE_ACHAT) : '');
+      setPurchaseDate(colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '');
       setPrice(Helpers.priceToString(colAlb.cote));
     }
   }
@@ -506,20 +520,23 @@ function AlbumScreen({ route, navigation }) {
               <Text style={CommonStyles.defaultText}>Acheté le :</Text>
               {isSavingBit('purchaseDate') ?
                 <BitLoadingIndicator /> :
-                <TextInput multiline={false}
-                  placeholder='JJ/MM/AAAA'
-                  numberOfLines={1}
-                  editable
-                  maxLength={10}
-                  keyboardType='number-pad'
-                  textContentType='none'
-                  style={[CommonStyles.attributeTextInputStyle, { width: 95, marginLeft: 5, padding: 2, textAlignVertical: 'center', height: 20 }]}
-                  onChangeText={(text) => setPurchaseDate(Helpers.formatDateInput(text))}
-                  onEndEditing={onSavePurchaseDate}
-                  onSubmitEditing={onSavePurchaseDate}
-                  returnKeyType='done'
-                  value={purchaseDate}
-                  autoFocus={false} />}
+                (Platform.OS == 'ios' ?
+                  <DateTimePicker
+                    value={Helpers.isoToDate(purchaseDate)}
+                    mode='date'
+                    display='compact'
+                    locale='fr-FR'
+                    maximumDate={new Date()}
+                    themeVariant={global.isDarkMode ? 'dark' : 'light'}
+                    onValueChange={onPurchaseDateChange}
+                    style={{ marginLeft: 5 }} /> :
+                  <TouchableOpacity onPress={onShowPurchaseDatePicker} title="Date d'achat"
+                    style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 5 }}>
+                    <Text style={[CommonStyles.defaultText, CommonStyles.linkText]}>
+                      {purchaseDate ? Helpers.convertDate(purchaseDate) : 'JJ/MM/AAAA'}
+                    </Text>
+                    <Icon name='calendar' size={18} color={CommonStyles.markIconDisabled.color} style={{ marginLeft: 3 }} />
+                  </TouchableOpacity>)}
               <Text style={[CommonStyles.defaultText, { marginLeft: 10 }]}>Prix/cote :</Text>
               {isSavingBit('price') ?
                 <BitLoadingIndicator /> :

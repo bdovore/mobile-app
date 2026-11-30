@@ -432,24 +432,15 @@ export function dateToString(date) {
   return convertDate(date.substring(0, 10));
 }
 
-// Format raw user input as JJ/MM/AAAA while typing (digits only, slashes added automatically)
-export function formatDateInput(text) {
-  const digits = (text ?? '').replace(/\D/g, '').substring(0, 8);
-  if (digits.length <= 2) { return digits; }
-  if (digits.length <= 4) { return digits.substring(0, 2) + '/' + digits.substring(2); }
-  return digits.substring(0, 2) + '/' + digits.substring(2, 4) + '/' + digits.substring(4);
+// Convert a 'AAAA-MM-JJ[...]' string to a local Date object (today if invalid)
+export function isoToDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return m ? new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)) : new Date();
 }
 
-// Convert a 'JJ/MM/AAAA' date to 'AAAA-MM-JJ'. Returns null if the date is invalid.
-export function frenchDateToISO(text) {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((text ?? '').trim());
-  if (!m) { return null; }
-  const day = parseInt(m[1], 10), month = parseInt(m[2], 10), year = parseInt(m[3], 10);
-  const d = new Date(Date.UTC(year, month - 1, day));
-  if (year < 1900 || d.getUTCFullYear() != year || d.getUTCMonth() != month - 1 || d.getUTCDate() != day) {
-    return null;
-  }
-  return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+// Convert a local Date object to a 'AAAA-MM-JJ' string
+export function dateToISO(date) {
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 }
 
 // Convert a price stored by the server ('12.50') to a display string ('12,50'). Empty if no price.
