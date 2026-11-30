@@ -36,6 +36,7 @@ jest.mock('../api/APIManager', () => ({
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
   setAndSaveGlobal: jest.fn(),
+  saveTimestamp: jest.fn(),
 }));
 
 const CollectionManager = require('../api/CollectionManager').default;
@@ -54,7 +55,6 @@ describe('CollectionManager.fetchCollection', () => {
 
   beforeEach(() => {
     callback = jest.fn();
-    jest.spyOn(CollectionManager, 'clearDatabase').mockImplementation(() => {});
     jest.spyOn(CollectionManager, 'fetchSeries');
     jest.spyOn(CollectionManager, 'fetchAlbums');
     jest.spyOn(CollectionManager, 'fetchWishlist');
@@ -85,33 +85,27 @@ describe('CollectionManager.fetchCollection', () => {
     ]);
   });
 
-  it('aborts the next steps when fetching series fails', () => {
+  it('stops the sync when fetching series fails', () => {
     mockStep('fetchSeries', failed);
 
     CollectionManager.fetchCollection(null, callback);
 
     expect(CollectionManager.fetchAlbums).not.toHaveBeenCalled();
     expect(CollectionManager.fetchWishlist).not.toHaveBeenCalled();
-    const aborted = {items: [], error: failed.error, done: true};
-    expect(callback.mock.calls).toEqual([
-      [failed, 0],
-      [aborted, 1],
-      [aborted, 2],
-    ]);
+    // The caller stops waiting on the first error
+    expect(callback.mock.calls).toEqual([[failed, 0]]);
   });
 
-  it('aborts the wishlist when fetching albums fails', () => {
+  it('stops the sync when fetching albums fails', () => {
     mockStep('fetchSeries', ok);
     mockStep('fetchAlbums', failed);
 
     CollectionManager.fetchCollection(null, callback);
 
     expect(CollectionManager.fetchWishlist).not.toHaveBeenCalled();
-    const aborted = {items: [], error: failed.error, done: true};
     expect(callback.mock.calls).toEqual([
       [ok, 0],
       [failed, 1],
-      [aborted, 2],
     ]);
   });
 

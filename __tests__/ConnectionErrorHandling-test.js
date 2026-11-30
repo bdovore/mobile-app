@@ -385,15 +385,22 @@ describe('fetchJSON', () => {
     });
   });
 
-  it('reports multipage errors as done on the last page', async () => {
+  it('retries failed pages, then reports the error once all pages are done', async () => {
     server.dataResponses = [
       jsonResponse({nbTotal: 3, data: [1]}),
-      jsonResponse(null, 503),
       jsonResponse(null, 503),
     ];
     const callback = jest.fn();
     APIManager.fetchJSON('Album', null, callback, {}, true, true, 'nbTotal', 1);
     await flush();
+
+    // Each failing page is retried 3 times, once per second
+    for (let i = 0; i < 3; i++) {
+      expect(Helpers.showToast).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1000);
+      await flush();
+    }
+    expect(server.dataCalls).toHaveLength(1 + 2 * 4);
 
     const results = callback.mock.calls.map(call => call[0]);
     expect(results[0]).toEqual(
@@ -401,12 +408,20 @@ describe('fetchJSON', () => {
     );
     const errors = results.filter(r => r.error !== '');
     expect(errors).toHaveLength(2);
-    expect(errors.every(r => r.error === 'Erreur du serveur (HTTP 503).')).toBe(
-      true,
-    );
-    expect(errors.some(r => r.done)).toBe(true);
+    expect(
+      errors.every(r =>
+        r.error.startsWith('Erreur lors du téléchargement de la page'),
+      ),
+    ).toBe(true);
+    expect(results.map(r => r.done)).toEqual([false, false, true]);
     // Same error shown only once
     expect(Helpers.showToast).toHaveBeenCalledTimes(1);
+    expect(Helpers.showToast).toHaveBeenCalledWith(
+      true,
+      CONNECTION_ERROR,
+      'Erreur du serveur (HTTP 503).',
+      5000,
+    );
   });
 });
 

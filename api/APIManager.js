@@ -205,6 +205,21 @@ let reloginWaiters = null;
 let lastReloginFailure = { time: 0, error: '' };
 const RELOGIN_FAILURE_COOLDOWN = 30000;
 
+// After a successful relogin, close the login screen if it is currently shown.
+// Note: a relogin can also be triggered by a failed request (see fetchJSON);
+// in that case the current screen must not be closed.
+export function closeLoginScreenIfShown(navigation) {
+  let nav = navigation;
+  while (nav) {
+    const state = nav.getState ? nav.getState() : null;
+    if (state && state.routes && state.routes[state.index] && state.routes[state.index].name == 'Login') {
+      nav.goBack();
+      return;
+    }
+    nav = nav.getParent ? nav.getParent() : null;
+  }
+}
+
 // Login again with the saved credentials, then call the callback.
 // failCallback(error) is called if the login fails.
 export async function reloginBDovore(navigation, callback = null, failCallback = null) {
@@ -267,11 +282,7 @@ export async function reloginBDovore(navigation, callback = null, failCallback =
             notifyWaiters(null);
             try {
               callback();
-               if (navigation && navigation.canGoBack()) {  // si on a un navigator
-                  navigation.goBack();
-                } else if (navigation) {
-                  navigation.navigate('CoreTab');  // Solution de repli
-                }
+              closeLoginScreenIfShown(navigation);
             } catch (error) {
               console.debug(error);
             }
@@ -417,33 +428,48 @@ export async function fetchJSON(request, context, callback, params = {},
         // Get total number of items and compute number of pages to fetch
         let nbItems = (multipage && datamode) ? parseInt(json[multipageTotalField]) : null;
         let nbPages = (multipage && datamode) ? Math.ceil(nbItems / pageLength) : 1;
+        if (!(nbPages >= 1)) {
+          // Missing or invalid total: consider there is a single page
+          nbPages = 1;
+        }
         try {
           callback(formatResult(data, '', nbPages <= 1, nbItems));
         } catch (error) {
           console.debug(error);
         }
 
-        const loadPage = (page) => {
+        // Pages are fetched in parallel and may arrive in any order: the fetch
+        // is done only once all pages have been received (or have failed).
+        let nbPendingPages = nbPages - 1;
+        let pagesError = '';
+
+        const onPageDone = (pageData, error) => {
+          nbPendingPages--;
+          if (error) {
+            pagesError = error;
+          }
+          try {
+            callback(formatResult(pageData, pagesError, nbPendingPages == 0, nbItems));
+          } catch (error) {
+            console.debug(error);
+          }
+        }
+
+        const loadPage = (page, pageRetry = 3) => {
           const url = baseUrl + '&page=' + page + '&length=' + pageLength;
-          //console.debug("Fetching page " + i + '/' + nbPages);
           fetchZIP(url)
             .then(checkHTTPStatus)
             .then(response => response.json())
             .then(json => {
-              data = json.data; //.push(...json.data);
-              try {
-                callback(formatResult(data, '', page === nbPages ? true : false, nbItems));
-              } catch (error) {
-                console.debug(error);
-              }
+              onPageDone(json.data, '');
             })
             .catch((error) => {
-              console.debug(error);
-              showConnectionError(CONNECTION_ERROR, error.message ?? error.toString());
-              try {
-                callback(formatResult([], error.message ?? error.toString(), page === nbPages, nbItems));
-              } catch (e) {
-                console.debug(e);
+              console.debug('Error while fetching page ' + page + '/' + nbPages + ': ' + error);
+              if (pageRetry > 0 && global.isConnected) {
+                setTimeout(() => loadPage(page, pageRetry - 1), 1000);
+              } else {
+                showConnectionError(CONNECTION_ERROR, error.message ?? error.toString());
+                onPageDone([], 'Erreur lors du téléchargement de la page ' + page + '/' + nbPages + '.');
               }
             });
         }
