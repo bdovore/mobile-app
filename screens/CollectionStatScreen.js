@@ -106,25 +106,32 @@ function CollectionStatScreen ({ route, navigation }) {
     APIManager.fetchCollectionStat("note",{ navigation }, onInfoNoteFetched);
 
   }
+  // On error, the items are not a list (e.g. an empty object)
+  const toStatList = (result) => {
+    if (result.error) {
+      setErrortext(result.error);
+    }
+    return Array.isArray(result.items) ? result.items : [];
+  }
+
+  // First letter of a label (which may be missing)
+  const initial = (label) => String(label ?? '').charAt(0);
+
   const onInfoGenreFetched = async (result) => {
     //console.debug(result.items);
-    setDataGenre(result.items);
-    setErrortext(result.error);
+    setDataGenre(toStatList(result));
   }
   const onInfoAuteurFetched = async (result) => {
     //console.debug(result.items);
-    setDataAuteur(result.items);
-    setErrortext(result.error);
+    setDataAuteur(toStatList(result));
   }
   const onInfoEditeurFetched = async (result) => {
     //console.debug(result.items);
-    setDataEditeur(result.items);
-    setErrortext(result.error);
+    setDataEditeur(toStatList(result));
   }
   const onInfoNoteFetched = async (result) => {
     //console.debug(result.items);
-    setDataNote(result.items);
-    setErrortext(result.error);
+    setDataNote(toStatList(result));
   }
   const tooltip = (label, index, data) => {
      // Définis le décalage par défaut
@@ -168,6 +175,7 @@ function CollectionStatScreen ({ route, navigation }) {
         </View>
        :
        <ScrollView style={[CommonStyles.screenStyle, { margin: 0 }]}>
+       {errortext ? <Text style={[CommonStyles.errorTextStyle, { margin: 10 }]}>{errortext}</Text> : null}
        {(!dataGenre ?
           <LoadingIndicator /> :
           <View style={{ flexDirection: 'column', alignItems: 'center' }}>
@@ -179,13 +187,13 @@ function CollectionStatScreen ({ route, navigation }) {
                   barBorderRadius={4}
                   frontColor="lightgray"
                   data={dataGenre.map ( item => (
-                    { label : item.libelle[0],
+                    { label : initial(item.libelle),
                       value : item.nbtome,
                       labelTextStyle: {color: 'gray'}
                     }
                     )
                   )}
-                  maxValue = {Math.max( ...dataGenre.map( item => item.nbtome))}
+                  maxValue = {Math.max(1, ...dataGenre.map( item => item.nbtome))}
                   shiftY={0}
                   //horizontal
                   yAxisAtTop
@@ -213,10 +221,10 @@ function CollectionStatScreen ({ route, navigation }) {
                   barBorderRadius={4}
                   frontColor="lightgray"
                   data={dataAuteur.map ( item => (
-                    { label : item.pseudo[0], value : item.score, labelTextStyle: {color: 'gray'}}
+                    { label : initial(item.pseudo), value : item.score, labelTextStyle: {color: 'gray'}}
                     )
                   )}
-                  maxValue = {Math.max( ...dataAuteur.map( item => item.score))}
+                  maxValue = {Math.max(1, ...dataAuteur.map( item => item.score))}
                   shiftY={0}
                   //horizontal
                   yAxisAtTop
@@ -244,10 +252,10 @@ function CollectionStatScreen ({ route, navigation }) {
                   barBorderRadius={4}
                   frontColor="lightgray"
                   data={dataEditeur.map ( item => (
-                    { label : item.nom[0], value : item.nbtome , labelTextStyle: {color: 'gray'}}
+                    { label : initial(item.nom), value : item.nbtome , labelTextStyle: {color: 'gray'}}
                     )
                   )}
-                  maxValue = {Math.max( ...dataEditeur.map( item => item.nbtome))}
+                  maxValue = {Math.max(1, ...dataEditeur.map( item => item.nbtome))}
                   shiftY={0}
                   //horizontal
                   yAxisAtTop
@@ -278,7 +286,7 @@ function CollectionStatScreen ({ route, navigation }) {
                     { label : item.note, value : item.nbnotes, labelTextStyle: {color: 'gray'}}
                     )
                   )}
-                  maxValue = {Math.max( ...dataNote.map( item => item.nbnotes))}
+                  maxValue = {Math.max(1, ...dataNote.map( item => item.nbnotes))}
                   shiftY={0}
                   //horizontal
                   yAxisAtTop

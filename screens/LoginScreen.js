@@ -35,6 +35,7 @@ import { CommonStyles } from '../styles/CommonStyles';
 import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
+import { isOfflineLoginAllowed } from '../api/LoginHelpers';
 import CollectionManager from '../api/CollectionManager';
 
 
@@ -76,6 +77,15 @@ function LoginScreen({ navigation, route }) {
     return unsubscribe;
   }, [navigation, route?.params?.error]);
 
+  const checkOfflineCredentials = () => {
+    if (!isOfflineLoginAllowed(pseudo, passwd, global.login, global.passwd)) {
+      setLoading(false);
+      setErrortext('Hors connexion, seul le dernier compte utilisé (' + global.login + ') est accessible. Vérifiez le pseudo et le mot de passe.');
+      return false;
+    }
+    return true;
+  }
+
   const resetDatabaseForNewLogin = () => {
     if (pseudo != global.login) {
       console.debug('User changed - resetting the database');
@@ -102,6 +112,9 @@ function LoginScreen({ navigation, route }) {
       if (global.isConnected) {
         APIManager.loginBDovore(pseudo, passwd, onConnected);
       } else {
+        if (!checkOfflineCredentials()) {
+          return;
+        }
         global.forceOffline = true;
         Helpers.showToast(false, "Utilisation en mode off-line.", "Connexion Internet désactivée.")
         onConnected({ error: '', token: 'offline-' + Date.now() });
@@ -110,6 +123,9 @@ function LoginScreen({ navigation, route }) {
   }
 
   const onOfflinePress = () => {
+    if (!checkOfflineCredentials()) {
+      return;
+    }
     setLoading(true);
     global.forceOffline = true;
     global.isConnected = false;

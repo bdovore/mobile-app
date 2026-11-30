@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, FlatList, Text, TouchableOpacity, View, ScrollView } from 'react-native';
+import { Alert, Dimensions, FlatList, Text, TouchableOpacity, View, ScrollView } from 'react-native';
 
 import { CommonStyles, bdovorgray } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';

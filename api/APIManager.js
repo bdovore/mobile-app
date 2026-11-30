@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
 
 import * as Helpers from '../api/Helpers';
@@ -108,12 +108,26 @@ export function isValidToken() {
   return global.token && global.token.match(/([0-9]+)-([0-9a-f]+)/);
 }
 
-export function checkForToken(navigation = null, callback = null, loadingRetry = 0, reloginFailCallback = null) {
+// Call the callback once a valid token is available (relogin if needed).
+// failCallback(error) is called if no token can be obtained.
+export function checkForToken(navigation = null, callback = null, loadingRetry = 0, failCallback = null) {
+  const fail = (error = undefined) => {
+    if (failCallback) {
+      try {
+        failCallback(error);
+      } catch (error) {
+        console.debug(error);
+      }
+    }
+  };
+
   if (global.settingsLoaded === false) {
     if (callback && loadingRetry < 20) {
       setTimeout(() => {
-        checkForToken(navigation, callback, loadingRetry + 1, reloginFailCallback);
+        checkForToken(navigation, callback, loadingRetry + 1, failCallback);
       }, 100);
+    } else {
+      fail();
     }
     return null;
   }
@@ -137,6 +151,7 @@ export function checkForToken(navigation = null, callback = null, loadingRetry =
 
   if (global.forceOffline && !hasOfflineToken) {
     console.debug('Offline mode requested without offline token.');
+    fail();
     if (navigation) {
       return navigation.navigate('Login');
     }
@@ -145,10 +160,14 @@ export function checkForToken(navigation = null, callback = null, loadingRetry =
 
   if ((!hasAnyToken || !hasOnlineToken) && hasStoredCredentials && !global.forceOffline) {
     console.debug('undefined token -> relogin');
-    return reloginBDovore(navigation, callback, reloginFailCallback);
+    return reloginBDovore(navigation, callback, failCallback);
   }
-  if ((!hasAnyToken || !hasOnlineToken) && navigation) {
-    return navigation.navigate('Login');
+  if (!hasAnyToken || !hasOnlineToken) {
+    fail();
+    if (navigation) {
+      return navigation.navigate('Login');
+    }
+    return null;
   }
   if (callback) {
     try {
@@ -162,6 +181,8 @@ export function checkForToken(navigation = null, callback = null, loadingRetry =
 
 export function fetchUserPrefs(navigation = null, callback = null) {
   try {
+    // Note: no retry/relogin on failure, as the preferences are fetched by the
+    // login itself (a relogin would fetch them again, endlessly)
     fetchJSON('Userpref', null, (result) => {
       if (result.error == '') {
         Helpers.setAndSaveGlobal('openCollection', result.items.OpenCollec);
@@ -170,7 +191,7 @@ export function fetchUserPrefs(navigation = null, callback = null) {
           callback(result);
         }
       }
-    }, false, false);
+    }, {}, false, false, 'nbTotal', 1000, 0);
   } catch (error) {
     console.debug(error);
   }
@@ -184,6 +205,23 @@ let reloginWaiters = null;
 let lastReloginFailure = { time: 0, error: '' };
 const RELOGIN_FAILURE_COOLDOWN = 30000;
 
+// After a successful relogin, close the login screen if it is currently shown.
+// Note: a relogin can also be triggered by a failed request (see fetchJSON);
+// in that case the current screen must not be closed.
+export function closeLoginScreenIfShown(navigation) {
+  let nav = navigation;
+  while (nav) {
+    const state = nav.getState ? nav.getState() : null;
+    if (state && state.routes && state.routes[state.index] && state.routes[state.index].name == 'Login') {
+      nav.goBack();
+      return;
+    }
+    nav = nav.getParent ? nav.getParent() : null;
+  }
+}
+
+// Login again with the saved credentials, then call the callback.
+// failCallback(error) is called if the login fails.
 export async function reloginBDovore(navigation, callback = null, failCallback = null) {
 
   const fail = (error) => {
@@ -244,11 +282,7 @@ export async function reloginBDovore(navigation, callback = null, failCallback =
             notifyWaiters(null);
             try {
               callback();
-               if (navigation && navigation.canGoBack()) {  // si on a un navigator
-                  navigation.goBack();
-                } else if (navigation) {
-                  navigation.navigate('CoreTab');  // Solution de repli
-                }
+              closeLoginScreenIfShown(navigation);
             } catch (error) {
               console.debug(error);
             }
@@ -311,10 +345,10 @@ export function loginBDovore(pseudo, passwd, callback) {
           console.debug("  server timestamp: " + response.Timestamp);
           global.token = response.Token;
           global.serverTimestamp = response.Timestamp;
-          fetchUserPrefs(null, ()=>{;
-          //console.log(responseJson);
+          // The user preferences are fetched in background: the login must not
+          // depend on them (it was never completed if they could not be fetched)
+          fetchUserPrefs();
           callback(formatResult(true, response.Token, '', response.Timestamp ?? null));
-          });
         } else {
           callback(formatResult(false, response.Token, response.Error));
         }
@@ -343,7 +377,7 @@ export function loginBDovore(pseudo, passwd, callback) {
 export async function onConnected(navigation, successCb = () => { }, failCb = () => { }, reloginFailCb = null) {
   SettingsManager.getConnectionStatus(() => {
     if (global.isConnected) {
-      return checkForToken(navigation, successCb, 0, reloginFailCb);
+      return checkForToken(navigation, successCb, 0, reloginFailCb ?? failCb);
     }
     return failCb();
   });
@@ -352,18 +386,27 @@ export async function onConnected(navigation, successCb = () => { }, failCb = ()
 export async function fetchJSON(request, context, callback, params = {},
   datamode = false, multipage = false, multipageTotalField = 'nbTotal', pageLength = 1000, retry = 5) {
 
-  onConnected(context ? context.navigation : null, () => {
+  const formatResult = (items = [], error = '', done = true, totalItems = null) => {
+    const nbItems = Object.keys(items).length;
+    return {
+      nbItems,
+      items,
+      error,
+      done,
+      totalItems: (totalItems ? totalItems : nbItems)
+    };
+  }
 
-    const formatResult = (items = [], error = '', done = true, totalItems = null) => {
-      const nbItems = Object.keys(items).length;
-      return {
-        nbItems,
-        items,
-        error,
-        done,
-        totalItems: (totalItems ? totalItems : nbItems)
-      };
+  // The callback must always be called, even when the request cannot be done
+  const onFailure = (error) => {
+    try {
+      callback(formatResult([], error));
+    } catch (error) {
+      console.debug(error);
     }
+  }
+
+  onConnected(context ? context.navigation : null, () => {
 
     let userMode = false;
     if (global.token != '') {
@@ -385,33 +428,48 @@ export async function fetchJSON(request, context, callback, params = {},
         // Get total number of items and compute number of pages to fetch
         let nbItems = (multipage && datamode) ? parseInt(json[multipageTotalField]) : null;
         let nbPages = (multipage && datamode) ? Math.ceil(nbItems / pageLength) : 1;
+        if (!(nbPages >= 1)) {
+          // Missing or invalid total: consider there is a single page
+          nbPages = 1;
+        }
         try {
           callback(formatResult(data, '', nbPages <= 1, nbItems));
         } catch (error) {
           console.debug(error);
         }
 
-        const loadPage = (page) => {
+        // Pages are fetched in parallel and may arrive in any order: the fetch
+        // is done only once all pages have been received (or have failed).
+        let nbPendingPages = nbPages - 1;
+        let pagesError = '';
+
+        const onPageDone = (pageData, error) => {
+          nbPendingPages--;
+          if (error) {
+            pagesError = error;
+          }
+          try {
+            callback(formatResult(pageData, pagesError, nbPendingPages == 0, nbItems));
+          } catch (error) {
+            console.debug(error);
+          }
+        }
+
+        const loadPage = (page, pageRetry = 3) => {
           const url = baseUrl + '&page=' + page + '&length=' + pageLength;
-          //console.debug("Fetching page " + i + '/' + nbPages);
           fetchZIP(url)
             .then(checkHTTPStatus)
             .then(response => response.json())
             .then(json => {
-              data = json.data; //.push(...json.data);
-              try {
-                callback(formatResult(data, '', page === nbPages ? true : false, nbItems));
-              } catch (error) {
-                console.debug(error);
-              }
+              onPageDone(json.data, '');
             })
             .catch((error) => {
-              console.debug(error);
-              showConnectionError(CONNECTION_ERROR, error.message ?? error.toString());
-              try {
-                callback(formatResult([], error.message ?? error.toString(), page === nbPages, nbItems));
-              } catch (e) {
-                console.debug(e);
+              console.debug('Error while fetching page ' + page + '/' + nbPages + ': ' + error);
+              if (pageRetry > 0 && global.isConnected) {
+                setTimeout(() => loadPage(page, pageRetry - 1), 1000);
+              } else {
+                showConnectionError(CONNECTION_ERROR, error.message ?? error.toString());
+                onPageDone([], 'Erreur lors du téléchargement de la page ' + page + '/' + nbPages + '.');
               }
             });
         }
@@ -438,11 +496,7 @@ export async function fetchJSON(request, context, callback, params = {},
               fetchJSON(request, context, callback, params, datamode, multipage, multipageTotalField, pageLength, retry - 1);
             }, (reloginError) => {
               // Relogin failed (error already shown to the user): stop retrying
-              try {
-                callback(formatResult([], reloginError));
-              } catch (e) {
-                console.debug(e);
-              }
+              onFailure(reloginError);
             });
           }, 1000 + (5 - retry) * 100);
         } else {
@@ -456,13 +510,9 @@ export async function fetchJSON(request, context, callback, params = {},
           }
         }
       });
-  }, () => { }, (reloginError) => {
+  }, (error) => {
     // Unable to get a valid token: report the error to the caller
-    try {
-      callback({ nbItems: 0, items: [], error: reloginError ?? AUTH_ERROR, done: true, totalItems: 0 });
-    } catch (e) {
-      console.debug(e);
-    }
+    onFailure(error ?? (global.isConnected ? 'Connexion au serveur impossible.' : 'Connexion internet indisponible.'));
   });
 };
 
