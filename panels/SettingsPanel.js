@@ -28,7 +28,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
-import { Slider } from 'react-native-elements';
+import { ButtonGroup } from 'react-native-elements';
 import SettingsManager from '../api/SettingsManager';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -37,19 +37,17 @@ import { CommonStyles } from '../styles/CommonStyles';
 import * as Helpers from '../api/Helpers';
 
 
+const GridSizeKeys = ['small', 'medium', 'large'];
+const GridSizeLabels = ['Petites', 'Moyennes', 'Grandes'];
+
 function SettingsPanel({ isVisible, visibleSetter }) {
 
-  const [gridColumns, setGridColumns] = useState(() => SettingsManager.getAlbumGridColumns());
+  const [gridSize, setGridSize] = useState(() => SettingsManager.getAlbumGridSize());
 
-  useEffect(() => {
-    if (isVisible) {
-      setGridColumns(SettingsManager.getAlbumGridColumns());
-    }
-  }, [isVisible]);
+  useEffect(() => SettingsManager.subscribeToGridSize(setGridSize), []);
 
-  const onGridColumnsChanged = value => {
-    SettingsManager.setAlbumGridColumns(value);
-    setGridColumns(SettingsManager.getAlbumGridColumns());
+  const onGridSizeChanged = index => {
+    SettingsManager.setAlbumGridSize(GridSizeKeys[index]);
   };
 
   const [autoSync, setAutoSync] = useState(global.autoSync);
@@ -111,20 +109,19 @@ function SettingsPanel({ isVisible, visibleSetter }) {
 
         {Helpers.renderAnchor()}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', width: '80%', paddingVertical: 10, marginHorizontal: 10 }}>
-          <Text style={[CommonStyles.defaultText, { flexShrink: 1 }]}>Albums par ligne en grille : {gridColumns}</Text>
-          <Slider
-            style={{ flex: 1, minWidth: 80, marginLeft: 16 }}
-            value={gridColumns}
-            minimumValue={2}
-            maximumValue={8}
-            step={1}
-            onValueChange={onGridColumnsChanged}
-            minimumTrackTintColor={CommonStyles.switchStyle.backgroundColor}
-            maximumTrackTintColor={CommonStyles.switchStyle.borderColor}
-            thumbTintColor={CommonStyles.switchStyle.color}
-            thumbStyle={{ width: 24, height: 24 }}
-            thumbProps={{ accessibilityLabel: 'Nombre d’albums par ligne', accessibilityRole: 'adjustable', accessibilityValue: { min: 2, max: 8, now: gridColumns } }}
+        {/* The size choice gets its own line, so that its labels are never wrapped */}
+        <View style={{ width: '80%', paddingVertical: 10, marginHorizontal: 10 }}>
+          <Text style={CommonStyles.defaultText}>Taille des vignettes en grille</Text>
+          <ButtonGroup
+            onPress={onGridSizeChanged}
+            selectedIndex={GridSizeKeys.indexOf(gridSize)}
+            buttons={GridSizeLabels}
+            containerStyle={[{ marginLeft: 0, marginRight: 0, marginTop: 8, height: 30 }, CommonStyles.buttonGroupContainerStyle]}
+            buttonStyle={CommonStyles.buttonGroupButtonStyle}
+            selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
+            innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
+            textStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
+            selectedTextStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
           />
         </View>
 

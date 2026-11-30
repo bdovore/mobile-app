@@ -26,13 +26,14 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import * as Progress from 'react-native-progress';
 import { ButtonGroup } from 'react-native-elements';
 import { SearchBar } from 'react-native-elements';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
+import { albumGridDetailCount, serieGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { PresentationToggle } from '../components/PresentationToggle';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItem } from '../components/AlbumItem';
@@ -54,7 +55,7 @@ let timeout = null;
 
 function ToCompleteScreen({ route, navigation }) {
 
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation } = useAlbumPresentation();
+  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
 
   const [collectionType, setCollectionType] = useState(0); // 0: Series, 1: Albums
   const [errortext, setErrortext] = useState('');
@@ -223,6 +224,9 @@ function ToCompleteScreen({ route, navigation }) {
     return null;
   }, [collectionType, gridMode, itemWidth, navigation]);
 
+  const gridDetails = collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
+
   const keyExtractor = useCallback((item, index) =>
     String(Helpers.isValid(item) ?
       (collectionType == 0 ? item.ID_SERIE : Helpers.getAlbumUID(item)) : index), [collectionType]);
@@ -282,13 +286,14 @@ function ToCompleteScreen({ route, navigation }) {
             initialNumToRender={6}
             maxToRenderPerBatch={10}
             windowSize={10}
+            {...getListTuning(gridDetails)}
             data={collectionType == 0 ?
               Helpers.filterSeriesWithSearchKeywords(filteredSeries, keywords) :
               Helpers.filterAlbumsWithSearchKeywords(filteredAlbums, keywords)}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
-            getItemLayout={gridMode ? undefined : getItemLayout}
+            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
             refreshControl={<RefreshControl
               colors={[bdovorlightred, global.isDarkMode ? bdovorlightred : bdovored]}
               tintColor={global.isDarkMode ? bdovorlightred : bdovored}

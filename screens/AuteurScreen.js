@@ -26,11 +26,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, SectionList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { ListItem } from 'react-native-elements';
 
+import { AlbumGridItem } from '../components/AlbumGridItem';
 import { AlbumItem } from '../components/AlbumItem';
+import { GridRow } from '../components/CoverGridItem';
+import { albumGridDetailCount } from '../components/GridLayout';
+import { chunkSections, sectionItems, useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { BottomSheet } from '../components/BottomSheet';
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles } from '../styles/CommonStyles';
@@ -42,6 +46,8 @@ import CollectionManager from '../api/CollectionManager';
 
 
 function AuteurScreen({ route, navigation }) {
+
+  const { gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning } = useAlbumPresentation();
 
   const [auteurAlbumsBySeries, setAuteurAlbumsBySeries] = useState([]);
   const [auteurAlbumsByDate, setAuteurAlbumsByDate] = useState([]);
@@ -222,8 +228,22 @@ function AuteurScreen({ route, navigation }) {
     Helpers.isValid(item) &&
     <AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} dontShowSerieScreen={false} showEditionDate={true} refreshCallback={toggle} />);
 
+  // Latest toggle, so that memoized render callbacks never call a stale closure
+  // (toggle refreshes the data from the current state)
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+
+  const renderGridAlbum = useCallback(({ item: row }) =>
+    <GridRow items={row} width={itemWidth} renderCell={(album) =>
+      <AlbumGridItem navigation={navigation} item={Helpers.toDict(album)} width={itemWidth}
+        showEditionDate={true} refreshCallback={() => toggleRef.current()} />} />,
+    [itemWidth, navigation]);
+
   const keyExtractor = useCallback((item, index) =>
-    Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index);
+    String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index));
+
+  const gridKeyExtractor = useCallback((row, index) =>
+    row.map(album => Helpers.getAlbumUID(album)).join('-') || String(index), []);
 
   const onPressAuthorImage = () =>
     navigation.push('Image', { source: APIManager.getAuteurCoverURL(author) });
@@ -238,6 +258,16 @@ function AuteurScreen({ route, navigation }) {
 
   const name = author.PRENOM && author.NOM ? (author.PRENOM + ' ' + author.NOM) : '';
   const displayedAlbumsByDate = descendingDateSort ? auteurAlbumsByDate : auteurAlbumsByDate.slice().reverse();
+
+  const sections = useMemo(() => {
+    const albumsByDate = descendingDateSort ? auteurAlbumsByDate : auteurAlbumsByDate.slice().reverse();
+    const baseSections = displayMode == 'series' ?
+      auteurAlbumsBySeries :
+      [{ title: descendingDateSort ? 'Par date (récent d\'abord)' : 'Par date (ancien d\'abord)', id: -1, data: albumsByDate }];
+    return gridMode ?
+      chunkSections(baseSections.map(section => ({ ...section, data: section.data.filter(album => Helpers.isValid(album)) })), numColumns) :
+      baseSections;
+  }, [displayMode, descendingDateSort, auteurAlbumsBySeries, auteurAlbumsByDate, gridMode, numColumns]);
 
   const renderPresentationModeItem = (label, mode, isSelected) => {
     return (
@@ -313,22 +343,28 @@ function AuteurScreen({ route, navigation }) {
         </Text>
       ) : null}
       <SectionList
+        key={listKey}
+        onLayout={onLayout}
         ref={sectionListRef}
         style={{ flex: 1, marginHorizontal: 1 }}
         maxToRenderPerBatch={10}
         windowSize={10}
-        disableVirtualization={true}
-        sections={displayMode == 'series' ? auteurAlbumsBySeries : [{ title: descendingDateSort ? 'Par date (récent d\'abord)' : 'Par date (ancien d\'abord)', id: -1, data: displayedAlbumsByDate }]}
-        keyExtractor={keyExtractor}
-        renderItem={renderAlbum}
-        renderSectionHeader={({ section: { title, data } }) => (displayMode == 'series' ?
+        // Virtualization is disabled in list mode to avoid an end of list glitch
+        // (see e35338b). Grid rows are much taller, rendering all of them at
+        // once would load every cover of the author.
+        disableVirtualization={!gridMode}
+        {...getListTuning(albumGridDetailCount(true))}
+        sections={sections}
+        keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
+        renderItem={gridMode ? renderGridAlbum : renderAlbum}
+        renderSectionHeader={({ section }) => (displayMode == 'series' ?
           <Text style={[CommonStyles.sectionStyle, CommonStyles.sectionTextStyle]} numberOfLines={1} textBreakStrategy='balanced'
-            onPress={() => { onPressSerie(data[0].ID_SERIE) }}>{title}</Text> :
+            onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }}>{section.title}</Text> :
           <Text style={[CommonStyles.sectionStyle, CommonStyles.sectionTextStyle]} numberOfLines={1} textBreakStrategy='balanced'>
-            {title}
+            {section.title}
           </Text>)}
         stickySectionHeadersEnabled={true}
-        ItemSeparatorComponent={Helpers.renderSeparator}
+        ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
         extraData={toggleElement}
       />
 

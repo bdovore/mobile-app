@@ -39,8 +39,8 @@ let globs = [
   ['confirmDeletion',        true],
   ['explicitContent',        false],
   ['forceOffline',           false],
-  ['albumGridColumns',       2],
   ['albumGridMode',          false],
+  ['albumGridSize',          'medium'],
   ['hideSponsoredLinks',     false],
   ['imageOnWifi',            false],
   ['localTimestamp',         null],
@@ -56,11 +56,18 @@ let globs = [
   ['verbose',                false],
 ];
 
+// Target width (in dp) of a grid cell for each cover size setting.
+export const GridSizes = {
+  small: 95,
+  medium: 130,
+  large: 180,
+};
+
 class CSettingsManager {
 
-  gridColumnListeners = new Set();
-
   gridModeListeners = new Set();
+
+  gridSizeListeners = new Set();
 
   getAlbumGridMode() {
     return global.albumGridMode === true || global.albumGridMode === '1';
@@ -81,26 +88,26 @@ class CSettingsManager {
     this.notifyGridMode();
   }
 
-  getAlbumGridColumns() {
-    const value = Number(global.albumGridColumns);
-    return Number.isFinite(value) ? Math.max(2, Math.min(8, Math.round(value))) : 2;
+  // Grid cover size: the number of columns is derived from the available width,
+  // so that phones, tablets and landscape orientation all get a sensible layout.
+  getAlbumGridSize() {
+    return Object.prototype.hasOwnProperty.call(GridSizes, global.albumGridSize ?? '') ? global.albumGridSize : 'medium';
   }
 
-  subscribeToGridColumns(listener) {
-    this.gridColumnListeners.add(listener);
-    listener(this.getAlbumGridColumns());
-    return () => this.gridColumnListeners.delete(listener);
+  subscribeToGridSize(listener) {
+    this.gridSizeListeners.add(listener);
+    listener(this.getAlbumGridSize());
+    return () => this.gridSizeListeners.delete(listener);
   }
 
-  notifyGridColumns() {
-    this.gridColumnListeners.forEach(listener => listener(this.getAlbumGridColumns()));
+  notifyGridSize() {
+    this.gridSizeListeners.forEach(listener => listener(this.getAlbumGridSize()));
   }
 
-  setAlbumGridColumns(value) {
-    global.albumGridColumns = value;
-    const columns = this.getAlbumGridColumns();
-    Helpers.setAndSaveGlobal('albumGridColumns', String(columns));
-    this.notifyGridColumns();
+  setAlbumGridSize(size) {
+    if (!Object.prototype.hasOwnProperty.call(GridSizes, size) || size === this.getAlbumGridSize()) { return; }
+    Helpers.setAndSaveGlobal('albumGridSize', size);
+    this.notifyGridSize();
   }
 
   constructor() {
@@ -139,7 +146,7 @@ class CSettingsManager {
       response.forEach((v) => {
         setKey(v[0], v[1]);
       });
-      this.notifyGridColumns();
+      this.notifyGridSize();
       this.notifyGridMode();
       global.settingsLoaded = true;
     }).catch(() => {

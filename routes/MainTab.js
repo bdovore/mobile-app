@@ -49,6 +49,7 @@ import LoginScreen from '../screens/LoginScreen';
 import BurgerMenuPanel from '../panels/BurgerMenuPanel';
 import NewsScreen from '../screens/NewsScreen';
 import SearchScreen from '../screens/SearchScreen';
+import { HeaderPresentationToggle } from '../components/PresentationToggle';
 import SerieScreen from '../screens/SerieScreen';
 import CollectionStatScreen from '../screens/CollectionStatScreen';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
@@ -156,15 +157,19 @@ const shareCollectionButton = () => {
 
 const shareSerieButton = (item) => {
   return (
-    <TouchableOpacity onPress={() => onShareSeriePress(item)} style={{ margin: 8 }}>
-      <ShareIcon />
-    </TouchableOpacity>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <HeaderPresentationToggle />
+      <TouchableOpacity onPress={() => onShareSeriePress(item)} style={{ margin: 8 }}>
+        <ShareIcon />
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const authorScreenButtons = (route, navigation, item) => {
   return (
-    <View style={{ flexDirection: 'row' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <HeaderPresentationToggle />
       <TouchableOpacity onPress={() => onChangeAuthorPresentationMode(route, navigation)} style={{ margin: 8 }}>
         <Icon name='Ionicons/file-tray-full-outline' size={25} color={CommonStyles.iconStyle.color} />
       </TouchableOpacity>

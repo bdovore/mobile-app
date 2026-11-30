@@ -1,0 +1,506 @@
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import {Dimensions, FlatList} from 'react-native';
+import {ButtonGroup, ListItem, SearchBar} from 'react-native-elements';
+import CollectionScreen from '../screens/CollectionScreen';
+import NewsScreen from '../screens/NewsScreen';
+import ToCompleteScreen from '../screens/ToCompleteScreen';
+import WishlistScreen from '../screens/WishlistScreen';
+import SearchScreen from '../screens/SearchScreen';
+import {PresentationToggle} from '../components/PresentationToggle';
+import CollectionManager from '../api/CollectionManager';
+import SettingsManager from '../api/SettingsManager';
+import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
+import {getGridItemHeight} from '../components/GridLayout';
+import * as APIManager from '../api/APIManager';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('@react-native-community/netinfo', () => ({
+  fetch: () => Promise.resolve({}),
+  addEventListener: jest.fn(),
+}));
+jest.mock('../components/AlbumGridItem', () => ({
+  AlbumGridItem: 'AlbumGridItem',
+}));
+
+jest.mock('react-native-progress', () => ({Bar: 'ProgressBar'}));
+jest.mock('@react-navigation/native', () => ({useFocusEffect: jest.fn()}));
+jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
+jest.mock('@rneui/themed', () => ({ButtonGroup: 'ButtonGroup', SearchBar: 'SearchBar'}));
+jest.mock('../components/AuteurItem', () => ({AuteurItem: 'AuteurItem'}));
+jest.mock('../components/LoadingIndicator', () => ({LoadingIndicator: 'LoadingIndicator'}));
+jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
+jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
+jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
+jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
+jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
+jest.mock('../styles/CommonStyles', () => ({
+  CommonStyles: {iconStyle: {}, iconEnabledStyle: {}, progressBarStyle: {}, switchStyle: {}, markIconDisabled: {}},
+  AlbumItemHeight: 100,
+}));
+jest.mock('../api/APIManager', () => ({
+  fetchNews: () => Promise.resolve(),
+  fetchSeriesManquants: jest.fn(() => Promise.resolve()),
+  fetchAlbumsManquants: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../api/Helpers', () => ({
+  stripNewsByOrigin: items => items,
+  filterSeriesWithSearchKeywords: items => items,
+  filterAlbumsWithSearchKeywords: items => items,
+  setAndSaveGlobal: (name, value) => {
+    global[name] = value;
+  },
+  lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
+  sliceSortByDate: items => [...items].reverse(),
+  safeScrollToOffset: jest.fn(),
+  pluralWord: () => '',
+  getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
+  makeAlbumUID: item => String(item.ID_SERIE),
+  isValid: () => true,
+  toDict: item => item,
+}));
+jest.mock('../api/CollectionManager', () => ({
+  getAlbums: jest.fn(),
+  getSeries: jest.fn(),
+  numberOfAlbums: () => 2,
+  numberOfSeries: () => 2,
+  isCollectionEmpty: () => false,
+  isAlbumExcluded: () => false,
+  isSerieComplete: item => item === 1,
+  getWishes: jest.fn(() => []),
+  numberOfWishAlbums: () => 2,
+  getFirstAlbumEditionOfSerieInCollection: item => item,
+  CollectionGenres: [['BD', '', '', '']],
+}));
+
+// Simple host components keep these tests focused on screen state and navigation.
+jest.mock('react-native-elements', () => {
+  const Item = props =>
+    require('react').createElement('ListItem', props, props.children);
+  Item.Content = 'ListItemContent';
+  Item.Title = 'ListItemTitle';
+  return {ButtonGroup: 'ButtonGroup', ListItem: Item, SearchBar: 'SearchBar'};
+});
+
+let screen;
+let focus;
+let albums;
+
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  global.autoSync = false;
+  global.albumGridMode = false;
+  global.albumGridSize = 'medium';
+  albums = [
+    {
+      ID_SERIE: 1,
+      NOM_SERIE: 'Alpha',
+      TITRE_TOME: 'Premier',
+      FLG_LU: 'N',
+      FLG_PRET: 'O',
+      FLG_NUM: 'O',
+    },
+    {
+      ID_SERIE: 2,
+      NOM_SERIE: 'Beta',
+      TITRE_TOME: 'Second',
+      FLG_LU: 'O',
+      FLG_PRET: 'N',
+      FLG_NUM: 'N',
+    },
+  ];
+  CollectionManager.getAlbums.mockImplementation(() => albums);
+  CollectionManager.getSeries.mockImplementation(() => albums);
+  act(() => {
+    screen = renderer.create(
+      <CollectionScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{
+          addListener: (event, callback) => {
+            focus = callback;
+            return () => {};
+          },
+          setOptions: jest.fn(),
+        }}
+      />,
+    );
+  });
+});
+
+afterEach(() => {
+  act(() => screen.unmount());
+});
+
+const data = () => screen.root.findByType(FlatList).props.data;
+const columns = size => getGridColumns(Dimensions.get('window').width, size);
+const fontScale = () => Dimensions.get('window').fontScale;
+const selectFilter = (menu, mode) => {
+  const sheets = screen.root.findAllByType('BottomSheet');
+  const choices = sheets[menu]
+    .findAllByType(ListItem)
+    .filter(item => item.props.onPress);
+  act(() => choices[mode].props.onPress());
+};
+const showAlbums = () =>
+  act(() => screen.root.findByType(ButtonGroup).props.onPress(1));
+
+it.each([1, 2, 3])(
+  'preserves album filter %s after returning from an album',
+  mode => {
+    showAlbums();
+    selectFilter(1, mode);
+    expect(data()).toEqual([albums[0]]);
+    act(() => focus());
+    expect(data()).toEqual([albums[0]]);
+  },
+);
+
+it('removes a newly read album while keeping the unread filter on focus', () => {
+  showAlbums();
+  selectFilter(1, 1);
+  albums[0].FLG_LU = 'O';
+  act(() => focus());
+  expect(data()).toEqual([]);
+});
+
+it('preserves the series filter on focus', () => {
+  selectFilter(0, 1);
+  expect(data()).toEqual([albums[0]]);
+  act(() => focus());
+  expect(data()).toEqual([albums[0]]);
+});
+
+it('preserves search and album sort on focus', () => {
+  showAlbums();
+  selectFilter(2, 0);
+  act(() => screen.root.findByType(SearchBar).props.onChangeText('Alpha'));
+  act(() => focus());
+  expect(data()).toEqual([albums[0]]);
+  act(() => screen.root.findByType(SearchBar).props.onChangeText(''));
+  expect(data()).toEqual(albums);
+});
+
+it('reapplies filters when a row requests a refresh', () => {
+  showAlbums();
+  selectFilter(1, 1);
+  const row = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: albums[0], index: 0});
+  albums[0].FLG_LU = 'O';
+  act(() => row.props.refreshCallback());
+  expect(data()).toEqual([]);
+});
+
+it('switches collection albums and series to the shared grid mode', () => {
+  act(() => SettingsManager.toggleAlbumGridMode());
+  expect(screen.root.findByType(FlatList).props.numColumns).toBe(columns('medium'));
+  let row = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: albums[0], index: 0});
+  expect(row.props.gridWidth).toBeGreaterThan(0);
+  showAlbums();
+  row = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: albums[0], index: 0});
+  expect(row.type).toBe('AlbumGridItem');
+  selectFilter(1, 1);
+  albums[0].FLG_LU = 'O';
+  act(() => focus());
+  expect(data()).toEqual([]);
+  act(() => SettingsManager.toggleAlbumGridMode());
+  expect(screen.root.findByType(FlatList).props.numColumns).toBe(1);
+});
+
+it('synchronizes list/grid changes in both directions between news and collection', () => {
+  global.isConnected = true;
+  let news;
+  act(() => {
+    news = renderer.create(
+      <NewsScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  try {
+    act(() => news.root.findByType(PresentationToggle).props.onPress());
+    expect(news.root.findByType(FlatList).props.numColumns).toBe(columns('medium'));
+    expect(screen.root.findByType(FlatList).props.numColumns).toBe(columns('medium'));
+    act(() => SettingsManager.setAlbumGridSize('large'));
+    expect(columns('large')).toBeLessThan(columns('medium'));
+    expect(news.root.findByType(FlatList).props.numColumns).toBe(columns('large'));
+    expect(screen.root.findByType(FlatList).props.numColumns).toBe(columns('large'));
+    act(() => SettingsManager.setAlbumGridSize('medium'));
+    act(() => screen.root.findByType(PresentationToggle).props.onPress());
+    expect(news.root.findByType(FlatList).props.numColumns).toBe(1);
+    expect(screen.root.findByType(FlatList).props.numColumns).toBe(1);
+  } finally {
+    act(() => news.unmount());
+  }
+});
+
+it.each([false, true])(
+  'renders the presentation button without raw text (grid=%s)',
+  gridMode => {
+    const button = PresentationToggle({gridMode, onPress: jest.fn()});
+    const children = React.Children.toArray(button.props.children);
+    expect(children.every(child => React.isValidElement(child))).toBe(true);
+  },
+);
+
+it('shares the grid mode with ToComplete for missing albums and incomplete series', () => {
+  global.isConnected = true;
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  try {
+    act(() => screen.root.findByType(PresentationToggle).props.onPress());
+    expect(list().props.numColumns).toBe(columns('medium'));
+    let row = list().props.renderItem({item: albums[0], index: 0});
+    expect(row.props.gridWidth).toBeGreaterThan(0);
+    // Series cards have 2 detail lines, below the search bar
+    const height = getGridItemHeight(row.props.gridWidth, 2, fontScale());
+    expect(list().props.getItemLayout(null, 2)).toEqual({
+      length: height,
+      offset: 40 + 2 * height,
+      index: 2,
+    });
+    expect(row.props.showExclude).toBe(true);
+    act(() => toComplete.root.findByType(ButtonGroup).props.onPress(1));
+    row = list().props.renderItem({item: albums[0], index: 0});
+    expect(row.type).toBe('AlbumGridItem');
+    expect(row.props.showExclude).toBe(true);
+    act(() => toComplete.root.findByType(PresentationToggle).props.onPress());
+    expect(list().props.numColumns).toBe(1);
+    expect(screen.root.findByType(FlatList).props.numColumns).toBe(1);
+    expect(list().props.getItemLayout).toEqual(expect.any(Function));
+    row = list().props.renderItem({item: albums[0], index: 0});
+    expect(row.type).toBe('AlbumItem');
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
+it('keeps all 2192 missing albums across pages and remounts when switching from series', () => {
+  global.isConnected = true;
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  try {
+    act(() => SettingsManager.toggleAlbumGridMode());
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    act(() => {
+      onSeries({items: [{ID_SERIE: 1}], error: '', totalItems: 1, done: true});
+    });
+    const onAlbums = APIManager.fetchAlbumsManquants.mock.calls.slice(-1)[0][1];
+    const items = Array.from({length: 2192}, (_, i) => ({
+      ID_TOME: i + 1,
+      ID_EDITION: 1,
+      TITRE_TOME: 'Album ' + i,
+      NOM_SERIE: 'Série',
+    }));
+    // The final page can arrive before an intermediate page.
+    for (const [start, end, done] of [
+      [0, 1000, false],
+      [2000, 2192, true],
+      [1000, 2000, false],
+    ]) {
+      act(() => {
+        onAlbums({
+          items: items.slice(start, end),
+          error: '',
+          totalItems: 2192,
+          done,
+        });
+      });
+    }
+    const seriesList = list();
+    act(() => toComplete.root.findByType(ButtonGroup).props.onPress(1));
+    expect(list()).not.toBe(seriesList);
+    expect(list().props.data).toHaveLength(2192);
+    expect(new Set(list().props.data.map(list().props.keyExtractor)).size).toBe(
+      2192,
+    );
+    const albumList = list();
+    act(() => toComplete.root.findByType(PresentationToggle).props.onPress());
+    expect(list()).not.toBe(albumList);
+    expect(list().props.data).toHaveLength(2192);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
+it.each([false, true])(
+  'hides ownership only in forthcoming news (grid=%s)',
+  gridMode => {
+    global.isConnected = true;
+    global.albumGridMode = gridMode;
+    let news;
+    act(() => {
+      news = renderer.create(
+        <NewsScreen
+          route={{params: {collectionGenre: 0}}}
+          navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+        />,
+      );
+    });
+    const row = () =>
+      news.root
+        .findByType(FlatList)
+        .props.renderItem({item: albums[0], index: 0});
+    try {
+      expect(row().props.showOwn).toBe(true);
+      act(() => news.root.findByType(ButtonGroup).props.onPress(2));
+      expect(row().props.showOwn).toBe(false);
+      act(() => news.root.findByType(ButtonGroup).props.onPress(1));
+      expect(row().props.showOwn).toBe(true);
+    } finally {
+      act(() => news.unmount());
+    }
+  },
+);
+
+// --- Grid layout optimizations ---------------------------------------------
+
+const ListDefaults = {initialNumToRender: 6, maxToRenderPerBatch: 10, windowSize: 10};
+const windowHeight = () => Dimensions.get('window').height;
+
+// Checks getItemLayout and the rendering settings of a grid list against the
+// width of the rendered cells and their number of detail lines.
+const expectGridLayout = (list, nbDetails, headerHeight) => {
+  const row = list.props.renderItem({item: albums[0], index: 0});
+  const width = row.props.width ?? row.props.gridWidth;
+  expect(width).toBeGreaterThan(0);
+  const height = getGridItemHeight(width, nbDetails, fontScale());
+  expect(list.props.getItemLayout(null, 3)).toEqual({
+    length: height,
+    offset: headerHeight + 3 * height,
+    index: 3,
+  });
+  const tuning = getGridListTuning(height, windowHeight());
+  expect(list.props.initialNumToRender).toBe(tuning.initialNumToRender);
+  expect(list.props.maxToRenderPerBatch).toBe(tuning.maxToRenderPerBatch);
+  expect(list.props.windowSize).toBe(tuning.windowSize);
+};
+
+const renderScreen = Screen => {
+  let tree;
+  act(() => {
+    tree = renderer.create(
+      <Screen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn(), push: jest.fn()}}
+      />,
+    );
+  });
+  return tree;
+};
+
+it('provides the grid layout of the collection series and albums', () => {
+  const list = () => screen.root.findByType(FlatList);
+  // List mode keeps its historical settings
+  expect(list().props).toMatchObject(ListDefaults);
+  act(() => SettingsManager.toggleAlbumGridMode());
+  expectGridLayout(list(), 2, 40);
+  showAlbums();
+  expectGridLayout(list(), 1, 40);
+  act(() => SettingsManager.toggleAlbumGridMode());
+  expect(list().props).toMatchObject(ListDefaults);
+  expect(list().props.getItemLayout(null, 3).length).toBe(100);
+});
+
+it('follows the grid size in the grid layout', () => {
+  act(() => SettingsManager.toggleAlbumGridMode());
+  const list = () => screen.root.findByType(FlatList);
+  const medium = list().props.getItemLayout(null, 0).length;
+  act(() => SettingsManager.setAlbumGridSize('large'));
+  expect(list().props.getItemLayout(null, 0).length).toBeGreaterThan(medium);
+  expectGridLayout(list(), 2, 40);
+  act(() => SettingsManager.setAlbumGridSize('medium'));
+  act(() => SettingsManager.toggleAlbumGridMode());
+});
+
+it('provides the grid layout of the news albums (with edition date)', () => {
+  global.isConnected = true;
+  const news = renderScreen(NewsScreen);
+  try {
+    const list = () => news.root.findByType(FlatList);
+    expect(list().props).toMatchObject(ListDefaults);
+    act(() => SettingsManager.toggleAlbumGridMode());
+    expectGridLayout(list(), 2, 40);
+  } finally {
+    act(() => SettingsManager.toggleAlbumGridMode());
+    act(() => news.unmount());
+  }
+});
+
+it('provides the grid layout of the albums to complete', () => {
+  global.isConnected = true;
+  const toComplete = renderScreen(ToCompleteScreen);
+  try {
+    const list = () => toComplete.root.findByType(FlatList);
+    act(() => SettingsManager.toggleAlbumGridMode());
+    expectGridLayout(list(), 2, 40);
+    act(() => toComplete.root.findByType(ButtonGroup).props.onPress(1));
+    expectGridLayout(list(), 1, 40);
+  } finally {
+    act(() => SettingsManager.toggleAlbumGridMode());
+    act(() => toComplete.unmount());
+  }
+});
+
+it('provides the grid layout of the wishlist', () => {
+  CollectionManager.getWishes.mockImplementation(() =>
+    albums.map((album, i) => ({...album, ID_TOME: i + 1, ID_EDITION: 1})),
+  );
+  const wishlist = renderScreen(WishlistScreen);
+  try {
+    const list = () => wishlist.root.findByType(FlatList);
+    // The wishlist uses the FlatList default for initialNumToRender
+    expect(list().props.initialNumToRender).toBeUndefined();
+    act(() => SettingsManager.toggleAlbumGridMode());
+    expectGridLayout(list(), 1, 40);
+  } finally {
+    act(() => SettingsManager.toggleAlbumGridMode());
+    act(() => wishlist.unmount());
+  }
+});
+
+it('provides the grid layout of the search, but keeps authors as a list', () => {
+  global.isConnected = true;
+  const search = renderScreen(SearchScreen);
+  try {
+    const list = () => search.root.findByType(FlatList);
+    const typeButtons = () =>
+      search.root.findAll(node => node.type === 'ButtonGroup')[0];
+    act(() => SettingsManager.toggleAlbumGridMode());
+    // Series search: no list header
+    expectGridLayout(list(), 2, 0);
+    act(() => typeButtons().props.onPress(1));
+    expectGridLayout(list(), 1, 0);
+    act(() => typeButtons().props.onPress(2));
+    expect(list().props.numColumns).toBe(1);
+    expect(list().props.getItemLayout(null, 3).length).toBe(100);
+    expect(list().props.initialNumToRender).toBeUndefined();
+  } finally {
+    act(() => SettingsManager.toggleAlbumGridMode());
+    act(() => search.unmount());
+  }
+});

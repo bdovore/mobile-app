@@ -32,6 +32,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { CommonStyles, AlbumImageWidth } from '../styles/CommonStyles';
 import { CoverImage } from './CoverImage';
 import { CoverGridItem, CoverGridDetail } from './CoverGridItem';
+import { serieGridDetailCount } from './GridLayout';
 import { RatingStars } from './RatingStars';
 import { SerieMarkers } from './SerieMarkers';
 import * as APIManager from '../api/APIManager';
@@ -59,13 +60,23 @@ export function SerieItem({ navigation, item, index, collectionMode, showExclude
   const nbUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(item.ID_SERIE);
 
   if (gridWidth) {
+    // Only the available information is displayed (e.g. the status is not provided
+    // for the series to complete, nor the missing albums in the search results).
+    // The most relevant lines are kept and the card is padded at its bottom, so that
+    // all cards keep the same height without an empty line below the title.
+    const details = [
+      item.LIB_FLG_FINI_SERIE,
+      Helpers.pluralWord(nbUserAlbums, 'album') + (item.NB_ALBUM > 0 ? ` sur ${item.NB_ALBUM}` : ''),
+      item.nb_album ? Helpers.pluralWord(item.nb_album, 'album') + ' ' + Helpers.pluralize(item.nb_album, 'manquant') : null,
+    ].filter(Boolean).slice(-serieGridDetailCount());
+    while (details.length < serieGridDetailCount()) {
+      details.push(' ');
+    }
     return (
       <CoverGridItem item={item} width={gridWidth} category={0} title={item.NOM_SERIE}
         onPress={() => onPressSerie(navigation, item)}
-        actions={showExclude ? <SerieMarkers item={item} style={CommonStyles.markersViewStyle} reduceMode={true} showExclude={true} /> : null}>
-        <CoverGridDetail>{item.LIB_FLG_FINI_SERIE || ' '}</CoverGridDetail>
-        <CoverGridDetail>{Helpers.pluralWord(nbUserAlbums, 'album')}{item.NB_ALBUM > 0 ? ` sur ${item.NB_ALBUM}` : ''}</CoverGridDetail>
-        {!collectionMode ? <CoverGridDetail>{item.nb_album ? Helpers.pluralWord(item.nb_album, 'album') + ' ' + Helpers.pluralize(item.nb_album, 'manquant') : ' '}</CoverGridDetail> : null}
+        actions={showExclude ? <SerieMarkers item={item} gridMode={true} showExclude={true} /> : null}>
+        {details.map((detail, i) => <CoverGridDetail key={i}>{detail}</CoverGridDetail>)}
       </CoverGridItem>
     );
   }

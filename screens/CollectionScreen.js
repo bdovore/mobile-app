@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import { ButtonGroup, ListItem, SearchBar } from 'react-native-elements';
 import * as Progress from 'react-native-progress';
@@ -35,6 +35,7 @@ import { format } from 'react-string-format';
 import { PresentationToggle } from '../components/PresentationToggle';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumGridItem } from '../components/AlbumGridItem';
+import { albumGridDetailCount, serieGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 import { BottomSheet } from '../components/BottomSheet';
@@ -94,7 +95,7 @@ let loadedItems = 0;
 
 function CollectionScreen({ route, navigation }) {
 
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation } = useAlbumPresentation();
+  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
 
   const [collectionType, setCollectionType] = useState(0); // 0: Series, 1: Albums
   const [errortext, setErrortext] = useState('');
@@ -324,8 +325,11 @@ function CollectionScreen({ route, navigation }) {
     const props = { navigation, item: Helpers.toDict(item) };
     return collectionType == 0
       ? <SerieItem {...props} index={index} collectionMode={true} gridWidth={itemWidth} />
-      : <AlbumGridItem {...props} width={itemWidth} />;
+      : <AlbumGridItem {...props} width={itemWidth} showMarkers={false} refreshCallback={toggle} />;
   }, [collectionType, navigation, itemWidth]);
+
+  const gridDetails = collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
 
   const keyExtractor = useCallback((item, index) =>
     String(Helpers.isValid(item) ? (collectionType == 0 ? parseInt(item.ID_SERIE) : Helpers.makeAlbumUID(item)) : index),
@@ -413,12 +417,13 @@ function CollectionScreen({ route, navigation }) {
             initialNumToRender={6}
             maxToRenderPerBatch={10}
             windowSize={10}
+            {...getListTuning(gridDetails)}
             data={(collectionType == 0 ? (filteredSeries ? filteredSeries : CollectionManager.getSeries()) : (filteredAlbums ? filteredAlbums : CollectionManager.getAlbums()))}
             keyExtractor={keyExtractor}
             renderItem={gridMode ? renderGridItem : renderItem}
             extraData={toggleElement}
             ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
-            getItemLayout={gridMode ? undefined : getItemLayout}
+            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
             refreshControl={<RefreshControl
               colors={[bdovorlightred, global.isDarkMode ? bdovorlightred : bdovored]}
               tintColor={global.isDarkMode ? bdovorlightred : bdovored}

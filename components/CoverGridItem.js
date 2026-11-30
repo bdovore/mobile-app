@@ -36,6 +36,20 @@ import {
 } from 'react-native';
 import {CoverImage} from './CoverImage';
 import {CommonStyles} from '../styles/CommonStyles';
+import {
+  CoverRatio,
+  GridCardPadding,
+  GridCardVerticalPadding,
+  GridDetailHeight,
+  GridTitleHeight,
+  GridTitleMargin,
+  getCoverWidth,
+  getGridItemHeight,
+} from './GridLayout';
+
+// Kept for existing imports
+export {getCoverWidth, getGridItemHeight};
+
 
 export function CoverGridItem({
   item,
@@ -43,47 +57,43 @@ export function CoverGridItem({
   category,
   title,
   onPress,
+  onLongPress,
   children,
   actions,
-  actionsOnCover = false,
 }) {
   const {fontScale} = useWindowDimensions();
-  const actionArea = actions ? (
-    <View
-      style={[
-        styles.actions,
-        {height: 72 * fontScale},
-        actionsOnCover && styles.coverActions,
-      ]}>
-      {actions}
-    </View>
-  ) : null;
+  const coverWidth = getCoverWidth(width);
+  const coverStyle = {width: coverWidth, height: coverWidth * CoverRatio};
+  // Each detail line is a direct child (null children are ignored)
+  const nbDetails = React.Children.toArray(children).length;
+  const height = getGridItemHeight(width, nbDetails, fontScale);
   return (
     <TouchableOpacity
-      style={[styles.card, {width}]}
+      style={[styles.card, {width, height}]}
       accessibilityRole="button"
       accessibilityLabel={title}
-      onPress={onPress}>
-      <View style={{width: width - 22, height: ((width - 22) * 244) / 180}}>
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}>
+      <View style={coverStyle}>
         <CoverImage
           item={item}
           category={category}
-          style={{width: width - 22, height: ((width - 22) * 244) / 180}}
+          style={[styles.cover, coverStyle]}
         />
-        {actionsOnCover ? actionArea : null}
+        {actions ? <View style={styles.coverActions}>{actions}</View> : null}
       </View>
       <Text
         style={[
           CommonStyles.defaultText,
           styles.title,
-          {height: 20 * fontScale},
+          {height: GridTitleHeight * fontScale},
         ]}
         numberOfLines={1}
         ellipsizeMode="tail">
         {title}
       </Text>
       {children}
-      {!actionsOnCover ? actionArea : null}
     </TouchableOpacity>
   );
 }
@@ -92,33 +102,51 @@ export function CoverGridDetail({children}) {
   const {fontScale} = useWindowDimensions();
   return (
     <Text
-      style={[CommonStyles.itemText, styles.detail, {height: 18 * fontScale}]}
+      style={[CommonStyles.itemText, styles.detail, {height: GridDetailHeight * fontScale}]}
       numberOfLines={1}>
       {children}
     </Text>
   );
 }
 
+// Lays out a row of grid cells for lists without numColumns support (SectionList).
+export function GridRow({items, width, renderCell}) {
+  return (
+    <View style={styles.row}>
+      {items.map((item, index) => (
+        <View key={index} style={{width}}>
+          {renderCell(item, index)}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {alignItems: 'center', paddingHorizontal: 11, paddingVertical: 4},
-  actions: {alignSelf: 'stretch', flexGrow: 0, flexShrink: 0},
+  card: {
+    alignItems: 'center',
+    paddingHorizontal: GridCardPadding,
+    paddingVertical: GridCardVerticalPadding,
+    overflow: 'hidden',
+  },
+  cover: {marginLeft: 0, marginRight: 0},
   coverActions: {
     position: 'absolute',
-    bottom: 0,
-    right: 0,
+    bottom: 4,
+    right: 4,
     maxWidth: '100%',
-    borderRadius: 4,
   },
+  row: {flexDirection: 'row'},
   title: {
     alignSelf: 'stretch',
     textAlign: 'left',
-    marginTop: 6,
-    lineHeight: 20,
+    marginTop: GridTitleMargin,
+    lineHeight: GridTitleHeight,
   },
   detail: {
     alignSelf: 'stretch',
     textAlign: 'left',
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: GridDetailHeight,
   },
 });

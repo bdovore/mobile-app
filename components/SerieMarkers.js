@@ -31,6 +31,7 @@ import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-na
 
 import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
+import { GridColors, GridMarkerButton, GridMarkerPill } from './GridMarkers';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -40,7 +41,7 @@ const pBits = {
   'excluding': 2,
 };
 
-export function SerieMarkers({ item, serieAlbums, style, showExclude, refreshCallback = () => { } }) {
+export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode = false, refreshCallback = () => { } }) {
 
   const [isExcluded, setIsExcluded] = useState(false);
   const [processingState, setProcessingState] = useState(0);
@@ -143,6 +144,20 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, refreshCal
   const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
   const isSerieComplete = CollectionManager.isSerieComplete(serie.ID_SERIE);
   const isSerieExcluded = serie.IS_EXCLU == 1;
+
+  if (gridMode) {
+    // Icon-only marker displayed over the cover
+    if (!(nbOfUserAlbums > 0 && showExclude)) {
+      return null;
+    }
+    return (
+      <GridMarkerPill>
+        <GridMarkerButton icon='cancel' label='Ignorer'
+          color={isSerieExcluded ? GridColors.excluded : GridColors.off}
+          processing={!!isProcessing('excluding')}
+          onPress={onExcludeIt} />
+      </GridMarkerPill>);
+  }
 
   return (
     <View style={[{ flexDirection: 'row' }, style, { marginRight: 3 }]}>

@@ -26,12 +26,13 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import { ButtonGroup } from 'react-native-elements';
 import { SearchBar } from 'react-native-elements';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
+import { albumGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { PresentationToggle } from '../components/PresentationToggle';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItem } from '../components/AlbumItem';
@@ -55,7 +56,7 @@ let timeout = [null, null];
 
 function NewsScreen({ route, navigation }) {
 
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation } = useAlbumPresentation();
+  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
 
   const [ascendingSort, setAscendingSort] = useState(true);
   const [collectionGenre, setCollectionGenre] = useState(1);
@@ -228,8 +229,11 @@ function NewsScreen({ route, navigation }) {
 
   const renderGridAlbum = useCallback(({ item }) =>
     Helpers.isValid(item) &&
-    <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} showEditionDate showExclude actionsOnCover showOwn={newsMode != 2} />,
+    <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} showEditionDate showExclude showOwn={newsMode != 2} />,
     [navigation, itemWidth, newsMode]);
+
+  const gridDetails = albumGridDetailCount(true);
+  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
 
   const keyExtractor = useCallback((item, index) =>
     String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index), []);
@@ -279,6 +283,7 @@ function NewsScreen({ route, navigation }) {
             initialNumToRender={6}
             maxToRenderPerBatch={10}
             windowSize={10}
+            {...getListTuning(gridDetails)}
             ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
             data={Helpers.filterAlbumsWithSearchKeywords(newsMode == 0 ? filteredUserNewsAlbums : newsMode == 1 ? trendAlbums : filteredForthcomingAlbums, keywords)}
             keyExtractor={keyExtractor}
@@ -289,7 +294,7 @@ function NewsScreen({ route, navigation }) {
               tintColor={bdovored}
               refreshing={loading}
               onRefresh={() => { fetchUserNewsData(); fetchNewsData(); }} />}
-            getItemLayout={gridMode ? undefined : getItemLayout}
+            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
             onScroll={onScrollEvent}
             ListHeaderComponent={
               <SearchBar
