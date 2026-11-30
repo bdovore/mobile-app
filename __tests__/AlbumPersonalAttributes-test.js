@@ -46,6 +46,37 @@ describe('purchase date helpers', () => {
   });
 });
 
+describe('authors by role', () => {
+  it('groups the authors of an album by role', () => {
+    const album = {
+      scpseudo: 'Pécau, Jean-Pierre', ID_SCENAR: 1, scapseudo: 'Aucun', ID_SCENAR_ALT: 0,
+      depseudo: 'Gibelin, Christophe', ID_DESSIN: 2, deapseudo: null,
+      copseudo: 'Indéterminé', ID_COLOR: 3, coapseudo: '<N/A>',
+    };
+    expect(Helpers.getAlbumAuthorsByRole(album)).toEqual([
+      {label: 'Scénario', authors: [{name: 'Pécau, Jean-Pierre', id: 1}]},
+      {label: 'Dessin', authors: [{name: 'Gibelin, Christophe', id: 2}]},
+      // 'Indéterminé' colorist: no 'Couleurs' row
+    ]);
+    expect(Helpers.isPlaceholderAuthor('Indéterminé')).toBe(true);
+    expect(Helpers.isPlaceholderAuthor('Collectif')).toBe(true);
+    expect(Helpers.isPlaceholderAuthor('Gibelin, Christophe')).toBe(false);
+  });
+
+  it('merges roles held by the same authors', () => {
+    const album = {
+      scpseudo: 'Hergé', ID_SCENAR: 1, depseudo: 'Hergé', ID_DESSIN: 1,
+      copseudo: '<n&b>', ID_COLOR: 0,
+    };
+    expect(Helpers.getAlbumAuthorsByRole(album)).toEqual([
+      {label: 'Scénario & dessin', authors: [{name: 'Hergé', id: 1}]},
+    ]);
+    expect(Helpers.getAlbumAuthorsByRole({...album, copseudo: 'Hergé', ID_COLOR: 1})).toEqual([
+      {label: 'Scénario, dessin & couleurs', authors: [{name: 'Hergé', id: 1}]},
+    ]);
+  });
+});
+
 describe('price helpers', () => {
   it('formats server prices for display', () => {
     expect(Helpers.priceToString('12.5')).toBe('12,50');
