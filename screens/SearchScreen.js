@@ -26,14 +26,18 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Text, TouchableOpacity, View, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
 //import { ButtonGroup, SearchBar } from 'react-native-elements';
 import { SearchBar, ButtonGroup } from '@rneui/themed';
 
+import { AlbumGridItem } from '../components/AlbumGridItem';
+import { albumGridDetailCount, serieGridDetailCount } from '../components/GridLayout';
 import { AlbumItem } from '../components/AlbumItem';
+import { PresentationToggle } from '../components/PresentationToggle';
+import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AuteurItem } from '../components/AuteurItem';
 import { AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
@@ -46,6 +50,8 @@ import CollectionManager from '../api/CollectionManager';
 
 
 function SearchScreen({ navigation }) {
+
+  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
 
   const [data, setData] = useState([]);
   const [errortext, setErrortext] = useState('');
@@ -154,24 +160,32 @@ function SearchScreen({ navigation }) {
   const keyExtractor = useCallback((item, index) => {
     if (Helpers.isValid(item)) {
       switch (parseInt(searchMode)) {
-        case 0: return parseInt(item.ID_SERIE);
-        case 1: return Helpers.getAlbumUID(item);
-        case 2: return parseInt(item.ID_AUTEUR);
+        case 0: return String(parseInt(item.ID_SERIE));
+        case 1: return String(Helpers.getAlbumUID(item));
+        case 2: return String(parseInt(item.ID_AUTEUR));
       }
     }
-    return index;
+    return String(index);
   }, [searchMode]);
 
   const renderItem = useCallback(({ item, index }) => {
     if (Helpers.isValid(item)) {
       switch (parseInt(searchMode)) {
-        case 0: return (<SerieItem navigation={navigation} item={Helpers.toDict(item)} index={index} />);
-        case 1: return (<AlbumItem navigation={navigation} item={Helpers.toDict(CollectionManager.getFirstAlbumEditionOfSerieInCollection(item))} index={index} refreshCallback={toggle}/>);
+        case 0: return (<SerieItem navigation={navigation} item={Helpers.toDict(item)} index={index} gridWidth={gridMode ? itemWidth : undefined} />);
+        case 1: return gridMode ?
+          <AlbumGridItem navigation={navigation} item={Helpers.toDict(CollectionManager.getFirstAlbumEditionOfSerieInCollection(item))} width={itemWidth} refreshCallback={toggle} /> :
+          <AlbumItem navigation={navigation} item={Helpers.toDict(CollectionManager.getFirstAlbumEditionOfSerieInCollection(item))} index={index} refreshCallback={toggle}/>;
         case 2: return (<AuteurItem navigation={navigation} author={item} index={index} />);
       }
     }
     return null;
-  }, [searchMode]);
+  }, [searchMode, gridMode, itemWidth]);
+
+  // Authors are always displayed as a list
+  const showGrid = gridMode && parseInt(searchMode) != 2;
+  const gridDetails = parseInt(searchMode) == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+  // No list header in this screen
+  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, 0), [getGridItemLayout, gridDetails]);
 
   const getItemLayout = useCallback((data, index) => ({
     length: AlbumItemHeight,
@@ -229,7 +243,7 @@ function SearchScreen({ navigation }) {
               color={CommonStyles.iconStyle.color} />
           </TouchableOpacity>
         </View>
-        <View style={{ marginLeft: -2, marginRight: -2, marginTop: 0, marginBottom: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: -2, marginRight: -2, marginTop: 0, marginBottom: 0 }}>
           <ButtonGroup
             onPress={onPressTypeButton}
             selectedIndex={searchMode}
@@ -237,11 +251,12 @@ function SearchScreen({ navigation }) {
               { element: () => <Text style={CommonStyles.defaultText}>Séries</Text> },
               { element: () => <Text style={CommonStyles.defaultText}>Albums</Text> },
               { element: () => <Text style={CommonStyles.defaultText}>Auteurs</Text> }]}
-            containerStyle={CommonStyles.buttonGroupContainerStyle}
+            containerStyle={[{ flex: 1 }, CommonStyles.buttonGroupContainerStyle]}
             buttonStyle={CommonStyles.buttonGroupButtonStyle}
             selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
             innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
           />
+          <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         </View>
       </View>
     {global.isConnected ?
@@ -253,13 +268,17 @@ function SearchScreen({ navigation }) {
         ) : null}
         {loading ? <LoadingIndicator style={{ height: '100%' }} /> : (
           <FlatList
+            key={showGrid ? listKey : 'list'}
+            numColumns={showGrid ? numColumns : 1}
+            onLayout={onLayout}
             maxToRenderPerBatch={10}
             windowSize={10}
+            {...(showGrid ? getListTuning(gridDetails) : {})}
             data={data}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
-            getItemLayout={getItemLayout}
-            ItemSeparatorComponent={Helpers.renderSeparator}
+            getItemLayout={showGrid ? gridItemLayout : getItemLayout}
+            ItemSeparatorComponent={showGrid ? undefined : Helpers.renderSeparator}
             extraData={toggleElement}
           />
         )}

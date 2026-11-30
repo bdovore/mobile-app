@@ -27,7 +27,7 @@
  */
 
 import React, { useState } from 'react';
-import { Alert, Platform, Share, TouchableOpacity, Text, View } from 'react-native';
+import { Alert, Platform, Share, TouchableOpacity, Text, View, useColorScheme } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { CommonActions, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
@@ -37,23 +37,42 @@ import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
-import AlbumScreen from '../screens/AlbumScreen';
-import AuteurScreen from '../screens/AuteurScreen';
-import BarcodeScanner from '../screens/BarcodeScanner';
+import AlbumScreenBase from '../screens/AlbumScreen';
+import AuteurScreenBase from '../screens/AuteurScreen';
+import BarcodeScannerBase from '../screens/BarcodeScanner';
 import CollectionPanel from '../panels/CollectionPanel';
-import CollectionScreen from '../screens/CollectionScreen';
-import CommentsScreen from '../screens/CommentsScreen';
-import DashboardScreen from '../screens/DashboardScreen';
-import ImageScreen from '../screens/ImageScreen';
-import LoginScreen from '../screens/LoginScreen';
+import CollectionScreenBase from '../screens/CollectionScreen';
+import CommentsScreenBase from '../screens/CommentsScreen';
+import DashboardScreenBase from '../screens/DashboardScreen';
+import ImageScreenBase from '../screens/ImageScreen';
+import LoginScreenBase from '../screens/LoginScreen';
 import BurgerMenuPanel from '../panels/BurgerMenuPanel';
-import NewsScreen from '../screens/NewsScreen';
-import SearchScreen from '../screens/SearchScreen';
-import SerieScreen from '../screens/SerieScreen';
-import CollectionStatScreen from '../screens/CollectionStatScreen';
-import ToCompleteScreen from '../screens/ToCompleteScreen';
-import WishlistScreen from '../screens/WishlistScreen';
+import NewsScreenBase from '../screens/NewsScreen';
+import SearchScreenBase from '../screens/SearchScreen';
+import { HeaderPresentationToggle } from '../components/PresentationToggle';
+import SerieScreenBase from '../screens/SerieScreen';
+import CollectionStatScreenBase from '../screens/CollectionStatScreen';
+import ToCompleteScreenBase from '../screens/ToCompleteScreen';
+import WishlistScreenBase from '../screens/WishlistScreen';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { withScreenContainer } from '../components/ScreenContainer';
+
+// Screens content is kept away from the system bars in landscape, and follows
+// the system theme (see ScreenContainer)
+const AlbumScreen = withScreenContainer(AlbumScreenBase);
+const AuteurScreen = withScreenContainer(AuteurScreenBase);
+const BarcodeScanner = withScreenContainer(BarcodeScannerBase);
+const CollectionScreen = withScreenContainer(CollectionScreenBase);
+const CommentsScreen = withScreenContainer(CommentsScreenBase);
+const DashboardScreen = withScreenContainer(DashboardScreenBase);
+const ImageScreen = withScreenContainer(ImageScreenBase);
+const LoginScreen = withScreenContainer(LoginScreenBase);
+const NewsScreen = withScreenContainer(NewsScreenBase);
+const SearchScreen = withScreenContainer(SearchScreenBase);
+const SerieScreen = withScreenContainer(SerieScreenBase);
+const CollectionStatScreen = withScreenContainer(CollectionStatScreenBase);
+const ToCompleteScreen = withScreenContainer(ToCompleteScreenBase);
+const WishlistScreen = withScreenContainer(WishlistScreenBase);
 
 
 // The main tab navigator
@@ -156,15 +175,19 @@ const shareCollectionButton = () => {
 
 const shareSerieButton = (item) => {
   return (
-    <TouchableOpacity onPress={() => onShareSeriePress(item)} style={{ margin: 8 }}>
-      <ShareIcon />
-    </TouchableOpacity>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <HeaderPresentationToggle />
+      <TouchableOpacity onPress={() => onShareSeriePress(item)} style={{ margin: 8 }}>
+        <ShareIcon />
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const authorScreenButtons = (route, navigation, item) => {
   return (
-    <View style={{ flexDirection: 'row' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <HeaderPresentationToggle />
       <TouchableOpacity onPress={() => onChangeAuthorPresentationMode(route, navigation)} style={{ margin: 8 }}>
         <Icon name='Ionicons/file-tray-full-outline' size={25} color={CommonStyles.iconStyle.color} />
       </TouchableOpacity>
@@ -186,6 +209,8 @@ const darkStackOptions = {
 };
 
 function CollectionScreens({ route, navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
@@ -271,6 +296,8 @@ function CollectionScreens({ route, navigation }) {
 }
 
 function WishlistScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
@@ -359,6 +386,8 @@ function WishlistScreens({ navigation }) {
 }
 
 function ToCompleteScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
@@ -414,6 +443,8 @@ function ToCompleteScreens({ navigation }) {
 }
 
 function NewsScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
   const [collectionGenre, setCollectionGenre] = useState(1);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
 
@@ -469,6 +500,8 @@ function NewsScreens({ navigation }) {
 }
 
 function SearchScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
   return (
     <SearchStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <SearchStack.Screen name='Rechercher ' component={SearchScreen} />
@@ -494,6 +527,8 @@ function SearchScreens({ navigation }) {
 }
 
 function CollectionStatScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
   return (
     <StatsStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <StatsStack.Screen name='Statistiques de la Collection' component={CollectionStatScreen} />
@@ -502,6 +537,8 @@ function CollectionStatScreens({ navigation }) {
 }
 
 function CommentsScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
   return (
     <CommentsStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <CommentsStack.Screen name='Comments' component={CommentsScreen}
@@ -528,6 +565,8 @@ function CommentsScreens({ navigation }) {
 }
 
 function CoreTab() {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
 
   const [showBurgerMenuPanel, setShowBurgerMenuPanel] = useState(false);
   const route = useRoute();

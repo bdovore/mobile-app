@@ -39,6 +39,8 @@ let globs = [
   ['confirmDeletion',        true],
   ['explicitContent',        false],
   ['forceOffline',           false],
+  ['albumGridMode',          false],
+  ['albumGridSize',          'medium'],
   ['hideSponsoredLinks',     false],
   ['imageOnWifi',            false],
   ['localTimestamp',         null],
@@ -54,7 +56,59 @@ let globs = [
   ['verbose',                false],
 ];
 
+// Target width (in dp) of a grid cell for each cover size setting.
+export const GridSizes = {
+  small: 95,
+  medium: 130,
+  large: 180,
+};
+
 class CSettingsManager {
+
+  gridModeListeners = new Set();
+
+  gridSizeListeners = new Set();
+
+  getAlbumGridMode() {
+    return global.albumGridMode === true || global.albumGridMode === '1';
+  }
+
+  subscribeToGridMode(listener) {
+    this.gridModeListeners.add(listener);
+    listener(this.getAlbumGridMode());
+    return () => this.gridModeListeners.delete(listener);
+  }
+
+  notifyGridMode() {
+    this.gridModeListeners.forEach(listener => listener(this.getAlbumGridMode()));
+  }
+
+  toggleAlbumGridMode() {
+    Helpers.setAndSaveGlobal('albumGridMode', !this.getAlbumGridMode());
+    this.notifyGridMode();
+  }
+
+  // Grid cover size: the number of columns is derived from the available width,
+  // so that phones, tablets and landscape orientation all get a sensible layout.
+  getAlbumGridSize() {
+    return Object.prototype.hasOwnProperty.call(GridSizes, global.albumGridSize ?? '') ? global.albumGridSize : 'medium';
+  }
+
+  subscribeToGridSize(listener) {
+    this.gridSizeListeners.add(listener);
+    listener(this.getAlbumGridSize());
+    return () => this.gridSizeListeners.delete(listener);
+  }
+
+  notifyGridSize() {
+    this.gridSizeListeners.forEach(listener => listener(this.getAlbumGridSize()));
+  }
+
+  setAlbumGridSize(size) {
+    if (!Object.prototype.hasOwnProperty.call(GridSizes, size) || size === this.getAlbumGridSize()) { return; }
+    Helpers.setAndSaveGlobal('albumGridSize', size);
+    this.notifyGridSize();
+  }
 
   constructor() {
     this.initialize();
@@ -92,6 +146,8 @@ class CSettingsManager {
       response.forEach((v) => {
         setKey(v[0], v[1]);
       });
+      this.notifyGridSize();
+      this.notifyGridMode();
       global.settingsLoaded = true;
     }).catch(() => {
       global.settingsLoaded = true;

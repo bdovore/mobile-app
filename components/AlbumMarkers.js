@@ -34,6 +34,7 @@ import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import { Icon } from '../components/Icon';
+import { GridColors, GridMarkerButton, GridMarkerPill, GridMoreButton, gridPillWidth } from './GridMarkers';
 
 
 const CustomLayoutSpring = {
@@ -61,7 +62,7 @@ const pBits = {
   'excluded': 256,
 };
 
-export function AlbumMarkers({ item, style, reduceMode = true, retractableButtons = true, showExclude, refreshCallback = () => { }, expandCallback = (expanded) => { } }) {
+export function AlbumMarkers({ item, style, reduceMode = true, retractableButtons = true, showExclude, showOwn = true, showExpandButton = true, gridMode = false, availableWidth, onMorePress, refreshCallback = () => { }, expandCallback = (expanded) => { } }) {
 
   const [album, setAlbum] = useState(item);
   const [initAlbum, setInitAlbum] = useState({});
@@ -354,9 +355,45 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setShowMore(!showMore);
   }
 
+  if (gridMode) {
+    // Icon-only markers displayed over the cover. Secondary markers are available
+    // through the "more" button (onMorePress), which opens the full markers panel.
+    const isWished = album.FLG_ACHAT == 'O';
+    const isExcludedAlbum = CollectionManager.isAlbumExcluded(album);
+    const markers = [];
+    if (showOwn) {
+      markers.push({ name: 'own', label: "J'ai", checked: isAlbumInCollection, onPress: onGotIt,
+        icon: isAlbumInCollection ? 'check-bold' : 'check', color: GridColors.own });
+    }
+    if (!isAlbumInCollection) {
+      markers.push({ name: 'wish', label: 'Je veux', checked: isWished, onPress: onWantIt,
+        icon: isWished ? 'heart' : 'heart-outline', color: GridColors.wish });
+    }
+    if (showExclude && !isAlbumInCollection && !CollectionManager.isAlbumInWishlist(album)) {
+      markers.push({ name: 'excluded', label: 'Ignorer', checked: isExcludedAlbum, onPress: onExcludeIt,
+        icon: 'cancel', color: GridColors.excluded });
+    }
+    const nbButtons = markers.length + (onMorePress ? 1 : 0);
+    const compact = availableWidth > 0 && gridPillWidth(nbButtons) > availableWidth;
+    // In compact mode, only show the status of the album as a badge.
+    const shownMarkers = compact ? markers.filter(m => m.checked).slice(0, 1) : markers;
+    if (shownMarkers.length == 0 && !onMorePress) {
+      return null;
+    }
+    return (
+      <GridMarkerPill>
+        {shownMarkers.map(m =>
+          <GridMarkerButton key={m.name} icon={m.icon} label={m.label}
+            color={m.checked ? m.color : GridColors.off}
+            processing={!!isProcessing(m.name)}
+            onPress={compact ? undefined : m.onPress} />)}
+        {onMorePress ? <GridMoreButton onPress={onMorePress} /> : null}
+      </GridMarkerPill>);
+  }
+
   return (
     <View style={[{ flexDirection: 'column' }, style]}>
-      {(!reduceMode && isAlbumInCollection) ?
+      {(showExpandButton && !reduceMode && isAlbumInCollection) ?
         <TouchableOpacity onLongPress={switchExpandMarkers} onPress={switchExpandMarkers} title='...'
           style={[{ paddingVertical: 8, paddingLeft: 0, width: 25, position: 'absolute', right: retractableButtons ? 0 : null, left: !retractableButtons ? -10 : null }]} >
           <Icon name='MaterialIcons/more-vert' size={25}
@@ -371,7 +408,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
       <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={{ alignSelf: 'center' }} contentContainerStyle={{}} >
         <View style={[{ flexDirection: 'row', justifyContent: 'center' }]}>
 
-          {(isAlbumInCollection || album.FLG_ACHAT) || (!global.retractableButtons || (global.retractableButtons && showMore)) || !reduceMode ?
+          {showOwn && ((isAlbumInCollection || album.FLG_ACHAT) || (!global.retractableButtons || (global.retractableButtons && showMore)) || !reduceMode) ?
             <Marker name='own' iconEnabled='check-bold' iconDisabled='check' text="J'ai" onPressCb={onGotIt}
               isCheckedCb={() => isAlbumInCollection} /> : null}
 

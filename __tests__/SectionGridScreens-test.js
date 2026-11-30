@@ -1,0 +1,299 @@
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import {Dimensions, SectionList, Text} from 'react-native';
+import SerieScreen from '../screens/SerieScreen';
+import AuteurScreen from '../screens/AuteurScreen';
+import SettingsManager from '../api/SettingsManager';
+import CollectionManager from '../api/CollectionManager';
+import * as APIManager from '../api/APIManager';
+import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
+import {albumGridDetailCount, getGridItemHeight} from '../components/GridLayout';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('@react-native-community/netinfo', () => ({
+  fetch: () => Promise.resolve({}),
+  addEventListener: jest.fn(),
+}));
+jest.mock('react-native-toast-message', () => ({show: jest.fn()}));
+jest.mock('@react-navigation/native', () => ({useFocusEffect: jest.fn()}));
+jest.mock('../styles/CommonStyles', () => {
+  // Any style is an empty object
+  const styles = new Proxy({}, {get: () => ({})});
+  return {CommonStyles: styles, AlbumItemHeight: 100, AlbumImageWidth: 90};
+});
+jest.mock('../components/AlbumGridItem', () => ({AlbumGridItem: 'AlbumGridItem'}));
+jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
+jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
+jest.mock('../components/CollapsableSection', () => ({
+  CollapsableSection: ({children}) => children,
+}));
+jest.mock('../components/LoadingIndicator', () => ({LoadingIndicator: 'LoadingIndicator'}));
+jest.mock('../components/SmallLoadingIndicator', () => ({
+  SmallLoadingIndicator: 'SmallLoadingIndicator',
+}));
+jest.mock('../components/RatingStars', () => ({RatingStars: 'RatingStars'}));
+jest.mock('../components/SerieMarkers', () => ({SerieMarkers: 'SerieMarkers'}));
+jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
+jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
+jest.mock('react-native-elements', () => {
+  const Item = props => require('react').createElement('ListItem', props, props.children);
+  Item.Content = 'ListItemContent';
+  Item.Title = 'ListItemTitle';
+  return {ListItem: Item};
+});
+jest.mock('../api/APIManager', () => ({
+  fetchSerieAlbums: jest.fn(),
+  fetchExcludeStatusOfSerieAlbums: jest.fn(),
+  fetchAlbum: jest.fn(),
+  fetchSerie: jest.fn(),
+  getSerieCoverURL: () => '',
+  getAuteurCoverURL: () => '',
+}));
+jest.mock('../api/CollectionManager', () => ({
+  getAlbumType: () => 0,
+  getNbOfUserAlbumsInSerie: () => 1,
+  getNbOfTomesInCollection: () => 1,
+  getFirstAlbumEditionOfSerieInCollection: album => album,
+  isAlbumExcluded: jest.fn(() => false),
+  setAlbumExcludedFlag: jest.fn(),
+  getAlbumsInSerie: () => [],
+  refreshAlbumSeries: jest.fn(),
+  getNbOfUserAlbumsByAuthor: () => 0,
+}));
+
+const makeAlbums = (count, serieId = 1) =>
+  Array.from({length: count}, (_, i) => ({
+    ID_TOME: serieId * 100 + i + 1,
+    ID_EDITION: serieId * 100 + i + 1,
+    ID_SERIE: serieId,
+    NUM_TOME: i + 1,
+    TITRE_TOME: `Tome ${i + 1}`,
+    NOM_SERIE: `Série ${serieId}`,
+    DTE_PARUTION: `2020-01-${String(i + 1).padStart(2, '0')}`,
+  }));
+
+const {width, height, fontScale} = Dimensions.get('window');
+const columns = () => getGridColumns(width, 'medium');
+const navigation = {addListener: () => () => {}, setOptions: jest.fn(), push: jest.fn()};
+
+let tree;
+const list = () => tree.root.findByType(SectionList);
+const sections = () => list().props.sections;
+// Albums displayed by a grid row
+const rowAlbums = row =>
+  list()
+    .props.renderItem({item: row})
+    .props.items.map(album => album.ID_TOME);
+// Props of the card rendered for an album of a grid row
+const cellProps = (row, album) => {
+  const element = list().props.renderItem({item: row});
+  return element.props.renderCell(album).props;
+};
+
+const setGridMode = enabled => {
+  if (SettingsManager.getAlbumGridMode() !== enabled) {
+    act(() => SettingsManager.toggleAlbumGridMode());
+  }
+};
+
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  global.isConnected = true;
+  global.albumGridMode = false;
+  global.albumGridSize = 'medium';
+  global.showExcludedAlbums = false;
+  jest.clearAllMocks();
+  CollectionManager.isAlbumExcluded.mockImplementation(() => false);
+});
+
+afterEach(() => {
+  if (tree) {
+    act(() => tree.unmount());
+    tree = null;
+  }
+});
+
+const expectGridTuning = nbDetails => {
+  const itemWidth = Math.floor(width / columns());
+  const tuning = getGridListTuning(
+    getGridItemHeight(itemWidth, nbDetails, fontScale),
+    height,
+  );
+  expect(list().props).toMatchObject(tuning);
+};
+
+describe('SerieScreen', () => {
+  let albums;
+
+  const renderSerie = () => {
+    APIManager.fetchSerieAlbums.mockImplementation((id, callback) =>
+      callback({items: albums, error: ''}),
+    );
+    act(() => {
+      tree = renderer.create(
+        <SerieScreen
+          route={{params: {item: {ID_SERIE: 1, NOM_SERIE: 'Série 1', HISTOIRE_SERIE: 'Il était une fois'}}}}
+          navigation={navigation}
+        />,
+      );
+    });
+  };
+
+  beforeEach(() => {
+    albums = makeAlbums(7);
+  });
+
+  it('keeps the list mode unchanged (one album per item, no virtualization)', () => {
+    renderSerie();
+    expect(list().props.disableVirtualization).toBe(true);
+    expect(sections()[0].data.map(a => a.ID_TOME)).toEqual(albums.map(a => a.ID_TOME));
+    expect(list().props.initialNumToRender).toBeUndefined();
+  });
+
+  it('displays albums as virtualized rows of cards in grid mode', () => {
+    setGridMode(true);
+    renderSerie();
+    expect(list().props.disableVirtualization).toBe(false);
+    expectGridTuning(albumGridDetailCount(false));
+    const rows = sections()[0].data;
+    expect(rows).toHaveLength(Math.ceil(albums.length / columns()));
+    expect(rows.flat().map(a => a.ID_TOME)).toEqual(albums.map(a => a.ID_TOME));
+    expect(rows.slice(0, -1).every(row => row.length === columns())).toBe(true);
+    expect(rowAlbums(rows[0])).toEqual(rows[0].map(a => a.ID_TOME));
+    // The section header still counts albums, not rows
+    const header = list().props.renderSectionHeader({section: sections()[0]});
+    const title = React.Children.toArray(header.props.children)[0];
+    expect(title.props.children).toContain(String(albums.length));
+  });
+
+  it('does not leave holes in the grid for hidden excluded albums', () => {
+    setGridMode(true);
+    CollectionManager.isAlbumExcluded.mockImplementation(album => album.ID_TOME === 102);
+    renderSerie();
+    let ids = sections()[0].data.flat().map(a => a.ID_TOME);
+    expect(ids).not.toContain(102);
+    expect(ids).toHaveLength(albums.length - 1);
+    // Showing excluded albums puts it back
+    const switchView = tree.root.findAll(
+      node => node.props.onValueChange && node.props.value === false,
+    )[0];
+    act(() => switchView.props.onValueChange(true));
+    ids = sections()[0].data.flat().map(a => a.ID_TOME);
+    expect(ids).toContain(102);
+  });
+
+  it('does not rebuild the grid rows on unrelated updates', () => {
+    setGridMode(true);
+    renderSerie();
+    const before = sections();
+    const synopsisLink = tree.root.findAll(
+      node => node.type === Text && node.props.children === 'Afficher le synopsis',
+    )[0];
+    act(() => synopsisLink.props.onPress());
+    expect(sections()).toBe(before);
+  });
+
+  it('rebuilds the grid rows when a card changes an album', () => {
+    setGridMode(true);
+    renderSerie();
+    const before = sections();
+    const firstRow = before[0].data[0];
+    // The card excludes the first album then asks for a refresh
+    CollectionManager.isAlbumExcluded.mockImplementation(album => album.ID_TOME === 101);
+    act(() => cellProps(firstRow, firstRow[0]).refreshCallback());
+    expect(sections()).not.toBe(before);
+    expect(sections()[0].data.flat().map(a => a.ID_TOME)).not.toContain(101);
+  });
+
+  it('switches between list and grid without losing albums', () => {
+    renderSerie();
+    setGridMode(true);
+    expect(sections()[0].data.flat()).toHaveLength(albums.length);
+    setGridMode(false);
+    expect(sections()[0].data).toHaveLength(albums.length);
+    expect(list().props.disableVirtualization).toBe(true);
+  });
+});
+
+describe('AuteurScreen', () => {
+  let albums;
+
+  const renderAuthor = () => {
+    APIManager.fetchAlbum.mockImplementation(callback =>
+      callback({items: albums, totalItems: albums.length, error: ''}),
+    );
+    act(() => {
+      tree = renderer.create(
+        <AuteurScreen
+          route={{params: {author: {ID_AUTEUR: 9, PSEUDO: 'Auteur'}}}}
+          navigation={navigation}
+        />,
+      );
+    });
+  };
+
+  const selectPresentation = index => {
+    const items = tree.root.findAll(node => node.type === 'ListItem' && node.props.onPress);
+    act(() => items[index].props.onPress());
+  };
+
+  beforeEach(() => {
+    albums = [...makeAlbums(5, 1), ...makeAlbums(3, 2)];
+  });
+
+  it('keeps the list mode unchanged', () => {
+    renderAuthor();
+    expect(list().props.disableVirtualization).toBe(true);
+    expect(sections()[0].data).toHaveLength(albums.length);
+  });
+
+  it('displays albums by date as virtualized rows of cards in grid mode', () => {
+    setGridMode(true);
+    renderAuthor();
+    expect(list().props.disableVirtualization).toBe(false);
+    expectGridTuning(albumGridDetailCount(true));
+    expect(sections()[0].data.flat()).toHaveLength(albums.length);
+    expect(sections()[0].data[0]).toHaveLength(Math.min(columns(), albums.length));
+  });
+
+  it('opens the serie from a grid section header', () => {
+    setGridMode(true);
+    renderAuthor();
+    selectPresentation(2); // Par série
+    expect(sections()).toHaveLength(2);
+    expect(sections()[1].data.flat().map(a => a.ID_SERIE)).toEqual([2, 2, 2]);
+    const header = list().props.renderSectionHeader({section: sections()[1]});
+    act(() => header.props.onPress());
+    expect(APIManager.fetchSerie).toHaveBeenCalledWith(2, expect.any(Function));
+  });
+
+  it('refreshes the loaded albums from a grid card (no stale callback)', () => {
+    setGridMode(true);
+    renderAuthor();
+    selectPresentation(2);
+    CollectionManager.refreshAlbumSeries.mockClear();
+    const row = sections()[0].data[0];
+    act(() => cellProps(row, row[0]).refreshCallback());
+    // The refresh must use the albums loaded after the first render
+    const refreshed = CollectionManager.refreshAlbumSeries.mock.calls[0][0];
+    expect(refreshed.flatMap(section => section.data)).toHaveLength(albums.length);
+  });
+
+  it('does not rebuild the grid rows on unrelated updates', () => {
+    setGridMode(true);
+    renderAuthor();
+    const before = sections();
+    // Opening the presentation panel re-renders the screen
+    act(() =>
+      tree.update(
+        <AuteurScreen
+          route={{params: {author: {ID_AUTEUR: 9, PSEUDO: 'Auteur'}, authorPresentationModeRequest: 1}}}
+          navigation={navigation}
+        />,
+      ),
+    );
+    expect(sections()).toBe(before);
+  });
+});

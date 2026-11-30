@@ -26,8 +26,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
+import { ButtonGroup } from 'react-native-elements';
+import SettingsManager from '../api/SettingsManager';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { BottomSheet } from '../components/BottomSheet';
@@ -35,7 +37,18 @@ import { CommonStyles } from '../styles/CommonStyles';
 import * as Helpers from '../api/Helpers';
 
 
+const GridSizeKeys = ['small', 'medium', 'large'];
+const GridSizeLabels = ['Petites', 'Moyennes', 'Grandes'];
+
 function SettingsPanel({ isVisible, visibleSetter }) {
+
+  const [gridSize, setGridSize] = useState(() => SettingsManager.getAlbumGridSize());
+
+  useEffect(() => SettingsManager.subscribeToGridSize(setGridSize), []);
+
+  const onGridSizeChanged = index => {
+    SettingsManager.setAlbumGridSize(GridSizeKeys[index]);
+  };
 
   const [autoSync, setAutoSync] = useState(global.autoSync);
   const [confirmDeletion, setConfirmDeletion] = useState(global.confirmDeletion);
@@ -96,8 +109,25 @@ function SettingsPanel({ isVisible, visibleSetter }) {
 
         {Helpers.renderAnchor()}
 
+        {/* The size choice gets its own line, so that its labels are never wrapped */}
+        <View style={{ width: '80%', paddingVertical: 10, marginHorizontal: 10 }}>
+          <Text style={CommonStyles.defaultText}>Taille des vignettes en grille</Text>
+          <ButtonGroup
+            onPress={onGridSizeChanged}
+            selectedIndex={GridSizeKeys.indexOf(gridSize)}
+            buttons={GridSizeLabels}
+            containerStyle={[{ marginLeft: 0, marginRight: 0, marginTop: 8, height: 30 }, CommonStyles.buttonGroupContainerStyle]}
+            buttonStyle={CommonStyles.buttonGroupButtonStyle}
+            selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
+            innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
+            textStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
+            selectedTextStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
+          />
+        </View>
+
         <View style={{
-           flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between' }}>
+           flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
+           borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor }}>
           <Text style={CommonStyles.defaultText}>Images uniquement en Wifi</Text>
           <View style={{ flex: 1 }}></View>
           <Switch value={imageOnWifi} onValueChange={onSwitchImageOnWifi}

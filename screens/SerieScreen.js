@@ -26,14 +26,18 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, SectionList, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'react-string-format';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import sectionListGetItemLayout from 'react-native-section-list-get-item-layout';
 
+import { AlbumGridItem } from '../components/AlbumGridItem';
 import { AlbumItem } from '../components/AlbumItem';
+import { GridRow } from '../components/CoverGridItem';
+import { albumGridDetailCount } from '../components/GridLayout';
+import { chunkSections, useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles, AlbumItemHeight } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
@@ -46,6 +50,8 @@ import CollectionManager from '../api/CollectionManager';
 
 
 function SerieScreen({ route, navigation }) {
+
+  const { gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning } = useAlbumPresentation();
 
   const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
@@ -211,8 +217,42 @@ function SerieScreen({ route, navigation }) {
       showExclude={true}
       refreshCallback={toggle} />, []);
 
+  // Latest toggle, so that memoized render callbacks never call a stale closure
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+
+  const renderGridAlbum = useCallback(({ item: row }) =>
+    <GridRow items={row} width={itemWidth} renderCell={(album) =>
+      <AlbumGridItem navigation={navigation}
+        item={Helpers.toDict(CollectionManager.getFirstAlbumEditionOfSerieInCollection(album))}
+        width={itemWidth}
+        dontShowSerieScreen={true}
+        showExclude={true}
+        refreshCallback={() => toggleRef.current()} />} />,
+    [itemWidth, navigation]);
+
   const keyExtractor = useCallback((item, index) =>
-    Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index, []);
+    String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index), []);
+
+  const gridKeyExtractor = useCallback((row, index) =>
+    row.map(album => Helpers.getAlbumUID(album)).join('-') || String(index), []);
+
+  // Sections are only rebuilt when their content may have changed (toggleElement
+  // is bumped whenever an album flag changes, e.g. excluded)
+  const sections = useMemo(() => {
+    const sections = serieAlbums
+      .filter(s => s.data.length > 0)
+      .map((section, index) => ({ ...section, index, count: section.data.length }));
+    if (!gridMode) {
+      return sections;
+    }
+    // Excluded albums are filtered beforehand so that they do not leave holes in the grid
+    return chunkSections(sections.map(section => ({
+      ...section,
+      data: section.data.filter(album => Helpers.isValid(album) &&
+        (global.showExcludedAlbums || !CollectionManager.isAlbumExcluded(album))),
+    })), numColumns);
+  }, [serieAlbums, gridMode, numColumns, showExcludedAlbums, toggleElement]);
 
   const getItemLayout = sectionListGetItemLayout({
     // The height of the row with rowData at the given sectionIndex and rowIndex
@@ -312,18 +352,24 @@ function SerieScreen({ route, navigation }) {
       ) : null}
       {loading ? <LoadingIndicator /> : (
         <SectionList
+          key={listKey}
+          onLayout={onLayout}
           style={{ flex: 1, marginTop: 5, marginHorizontal: 1 }}
           ref={sectionListRef}
           maxToRenderPerBatch={10}
-          disableVirtualization={true}
+          // Virtualization is disabled in list mode to avoid an end of list glitch
+          // (see e35338b). Grid rows are much taller, rendering all of them at
+          // once would load every cover of the serie.
+          disableVirtualization={!gridMode}
           windowSize={10}
-          sections={serieAlbums.filter(s => s.data.length > 0).map((section, index) => ({ ...section, index }))}
-          keyExtractor={keyExtractor}
-          renderItem={renderAlbum}
-          renderSectionHeader={({ section: { title, data, index } }) => (
+          {...getListTuning(albumGridDetailCount(false))}
+          sections={sections}
+          keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
+          renderItem={gridMode ? renderGridAlbum : renderAlbum}
+          renderSectionHeader={({ section: { title, count, index } }) => (
             <View style={[CommonStyles.sectionStyle, { alignItems: 'center', flex: 1, flexDirection: 'row', backgroundColor: CommonStyles.sectionStyle.backgroundColor }]}>
               <Text style={[CommonStyles.sectionStyle, CommonStyles.sectionTextStyle]}
-              >{Helpers.pluralWord(data.length, title)}</Text>
+              >{Helpers.pluralWord(count, title)}</Text>
               {/*<Text style={[{ position: 'absolute', right: 10 }, CommonStyles.sectionTextStyle]}>
                 <Icon name='menu-down' size={16} color={CommonStyles.markerIconStyle} onPress={() => {
                   console.log(index + ' ... ' + (index + 1) % 4);
@@ -341,8 +387,8 @@ function SerieScreen({ route, navigation }) {
             </View>)}
           extraData={toggleElement}
           stickySectionHeadersEnabled={true}
-          ItemSeparatorComponent={Helpers.renderSeparator}
-          getItemLayout={getItemLayout}
+          ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
+          getItemLayout={gridMode ? undefined : getItemLayout}
         />
       )}
     </View >
