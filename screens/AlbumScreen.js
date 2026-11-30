@@ -516,7 +516,7 @@ function AlbumScreen({ route, navigation }) {
               onPress={() => setShowBorrowerInfos(true)}>Ajouter les infos emprunteur</Text>
             : null}
           {showMore ?
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
               <Text style={CommonStyles.defaultText}>Acheté le :</Text>
               {isSavingBit('purchaseDate') ?
                 <BitLoadingIndicator /> :
@@ -537,17 +537,17 @@ function AlbumScreen({ route, navigation }) {
                     </Text>
                     <Icon name='calendar' size={18} color={CommonStyles.markIconDisabled.color} style={{ marginLeft: 3 }} />
                   </TouchableOpacity>)}
-              <Text style={[CommonStyles.defaultText, { marginLeft: 10 }]}>Prix/cote :</Text>
+              <Text style={[CommonStyles.defaultText, { marginLeft: 20 }]}>Prix/cote :</Text>
               {isSavingBit('price') ?
                 <BitLoadingIndicator /> :
                 <TextInput multiline={false}
-                  placeholder='Ex: 12,50'
+                  placeholder='0,00'
                   numberOfLines={1}
                   editable
-                  maxLength={10}
+                  maxLength={7}
                   keyboardType='decimal-pad'
                   textContentType='none'
-                  style={[CommonStyles.attributeTextInputStyle, { flex: 1, marginLeft: 5, padding: 2, textAlignVertical: 'center', height: 20 }]}
+                  style={[CommonStyles.attributeTextInputStyle, { width: 80, marginLeft: 5, padding: 2, textAlign: 'right', textAlignVertical: 'center', height: 20 }]}
                   onChangeText={setPrice}
                   onEndEditing={onSavePrice}
                   onSubmitEditing={onSavePrice}
@@ -576,7 +576,7 @@ function AlbumScreen({ route, navigation }) {
             </View>
             : null}
           {showMore && (!comment && !showComment) ?
-            <Text style={[CommonStyles.linkText, { marginTop: 10 }]}
+            <Text style={[CommonStyles.linkText, { marginTop: 10, textAlign: 'center' }]}
               onPress={()=> setShowComment(true)}>Ajouter un mémo privé</Text>
             : null}
         </CollapsableSection>

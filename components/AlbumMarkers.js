@@ -426,7 +426,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
                 <Marker name='read' iconEnabled='book' iconDisabled='book-outline' text='Lu' onPressCb={onReadIt}
                   isCheckedCb={() => album.FLG_LU == 'O'} />
 
-                <Marker name='loan' iconEnabled='Ionicons/ios-person-add' iconDisabled='Ionicons/ios-person-add-outline' text='Prêt' onPressCb={onLendIt}
+                <Marker name='loan' iconEnabled='handshake' iconDisabled='handshake-outline' text='Prêt' onPressCb={onLendIt}
                   isCheckedCb={() => album.FLG_PRET == 'O'} />
 
                 <Marker name='num' iconEnabled='devices' iconDisabled='devices' text='Ed. Num.' onPressCb={onNumEd}
