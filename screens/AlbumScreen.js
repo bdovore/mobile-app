@@ -49,6 +49,8 @@ const sBits = {
   'borrower': 1,
   'borrowerEmail': 2,
   'comment' : 4,
+  'purchaseDate' : 8,
+  'price' : 16,
 };
 
 function AlbumScreen({ route, navigation }) {
@@ -59,6 +61,8 @@ function AlbumScreen({ route, navigation }) {
   const [borrowerEmail, setBorrowerEmail] = useState('');
   const [comment, setComment] = useState('');
   const [comments, setComments] = useState([]);
+  const [purchaseDate, setPurchaseDate] = useState('');
+  const [price, setPrice] = useState('');
   const [dontShowSerieScreen, setDontShowSerieScreen] = useState(route.params.dontShowSerieScreen);
   const [editionIndex, setEditionIndex] = useState(0);
   const [editionsLoaded, setEditionsLoaded] = useState(false);
@@ -237,6 +241,45 @@ function AlbumScreen({ route, navigation }) {
     }
   }
 
+  const onSavePurchaseDate = () => {
+    const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
+    const prevDate = colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '';
+    const isoDate = Helpers.frenchDateToISO(purchaseDate);
+    if (!isoDate) {
+      Helpers.showToast(true, "Date d'achat invalide", 'Format attendu : JJ/MM/AAAA', 2000);
+      setPurchaseDate(prevDate ? Helpers.convertDate(prevDate) : '');
+      return;
+    }
+    if (isoDate != prevDate) {
+      if (!Helpers.checkConnection()) { return; }
+      setSavingBit('purchaseDate', true);
+      CollectionManager.setAlbumPurchaseDate(album, isoDate, (result) => {
+        setSavingBit('purchaseDate', false);
+        if (result.error) { setPurchaseDate(prevDate ? Helpers.convertDate(prevDate) : ''); }
+      });
+    }
+  }
+
+  const onSavePrice = () => {
+    const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
+    const prevPrice = Helpers.parsePrice(Helpers.priceToString(colAlb.cote)) ?? '';
+    const newPrice = Helpers.parsePrice(price);
+    if (newPrice == null) {
+      Helpers.showToast(true, 'Prix invalide', 'Exemple : 12,50', 2000);
+      setPrice(Helpers.priceToString(colAlb.cote));
+      return;
+    }
+    setPrice(Helpers.priceToString(newPrice));
+    if (newPrice != prevPrice) {
+      if (!Helpers.checkConnection()) { return; }
+      setSavingBit('price', true);
+      CollectionManager.setAlbumPrice(album, newPrice, (result) => {
+        setSavingBit('price', false);
+        if (result.error) { setPrice(Helpers.priceToString(colAlb.cote)); }
+      });
+    }
+  }
+
   const getUserRating = () => {
     let rate = -1;
     comments.forEach(entry => {
@@ -337,6 +380,8 @@ function AlbumScreen({ route, navigation }) {
       setBorrower(colAlb.NOM_PRET);
       setBorrowerEmail(colAlb.EMAIL_PRET);
       setComment(colAlb.comment);
+      setPurchaseDate(colAlb.DATE_ACHAT ? Helpers.dateToString(colAlb.DATE_ACHAT) : '');
+      setPrice(Helpers.priceToString(colAlb.cote));
     }
   }
 
@@ -456,6 +501,44 @@ function AlbumScreen({ route, navigation }) {
             <Text style={[CommonStyles.linkText, { marginTop: 10 }]}
               onPress={() => setShowBorrowerInfos(true)}>Ajouter les infos emprunteur</Text>
             : null}
+          {showMore ?
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+              <Text style={CommonStyles.defaultText}>Acheté le :</Text>
+              {isSavingBit('purchaseDate') ?
+                <BitLoadingIndicator /> :
+                <TextInput multiline={false}
+                  placeholder='JJ/MM/AAAA'
+                  numberOfLines={1}
+                  editable
+                  maxLength={10}
+                  keyboardType='number-pad'
+                  textContentType='none'
+                  style={[CommonStyles.attributeTextInputStyle, { width: 95, marginLeft: 5, padding: 2, textAlignVertical: 'center', height: 20 }]}
+                  onChangeText={(text) => setPurchaseDate(Helpers.formatDateInput(text))}
+                  onEndEditing={onSavePurchaseDate}
+                  onSubmitEditing={onSavePurchaseDate}
+                  returnKeyType='done'
+                  value={purchaseDate}
+                  autoFocus={false} />}
+              <Text style={[CommonStyles.defaultText, { marginLeft: 10 }]}>Prix/cote :</Text>
+              {isSavingBit('price') ?
+                <BitLoadingIndicator /> :
+                <TextInput multiline={false}
+                  placeholder='Ex: 12,50'
+                  numberOfLines={1}
+                  editable
+                  maxLength={10}
+                  keyboardType='decimal-pad'
+                  textContentType='none'
+                  style={[CommonStyles.attributeTextInputStyle, { flex: 1, marginLeft: 5, padding: 2, textAlignVertical: 'center', height: 20 }]}
+                  onChangeText={setPrice}
+                  onEndEditing={onSavePrice}
+                  onSubmitEditing={onSavePrice}
+                  returnKeyType='done'
+                  value={price}
+                  autoFocus={false} />}
+              <Text style={[CommonStyles.defaultText, { marginLeft: 3 }]}>€</Text>
+            </View> : null}
           {showMore && (comment || showComment) ?
             <View style={{ flexDirection: 'row', marginTop: 10 }}>
               <Text style={[CommonStyles.defaultText, { }]}>Mémo : </Text>

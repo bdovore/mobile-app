@@ -432,6 +432,43 @@ export function dateToString(date) {
   return convertDate(date.substring(0, 10));
 }
 
+// Format raw user input as JJ/MM/AAAA while typing (digits only, slashes added automatically)
+export function formatDateInput(text) {
+  const digits = (text ?? '').replace(/\D/g, '').substring(0, 8);
+  if (digits.length <= 2) { return digits; }
+  if (digits.length <= 4) { return digits.substring(0, 2) + '/' + digits.substring(2); }
+  return digits.substring(0, 2) + '/' + digits.substring(2, 4) + '/' + digits.substring(4);
+}
+
+// Convert a 'JJ/MM/AAAA' date to 'AAAA-MM-JJ'. Returns null if the date is invalid.
+export function frenchDateToISO(text) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((text ?? '').trim());
+  if (!m) { return null; }
+  const day = parseInt(m[1], 10), month = parseInt(m[2], 10), year = parseInt(m[3], 10);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1900 || d.getUTCFullYear() != year || d.getUTCMonth() != month - 1 || d.getUTCDate() != day) {
+    return null;
+  }
+  return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+// Convert a price stored by the server ('12.50') to a display string ('12,50'). Empty if no price.
+export function priceToString(price) {
+  const value = parseFloat(price);
+  if (!price || isNaN(value) || value <= 0) { return ''; }
+  return value.toFixed(2).replace('.', ',');
+}
+
+// Convert a user entered price ('12,5 €') to the server format ('12.50').
+// Returns '' for an empty price and null if the input is invalid.
+export function parsePrice(text) {
+  const str = (text ?? '').replace(/[\s€]/g, '').replace(',', '.');
+  if (str == '') { return ''; }
+  if (!/^\d+(\.\d{0,2})?$/.test(str)) { return null; }
+  const value = parseFloat(str);
+  return value > 0 ? value.toFixed(2) : '';
+}
+
 export function showToast(isError, text1, text2 = '', visibilityTime = 1000, position = 'bottom') {
   Toast.show({
     visibilityTime,
