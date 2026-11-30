@@ -27,7 +27,7 @@
  */
 
 import React, {useCallback, useEffect, useState} from 'react';
-import {Text} from 'react-native';
+import {StyleSheet, Text} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as AuthManager from '../api/AuthManager';
@@ -36,11 +36,11 @@ import CollectionManager from '../api/CollectionManager';
 import ProfileScreen from './ProfileScreen';
 import {
   AccountButton,
+  AccountDivider,
   AccountField,
   AccountPage,
   passwordHelp,
 } from '../components/AccountForm';
-import {CommonStyles} from '../styles/CommonStyles';
 
 function LoginScreen({navigation}) {
   const [ready, setReady] = useState(false);
@@ -217,8 +217,16 @@ function LoginScreen({navigation}) {
       />
     );
   }
+  const subtitles = {
+    login: 'Retrouvez votre collection sur tous vos appareils.',
+    register: 'Rejoignez la communauté des BDovores.',
+    verify: 'Saisissez le code reçu par e-mail.',
+    forgot: 'Nous vous enverrons un code de réinitialisation.',
+    forgotLogin: 'Retrouvez le pseudo associé à votre e-mail.',
+    reset: 'Choisissez un nouveau mot de passe.',
+  };
   const titles = {
-    login: 'Connexion à BDovore',
+    login: 'Connexion',
     register: 'Créer mon compte',
     verify: 'Confirmer mon compte',
     forgot: 'Mot de passe oublié',
@@ -228,6 +236,8 @@ function LoginScreen({navigation}) {
   return (
     <AccountPage
       title={titles[mode]}
+      subtitle={subtitles[mode]}
+      showLogo
       message={message}
       error={error}
       busy={busy || !ready}
@@ -244,6 +254,7 @@ function LoginScreen({navigation}) {
             }
           }}
           autoComplete="username"
+          icon="person-outline"
         />
       ) : null}
       {mode === 'login' && loginNeedsPseudo ? (
@@ -261,6 +272,7 @@ function LoginScreen({navigation}) {
           onChangeText={setEmail}
           keyboardType="email-address"
           autoComplete="email"
+          icon="mail-outline"
         />
       ) : null}
       {['verify', 'reset'].includes(mode) ? (
@@ -271,6 +283,7 @@ function LoginScreen({navigation}) {
           keyboardType="number-pad"
           maxLength={8}
           autoComplete="one-time-code"
+          icon="keypad-outline"
         />
       ) : null}
       {['login', 'register', 'reset'].includes(mode) ? (
@@ -280,6 +293,7 @@ function LoginScreen({navigation}) {
           onChangeText={setPassword}
           password
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          icon="lock-closed-outline"
         />
       ) : null}
       {['register', 'reset'].includes(mode) ? (
@@ -290,31 +304,29 @@ function LoginScreen({navigation}) {
             onChangeText={setConfirmation}
             password
             autoComplete="new-password"
+            icon="lock-closed-outline"
           />
-          <Text style={CommonStyles.defaultText}>{passwordHelp}</Text>
+          <Text style={styles.help}>{passwordHelp}</Text>
         </>
       ) : null}
       {mode === 'login' ? (
         <>
+          <AccountButton
+            title="Mot de passe oublié"
+            onPress={() => changeMode('forgot')}
+            link
+            align="right"
+          />
           <AccountButton
             title="Se connecter"
             onPress={signIn}
             disabled={!ready || busy}
           />
           <AccountButton
-            title="Créer un compte"
-            onPress={() => changeMode('register')}
-            secondary
-          />
-          <AccountButton
-            title="Mot de passe oublié"
-            onPress={() => changeMode('forgot')}
-            secondary
-          />
-          <AccountButton
             title="Pseudo oublié"
+            prefix="Vous avez oublié votre pseudo ?"
             onPress={() => changeMode('forgotLogin')}
-            secondary
+            link
           />
           {global.collectionOwnerLogin && global.collectionFetched ? (
             <AccountButton
@@ -323,6 +335,13 @@ function LoginScreen({navigation}) {
               secondary
             />
           ) : null}
+          <AccountDivider />
+          <AccountButton
+            title="Créer un compte"
+            prefix="Pas encore de compte ?"
+            onPress={() => changeMode('register')}
+            link
+          />
         </>
       ) : null}
       {mode === 'register' ? (
@@ -339,7 +358,7 @@ function LoginScreen({navigation}) {
                 'Renseignez à nouveau les mêmes identifiants pour recevoir un nouveau code.',
               )
             }
-            secondary
+            link
           />
         </>
       ) : null}
@@ -349,13 +368,13 @@ function LoginScreen({navigation}) {
           <AccountButton
             title="Pseudo oublié"
             onPress={() => changeMode('forgotLogin')}
-            secondary
+            link
           />
         </>
       ) : null}
       {mode === 'forgotLogin' ? (
         <>
-          <Text style={CommonStyles.defaultText}>
+          <Text style={styles.help}>
             Nous vous enverrons le ou les pseudos de vos comptes BDovore actifs
             associés à cette adresse e-mail.
           </Text>
@@ -363,7 +382,7 @@ function LoginScreen({navigation}) {
           <AccountButton
             title="J’ai aussi oublié mon mot de passe"
             onPress={() => changeMode('forgot')}
-            secondary
+            link
           />
         </>
       ) : null}
@@ -373,18 +392,30 @@ function LoginScreen({navigation}) {
           <AccountButton
             title="Demander un autre code"
             onPress={() => changeMode('forgot')}
-            secondary
+            link
           />
         </>
       ) : null}
       {mode !== 'login' ? (
-        <AccountButton
-          title="Retour à la connexion"
-          onPress={() => changeMode('login')}
-          secondary
-        />
+        <>
+          <AccountDivider />
+          <AccountButton
+            title="Retour à la connexion"
+            onPress={() => changeMode('login')}
+            link
+          />
+        </>
       ) : null}
     </AccountPage>
   );
 }
 export default LoginScreen;
+const styles = StyleSheet.create({
+  help: {
+    color: '#8a8a8a',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: -6,
+    marginBottom: 14,
+  },
+});

@@ -14,9 +14,14 @@ import LoginScreen from '../screens/LoginScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import {AccountButton} from '../components/AccountForm';
 
-jest.mock('../styles/CommonStyles', () => ({CommonStyles: {}}));
+jest.mock('../styles/CommonStyles', () => ({
+  CommonStyles: {},
+  bdovored: '#990000',
+  bdovorlightred: '#e90101',
+}));
+jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('react-native-safe-area-context', () => ({
-  SafeAreaView: require('react-native').View,
+  useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
 }));
 jest.mock('../api/CollectionManager', () => ({clearDatabase: jest.fn()}));
 jest.mock('../api/APIManager', () => ({fetchSponsors: jest.fn()}));

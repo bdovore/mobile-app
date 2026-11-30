@@ -1,61 +1,204 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {
   ActivityIndicator,
+  Image,
+  useWindowDimensions,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {CommonStyles} from '../styles/CommonStyles';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {bdovored, bdovorlightred} from '../styles/CommonStyles';
 
-export function AccountPage({title, message, error, busy, children, onClose}) {
+const logo = require('../assets/logo_v2.png');
+const heroBackground = require('../assets/bdo_fond.jpg');
+const HERO_BACKGROUND_RATIO = 4096 / 2304;
+// Part of the background image cropped at the top, so the logo stands over the
+// sparser bottom part of the covers
+const HERO_BACKGROUND_TOP_CROP = 0.35;
+// Part of the hero height the background is lifted by, so its faded bottom
+// stands behind the logo and tagline (a plain white fill matches it below)
+const HERO_BACKGROUND_LIFT = 0.25;
+
+// Size and place the hero background so it fills the hero, lifted from the
+// bottom and cropped at the top
+function heroBackgroundStyle({width, height}) {
+  if (!width || !height) {
+    return null;
+  }
+  const imageHeight = Math.max(
+    height / (1 - HERO_BACKGROUND_TOP_CROP),
+    width / HERO_BACKGROUND_RATIO,
+  );
+  const imageWidth = imageHeight * HERO_BACKGROUND_RATIO;
+  return {
+    width: imageWidth,
+    height: imageHeight,
+    left: (width - imageWidth) / 2,
+    bottom: height * HERO_BACKGROUND_LIFT,
+  };
+}
+
+function palette() {
+  const dark = !!global.isDarkMode;
+  return {
+    dark,
+    bg: dark ? '#141414' : '#f2f0ee',
+    hero: dark ? '#c4b4a3' : '#f4ece4',
+    card: dark ? '#222222' : '#ffffff',
+    text: dark ? '#f5f5f5' : '#1a1a1a',
+    muted: dark ? '#a8a8a8' : '#6b6b6b',
+    inputBg: dark ? '#2c2c2c' : '#f5f3f1',
+    inputBorder: dark ? '#3a3a3a' : '#e2ddd8',
+    accent: dark ? bdovorlightred : bdovored,
+    link: dark ? '#ff6b6b' : bdovored,
+  };
+}
+
+export function AccountPage({
+  title,
+  subtitle,
+  message,
+  error,
+  busy,
+  children,
+  onClose,
+  showLogo = false,
+}) {
+  const c = palette();
+  const insets = useSafeAreaInsets();
+  const {width} = useWindowDimensions();
+  const logoWidth = Math.min(width * 0.78, 340);
+  const [heroSize, setHeroSize] = useState({width: 0, height: 0});
+  const heroImageStyle = heroBackgroundStyle(heroSize);
   return (
-    <SafeAreaView style={CommonStyles.screenStyle}>
-      <View style={styles.header}>
-        <Text
-          style={[CommonStyles.defaultText, styles.title]}
-          accessibilityRole="header">
-          {title}
-        </Text>
-        <TouchableOpacity
-          accessibilityLabel="Fermer"
-          accessibilityRole="button"
-          accessibilityState={{disabled: busy}}
-          disabled={busy}
-          onPress={onClose}
-          style={[styles.close, busy && styles.disabled]}>
-          <Text style={[CommonStyles.defaultText, styles.closeText]}>×</Text>
-        </TouchableOpacity>
-      </View>
+    <KeyboardAvoidingView
+      style={[styles.flex, {backgroundColor: c.bg}]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {showLogo ? <StatusBar barStyle="dark-content" /> : null}
       <ScrollView
+        style={styles.flex}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.page}>
-        {message ? (
-          <Text style={[CommonStyles.defaultText, styles.message]}>
-            {message}
-          </Text>
-        ) : null}
-        {error ? (
+        {showLogo ? (
+          <View
+            onLayout={e => setHeroSize(e.nativeEvent.layout)}
+            style={[
+              styles.hero,
+              {backgroundColor: c.hero, paddingTop: insets.top + 36},
+            ]}>
+            {heroImageStyle ? (
+              // White layer + image faded together, so the white bottom of the
+              // image blends seamlessly with the area below it
+              <View
+                pointerEvents="none"
+                needsOffscreenAlphaCompositing
+                style={styles.heroBackdrop}>
+                <Image
+                  source={heroBackground}
+                  resizeMode="stretch"
+                  style={[styles.heroImage, heroImageStyle]}
+                  accessible={false}
+                />
+              </View>
+            ) : null}
+            <Image
+              source={logo}
+              style={{width: logoWidth, height: (logoWidth * 1074) / 2350}}
+              resizeMode="contain"
+              accessibilityRole="image"
+              accessibilityLabel="BDovore"
+            />
+            <Text style={[styles.tagline, {color: bdovored}]}>
+              Votre collection de BD, partout avec vous
+            </Text>
+          </View>
+        ) : (
+          <View style={{height: insets.top + 56}} />
+        )}
+        <View
+          style={[
+            styles.card,
+            {backgroundColor: c.card},
+            showLogo && styles.cardOverlap,
+            !c.dark && styles.cardShadow,
+          ]}>
           <Text
-            style={styles.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite">
-            {error}
+            style={[styles.title, {color: c.text}]}
+            accessibilityRole="header">
+            {title}
           </Text>
-        ) : null}
-        <View style={styles.form} pointerEvents={busy ? 'none' : 'auto'}>
-          {children}
+          {subtitle ? (
+            <Text style={[styles.subtitle, {color: c.muted}]}>{subtitle}</Text>
+          ) : null}
+          {message ? (
+            <View style={[styles.banner, styles.infoBanner]}>
+              <Ionicons
+                name="information-circle"
+                size={20}
+                color="#2f7d4f"
+                style={styles.bannerIcon}
+              />
+              <Text style={[styles.bannerText, {color: c.text}]}>
+                {message}
+              </Text>
+            </View>
+          ) : null}
+          {error ? (
+            <View
+              style={[styles.banner, styles.errorBanner]}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite">
+              <Ionicons
+                name="alert-circle"
+                size={20}
+                color="#d93b3b"
+                style={styles.bannerIcon}
+              />
+              <Text style={[styles.bannerText, {color: c.text}]}>{error}</Text>
+            </View>
+          ) : null}
+          <View pointerEvents={busy ? 'none' : 'auto'}>{children}</View>
+          {busy ? (
+            <ActivityIndicator
+              style={styles.spinner}
+              accessibilityLabel="Chargement"
+              color={c.accent}
+            />
+          ) : null}
         </View>
-        {busy ? (
-          <ActivityIndicator accessibilityLabel="Chargement" color="#990000" />
-        ) : null}
       </ScrollView>
-    </SafeAreaView>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Fermer"
+        accessibilityState={{disabled: busy}}
+        onPress={onClose}
+        disabled={busy}
+        hitSlop={12}
+        style={[
+          styles.close,
+          {
+            top: insets.top + 12,
+            backgroundColor: showLogo
+              ? 'rgba(0,0,0,0.06)'
+              : c.dark
+              ? '#2c2c2c'
+              : '#e6e2de',
+          },
+        ]}>
+        <Ionicons name="close" size={22} color={showLogo ? '#333' : c.text} />
+      </TouchableOpacity>
+    </KeyboardAvoidingView>
   );
 }
+
 export function AccountField({
   label,
   value,
@@ -64,99 +207,218 @@ export function AccountField({
   keyboardType,
   maxLength,
   autoComplete,
+  icon,
   ...props
 }) {
+  const c = palette();
+  const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(true);
   return (
     <View style={styles.field}>
-      <Text style={[CommonStyles.defaultText, styles.label]}>{label}</Text>
-      <TextInput
-        {...props}
-        accessibilityLabel={label}
-        style={[CommonStyles.defaultText, styles.input]}
-        value={value}
-        onChangeText={onChangeText}
-        secureTextEntry={password}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType={keyboardType}
-        maxLength={maxLength}
-        autoComplete={autoComplete}
-      />
+      <Text style={[styles.label, {color: c.muted}]}>{label}</Text>
+      <View
+        style={[
+          styles.inputRow,
+          {
+            backgroundColor: c.inputBg,
+            borderColor: focused ? c.accent : c.inputBorder,
+          },
+        ]}>
+        {icon ? (
+          <Ionicons
+            name={icon}
+            size={19}
+            color={focused ? c.accent : c.muted}
+            style={styles.inputIcon}
+          />
+        ) : null}
+        <TextInput
+          {...props}
+          accessibilityLabel={label}
+          style={[styles.input, {color: c.text}]}
+          placeholderTextColor={c.muted}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          secureTextEntry={password && hidden}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType={keyboardType}
+          maxLength={maxLength}
+          autoComplete={autoComplete}
+        />
+        {password ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={
+              hidden ? 'Afficher le mot de passe' : 'Masquer le mot de passe'
+            }
+            onPress={() => setHidden(!hidden)}
+            hitSlop={10}>
+            <Ionicons
+              name={hidden ? 'eye-outline' : 'eye-off-outline'}
+              size={20}
+              color={c.muted}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
     </View>
   );
 }
+
 export function AccountButton({
   title,
   onPress,
   secondary = false,
+  link = false,
+  prefix,
+  align = 'center',
   disabled = false,
 }) {
+  const c = palette();
+  if (link) {
+    return (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{disabled}}
+        onPress={onPress}
+        disabled={disabled}
+        hitSlop={8}
+        style={[
+          styles.link,
+          {alignSelf: align === 'right' ? 'flex-end' : 'center'},
+          disabled && styles.disabled,
+        ]}>
+        <Text style={[styles.linkText, {color: c.muted}]}>
+          {prefix ? prefix + ' ' : ''}
+          <Text style={[styles.linkStrong, {color: c.link}]}>{title}</Text>
+        </Text>
+      </TouchableOpacity>
+    );
+  }
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityState={{disabled}}
       onPress={onPress}
       disabled={disabled}
+      activeOpacity={0.8}
       style={[
         styles.button,
-        secondary ? styles.secondary : styles.primary,
+        secondary
+          ? [styles.secondary, {borderColor: c.inputBorder}]
+          : {backgroundColor: bdovored},
         disabled && styles.disabled,
       ]}>
       <Text
-        style={
-          secondary
-            ? [CommonStyles.defaultText, styles.secondaryText]
-            : styles.buttonText
-        }>
+        style={[styles.buttonText, {color: secondary ? c.text : '#ffffff'}]}>
         {title}
       </Text>
     </TouchableOpacity>
   );
 }
+
+export function AccountDivider() {
+  const c = palette();
+  return <View style={[styles.divider, {backgroundColor: c.inputBorder}]} />;
+}
+
 export const passwordHelp =
   'Au moins 6 caractères, au maximum 72 octets. Les espaces sont autorisés.';
+
 const styles = StyleSheet.create({
-  page: {paddingHorizontal: 24, paddingBottom: 24, alignItems: 'center'},
-  header: {
+  flex: {flex: 1},
+  page: {paddingBottom: 40, alignItems: 'center'},
+  hero: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingBottom: 56,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    overflow: 'hidden',
+  },
+  // Same rendering as the former login screen: covers faded over the hero color
+  // Rounded corners come from the hero's overflow clipping: radii on the
+  // Image itself break resizeMode="cover" on Android
+  heroBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#ffffff',
+    opacity: 0.6,
+  },
+  heroImage: {position: 'absolute'},
+  tagline: {marginTop: 6, fontSize: 15, fontWeight: '600', opacity: 0.85},
+  card: {
+    width: '100%',
+    maxWidth: 480,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+    borderRadius: 20,
+    marginHorizontal: 16,
+    alignSelf: 'center',
+  },
+  cardOverlap: {marginTop: -32, width: '92%'},
+  cardShadow: {
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: {width: 0, height: 6},
+    elevation: 4,
+  },
+  title: {fontSize: 24, fontWeight: '700', marginBottom: 4},
+  subtitle: {fontSize: 15, marginBottom: 20, lineHeight: 21},
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  infoBanner: {backgroundColor: 'rgba(47,125,79,0.14)'},
+  errorBanner: {backgroundColor: 'rgba(217,59,59,0.14)'},
+  bannerIcon: {marginRight: 8, marginTop: 1},
+  bannerText: {flex: 1, fontSize: 14, lineHeight: 20},
+  field: {marginBottom: 16},
+  label: {
+    marginBottom: 6,
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 528,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 52,
   },
+  inputIcon: {marginRight: 10},
+  input: {flex: 1, fontSize: 16, paddingVertical: 12},
+  button: {
+    paddingVertical: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginVertical: 6,
+  },
+  secondary: {borderWidth: 1.5},
+  buttonText: {fontWeight: '700', fontSize: 16},
+  link: {paddingVertical: 8, marginVertical: 2},
+  linkText: {fontSize: 15},
+  linkStrong: {fontWeight: '700'},
+  divider: {height: StyleSheet.hairlineWidth * 2, marginVertical: 14},
+  spinner: {marginTop: 12},
+  disabled: {opacity: 0.5},
   close: {
-    width: 44,
-    height: 44,
+    position: 'absolute',
+    right: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: {fontSize: 30},
-  form: {width: '100%', maxWidth: 480},
-  title: {flex: 1, fontSize: 26, fontWeight: '700'},
-  message: {marginBottom: 16, lineHeight: 22, maxWidth: 480},
-  error: {color: '#c93636', marginBottom: 16, maxWidth: 480},
-  field: {marginBottom: 18},
-  label: {marginBottom: 7, fontWeight: '600'},
-  input: {
-    borderWidth: 1,
-    borderColor: '#888888',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    minHeight: 48,
-  },
-  button: {
-    padding: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginVertical: 7,
-    minWidth: 160,
-  },
-  primary: {backgroundColor: '#990000'},
-  secondary: {borderWidth: 1, borderColor: '#888888'},
-  buttonText: {color: '#ffffff', fontWeight: '600', fontSize: 16},
-  secondaryText: {fontSize: 16},
-  disabled: {opacity: 0.5},
 });
