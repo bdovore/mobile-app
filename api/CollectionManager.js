@@ -461,6 +461,7 @@ class CCollectionManager {
               // Add the album in local collection
               album.FLG_ACHAT = 'N';
               album.DATE_AJOUT = Helpers.getNowDateString();
+              album.DATE_ACHAT = album.DATE_AJOUT;
               global.db.create('Albums', createEntry(AlbumSchema, album));
             });
           });
@@ -532,6 +533,7 @@ class CCollectionManager {
           global.db.write(() => {
             album.FLG_ACHAT = 'N';
             album.DATE_AJOUT = Helpers.getNowDateString();
+            album.DATE_ACHAT = album.DATE_AJOUT;
           });
 
           const albWish = this.getAlbumInWishlist(album);
@@ -731,6 +733,7 @@ class CCollectionManager {
       global.db.write(() => {
         album.comment = '';
         album.cote = '';
+        album.DATE_ACHAT = '';
         album.EMAIL_PRET = '';
         album.FLG_ACHAT = 'N';
         album.FLG_CADEAU = 'N';
@@ -743,6 +746,7 @@ class CCollectionManager {
 
         colAlb.comment = '';
         colAlb.cote = '';
+        colAlb.DATE_ACHAT = '';
         colAlb.EMAIL_PRET = '';
         colAlb.FLG_ACHAT = 'N';
         colAlb.FLG_CADEAU = 'N';
@@ -834,7 +838,7 @@ class CCollectionManager {
       return;
     }
     try {
-      const prevValue = colAlb.value;
+      const prevValue = colAlb[attribute];
       global.db.write(() => {
         album[attribute] = value;
         colAlb[attribute] = value;
@@ -867,6 +871,16 @@ class CCollectionManager {
     this.setAlbumAttribute(album, 'EMAIL_PRET', email, callback);
   }
 
+  // date: 'YYYY-MM-DD'
+  setAlbumPurchaseDate(album, date, callback = null) {
+    this.setAlbumAttribute(album, 'DATE_ACHAT', date, callback);
+  }
+
+  // price: decimal number as string, using '.' as separator (ex: '12.50')
+  setAlbumPrice(album, price, callback = null) {
+    this.setAlbumAttribute(album, 'cote', price, callback);
+  }
+
   updateAlbumEdition(album, callback = null) {
     APIManager.updateAlbumInCollection(album.ID_TOME, (result) => {
       if (callback) {
@@ -887,10 +901,13 @@ class CCollectionManager {
       'flg_num': album.FLG_NUM ? album.FLG_NUM : 'N',
       'flg_pret': album.FLG_PRET ? album.FLG_PRET : 'N',
       'flg_tete': album.FLG_TETE ? album.FLG_TETE : 'N',
-      'comment': album.comment,
-      'cote': album.cote,
-      'NOM_PRET': album.NOM_PRET,
-      'EMAIL_PRET': album.EMAIL_PRET,
+      'comment': album.comment ?? '',
+      'cote': album.cote ?? '',
+      // Server expects lowercase parameter names (PHP $_GET is case sensitive)
+      'nom_pret': album.NOM_PRET ?? '',
+      'email_pret': album.EMAIL_PRET ?? '',
+      // Always send the purchase date, otherwise the server resets it
+      ...(album.DATE_ACHAT ? { 'date_achat': album.DATE_ACHAT.substring(0, 10) } : {}),
     });
   }
 
