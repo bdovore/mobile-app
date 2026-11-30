@@ -349,6 +349,42 @@ export function getAuthors(albums) {
   return auteursArray;
 }
 
+// Authors of an album grouped by role. Roles sharing exactly the same authors
+// are merged (ex: 'Scénario & dessin'). Unknown authors ('Indéterminé') are
+// skipped, so that the role is not displayed at all.
+// Returns [{ label, authors: [{ name, id }] }]
+export function getAlbumAuthorsByRole(album) {
+  const roles = [
+    ['Scénario', [['scpseudo', 'ID_SCENAR'], ['scapseudo', 'ID_SCENAR_ALT']]],
+    ['Dessin', [['depseudo', 'ID_DESSIN'], ['deapseudo', 'ID_DESSIN_ALT']]],
+    ['Couleurs', [['copseudo', 'ID_COLOR'], ['coapseudo', 'ID_COLOR_ALT']]],
+  ];
+  const groups = [];
+  roles.forEach(([label, fields]) => {
+    const authors = fields
+      .map(([name, id]) => ({ name: album[name], id: album[id] }))
+      .filter(a => a.name && !a.name.match(/<.*>/) && a.name != 'Aucun' && !a.name.startsWith('Indéterminé'))
+      .filter((a, pos, self) => self.findIndex(it => it.name == a.name) == pos);
+    if (authors.length == 0) { return; }
+    const key = authors.map(a => a.name).join('|');
+    const group = groups.find(g => g.key == key);
+    if (group) {
+      group.labels.push(label.toLowerCase());
+    } else {
+      groups.push({ key, labels: [label], authors });
+    }
+  });
+  // 'Scénario', 'Scénario & dessin', 'Scénario, dessin & couleurs'
+  const joinLabels = (labels) => labels.length > 1 ?
+    labels.slice(0, -1).join(', ') + ' & ' + labels[labels.length - 1] : labels[0];
+  return groups.map(({ labels, authors }) => ({ label: joinLabels(labels), authors }));
+}
+
+// Placeholder author names that must not be displayed as links
+export function isPlaceholderAuthor(name) {
+  return !name || name == 'Collectif' || name.startsWith('Indéterminé');
+}
+
 export function getAuthorJobs(author) {
   let jobs = [];
   if (author.FLG_SCENAR == 1) { jobs.push('Scénariste'); }
