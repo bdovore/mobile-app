@@ -55,6 +55,7 @@ import CollectionStatScreenBase from '../screens/CollectionStatScreen';
 import ToCompleteScreenBase from '../screens/ToCompleteScreen';
 import WishlistScreenBase from '../screens/WishlistScreen';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { getAlbumScreenId, getAuteurScreenId, getSerieScreenId } from './ScreenIds';
 import { withScreenContainer } from '../components/ScreenContainer';
 
 // Screens content is kept away from the system bars in landscape, and follows
@@ -274,17 +275,17 @@ function CollectionScreens({ route, navigation }) {
           title: 'Statistiques de la collection',
           headerRight: () => shareCollectionButton()
         })} />
-      <CollectionStack.Screen name='Serie' component={SerieScreen}
+      <CollectionStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
           title: route.params.item.NOM_SERIE,
           headerRight: () => shareSerieButton(route.params.item)
         })} />
-      <CollectionStack.Screen name='Album' component={AlbumScreen}
+      <CollectionStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
         options={({ route }) => ({
           title: route.params.item.TITRE_TOME,
           headerRight: () => shareAlbumButton(route.params.item)
         })} />
-      <CollectionStack.Screen name='Auteur' component={AuteurScreen}
+      <CollectionStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
         options={({ route, navigation }) => ({
           title: Helpers.reverseAuteurName(route.params.author.PSEUDO),
           headerRight: () => authorScreenButtons(route, navigation, route.params.author)
@@ -366,17 +367,17 @@ function WishlistScreens({ navigation }) {
           };
         }}
       />
-      <WishlistStack.Screen name='Serie' component={SerieScreen}
+      <WishlistStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
           title: route.params.item.NOM_SERIE,
           headerRight: () => shareSerieButton(route.params.item)
         })} />
-      <WishlistStack.Screen name='Album' component={AlbumScreen}
+      <WishlistStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
         options={({ route }) => ({
           title: route.params.item.TITRE_TOME,
           headerRight: () => shareAlbumButton(route.params.item)
         })} />
-      <WishlistStack.Screen name='Auteur' component={AuteurScreen}
+      <WishlistStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
         options={({ route, navigation }) => ({
           title: Helpers.reverseAuteurName(route.params.author.PSEUDO),
           headerRight: () => authorScreenButtons(route, navigation, route.params.author)
@@ -423,17 +424,17 @@ function ToCompleteScreens({ navigation }) {
             headerRight: () => settingsButton(route, navigation),
           };
         }} />
-      <ToCompleteStack.Screen name='Serie' component={SerieScreen}
+      <ToCompleteStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
           title: route.params.item.NOM_SERIE,
           headerRight: () => shareSerieButton(route.params.item)
         })} />
-      <ToCompleteStack.Screen name='Album' component={AlbumScreen}
+      <ToCompleteStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
         options={({ route }) => ({
           title: route.params.item.TITRE_TOME,
           headerRight: () => shareAlbumButton(route.params.item)
         })} />
-      <ToCompleteStack.Screen name='Auteur' component={AuteurScreen}
+      <ToCompleteStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
         options={({ route, navigation }) => ({
           title: Helpers.reverseAuteurName(route.params.author.PSEUDO),
           headerRight: () => authorScreenButtons(route, navigation, route.params.author)
@@ -480,17 +481,17 @@ function NewsScreens({ navigation }) {
             headerRight: () => settingsButton(route, navigation),
           };
         }} />
-      <NewsStack.Screen name='Album' component={AlbumScreen}
+      <NewsStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
         options={({ route }) => ({
           title: route.params.item.TITRE_TOME,
           headerRight: () => shareAlbumButton(route.params.item)
         })} />
-      <NewsStack.Screen name='Serie' component={SerieScreen}
+      <NewsStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
           title: route.params.item.NOM_SERIE,
           headerRight: () => shareSerieButton(route.params.item)
         })} />
-      <NewsStack.Screen name='Auteur' component={AuteurScreen}
+      <NewsStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
         options={({ route, navigation }) => ({
           title: Helpers.reverseAuteurName(route.params.author.PSEUDO),
           headerRight: () => authorScreenButtons(route, navigation, route.params.author)
@@ -505,17 +506,17 @@ function SearchScreens({ navigation }) {
   return (
     <SearchStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <SearchStack.Screen name='Rechercher ' component={SearchScreen} />
-      <SearchStack.Screen name='Serie' component={SerieScreen}
+      <SearchStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
           title: route.params.item.NOM_SERIE,
           headerRight: () => shareSerieButton(route.params.item)
         })} />
-      <SearchStack.Screen name='Album' component={AlbumScreen}
+      <SearchStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
         options={({ route }) => ({
           title: route.params.item.TITRE_TOME,
           headerRight: () => shareAlbumButton(route.params.item)
         })} />
-      <SearchStack.Screen name='Auteur' component={AuteurScreen}
+      <SearchStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
         options={({ route, navigation }) => ({
           title: Helpers.reverseAuteurName(route.params.author.PSEUDO),
           headerRight: () => authorScreenButtons(route, navigation, route.params.author)
@@ -545,17 +546,17 @@ function CommentsScreens({ navigation }) {
         options={({ route }) => ({
           title: 'Dernières critiques',
         })} />
-      <CommentsStack.Screen name='Serie' component={SerieScreen}
+      <CommentsStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
           title: route.params.item.NOM_SERIE,
           headerRight: () => shareSerieButton(route.params.item)
         })} />
-      <CommentsStack.Screen name='Album' component={AlbumScreen}
+      <CommentsStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
         options={({ route }) => ({
           title: route.params.item.TITRE_TOME,
           headerRight: () => shareAlbumButton(route.params.item)
         })} />
-      <CommentsStack.Screen name='Auteur' component={AuteurScreen}
+      <CommentsStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
         options={({ route, navigation }) => ({
           title: Helpers.reverseAuteurName(route.params.author.PSEUDO),
           headerRight: () => authorScreenButtons(route, navigation, route.params.author)
