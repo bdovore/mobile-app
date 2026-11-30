@@ -27,7 +27,7 @@
  */
 
 import React from 'react';
-import { Alert, View  } from 'react-native';
+import { Alert, Dimensions, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 

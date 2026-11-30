@@ -28,7 +28,7 @@
  */
 
 import React from 'react';
-import { Image, Linking, Text, View } from 'react-native';
+import { Image, Linking, Platform, Text, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 import { BottomSheet } from '../components/BottomSheet';

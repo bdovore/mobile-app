@@ -441,14 +441,14 @@ class CCollectionManager {
   }
 
   getAlbumType(album) {
-    if (album.FLG_TYPE_TOME == 1 || (album.TITRE_TOME && album.TITRE_TOME.startsWith('Pack '))) {
+    const title = album.TITRE_TOME ?? '';
+    if (album.FLG_TYPE_TOME == 1 || title.startsWith('Pack ')) {
       return 2; // Coffret
     }
     if (album.FLG_INT_TOME == 'O') {
       return 1; // Intégrale
     }
-    if (album.TITRE_TOME.endsWith('TL') || (album.TITRE_TOME && album.TITRE_TOME.endsWith('TT'))
-      || album.TITRE_TOME.includes('(TL)') || (album.TITRE_TOME && album.TITRE_TOME.includes('(TT)'))) {
+    if (title.endsWith('TL') || title.endsWith('TT') || title.includes('(TL)') || title.includes('(TT)')) {
       return 3; // Edition spéciale
     }
     return 0; // Album

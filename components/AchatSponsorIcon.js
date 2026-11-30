@@ -53,33 +53,43 @@ const defaultSponsors = [
   },
 ];
 
-export function AchatSponsorIcon({ album, style }) {
-  // Sponsored links are disabled on iOS according AppStore rules.
-  if (global.hideSponsoredLinks || !global.isConnected) return null;
-
-  let sponsorsList = defaultSponsors;
-  if (global.sponsorsList) {
+// Parse the sponsors list fetched from the server (JSON string), or use the
+// default list if missing or invalid
+function parseSponsorsList(json) {
+  if (json) {
     try {
-      const parsedList = JSON.parse(global.sponsorsList);
+      const parsedList = JSON.parse(json);
       if (Array.isArray(parsedList) && parsedList.length > 0) {
-        sponsorsList = parsedList;
+        return parsedList;
       }
     } catch (error) {
       console.debug('Unable to parse sponsors list', error);
     }
   }
+  return defaultSponsors;
+}
 
+export function AchatSponsorIcon({ album, style }) {
+  // Note: hooks must be called unconditionally, before any early return
+  const sponsorsListJson = global.sponsorsList;
+  const sponsorsList = useMemo(() => parseSponsorsList(sponsorsListJson), [sponsorsListJson]);
+
+  // The sponsors are shuffled once per album (not on each render)
   const sponsorsWithLinks = useMemo(() => {
     const shuffled = [...sponsorsList].sort(() => 0.5 - Math.random());
     return shuffled
       .map((sponsor) => {
+        const patterns = sponsor && sponsor.patterns;
+        if (!patterns) {
+          return null;
+        }
         let url = null;
-        if (sponsor.patterns.ean && album.EAN_EDITION) {
-          url = sponsor.patterns.ean.replace('{ean}', album.EAN_EDITION);
-        } else if (sponsor.patterns.isbn && album.ISBN_EDITION) {
-          url = sponsor.patterns.isbn.replace('{isbn}', album.ISBN_EDITION);
-        } else if (sponsor.patterns.title) {
-          url = sponsor.patterns.title.replace(
+        if (patterns.ean && album.EAN_EDITION) {
+          url = patterns.ean.replace('{ean}', album.EAN_EDITION);
+        } else if (patterns.isbn && album.ISBN_EDITION) {
+          url = patterns.isbn.replace('{isbn}', album.ISBN_EDITION);
+        } else if (patterns.title && album.TITRE_TOME) {
+          url = patterns.title.replace(
             '{title}',
             encodeURIComponent(album.TITRE_TOME),
           );
@@ -88,6 +98,11 @@ export function AchatSponsorIcon({ album, style }) {
       })
       .filter(Boolean);
   }, [album, sponsorsList]);
+
+  // Sponsored links are disabled on iOS according AppStore rules.
+  if (global.hideSponsoredLinks || !global.isConnected) {
+    return null;
+  }
 
   if (sponsorsWithLinks.length === 0) {
     return null;

@@ -82,9 +82,11 @@ function DashboardScreen({ route, navigation }) {
   }
 
   const onInfoFetched = async (result) => {
-    //console.debug(result.items);
-    setData(result.items);
-    setErrortext(result.error);
+    // On error, the items are not the expected data (e.g. an empty object)
+    const isValid = !result.error && result.items && result.items.a_carre && result.items.stat;
+    setData(isValid ? result.items : null);
+    setErrortext(isValid ? '' : (result.error || 'Informations reçues invalides.'));
+    setLoading(false);
   }
 
   const onAlbumPress = (item) => {
@@ -121,7 +123,17 @@ function DashboardScreen({ route, navigation }) {
         </View>
         :
         (!data ?
-          <LoadingIndicator /> :
+          (errortext ?
+            <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
+              <View style={{ flex: 1 }}></View>
+              <Text style={CommonStyles.defaultText}>Informations indisponibles.{'\n'}</Text>
+              <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
+              <TouchableOpacity style={{ flexDirection: 'column', marginTop: 20 }} onPress={fetchData}>
+                <Icon name='refresh' size={50} color={CommonStyles.markIconDisabled.color} />
+              </TouchableOpacity>
+              <View style={{ flex: 1 }}></View>
+            </View> :
+            <LoadingIndicator />) :
           <View style={{ flexDirection: 'column', alignItems: 'center' }}>
             <ScrollView style={{ margin: 0, width: '100%' }}>
 
