@@ -38,7 +38,7 @@ import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
 
-function LoginScreen({ navigation }) {
+function LoginScreen({ navigation, route }) {
 
   const isOfflineToken = (token) => {
     return typeof token == 'string' && token.startsWith('offline-');
@@ -63,13 +63,18 @@ function LoginScreen({ navigation }) {
       setPseudo(global.login ?? '');
       setPasswd(global.passwd ?? '');
       setIsConnected(hasValidSession());
+      // Error passed by the caller (ex: automatic relogin failure)
+      if (route?.params?.error) {
+        setErrortext(route.params.error);
+        navigation.setParams({ error: undefined });
+      }
     };
 
     refreshState();
     const unsubscribe = navigation.addListener('focus', refreshState);
 
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, route?.params?.error]);
 
   const resetDatabaseForNewLogin = () => {
     if (pseudo != global.login) {
@@ -268,6 +273,11 @@ function LoginScreen({ navigation }) {
           <View style={{height: 20}}></View>
           <Text style={[CommonStyles.defaultText, { textAlign: 'center' }]}>Vous êtes connecté en tant que {global.login}</Text>
           <Text onPress={onDisconnetPress} style={[CommonStyles.linkText, { textAlign: 'center', marginBottom: 10 }]}>Se déconnecter</Text>
+          {errortext ? (
+            <Text style={[CommonStyles.errorTextStyle, { marginBottom: 10 }]}>
+              {errortext}
+            </Text>
+          ) : null}
           <View>
 
 
