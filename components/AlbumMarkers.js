@@ -439,7 +439,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
               <Marker name='gift' iconEnabled='gift' iconDisabled='gift-outline' text='Cadeau' onPressCb={onGift}
                 isCheckedCb={() => album.FLG_CADEAU == 'O'} />
 
-              <Marker name='dedicace' iconEnabled='FontAwesome5/signature' iconDisabled='FontAwesome5/signature' text='Dédicace' onPressCb={onDedicace}
+              <Marker name='dedicace' iconEnabled='Custom/dedicace' iconDisabled='Custom/dedicace' text='Dédicace' onPressCb={onDedicace}
                 isCheckedCb={() => album.FLG_DEDICACE == 'O'} />
 
               <Marker name='head' iconEnabled='FontAwesome/diamond' iconDisabled='FontAwesome/diamond' text='E.O.' onPressCb={onHeadPrint}

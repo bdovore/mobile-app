@@ -27,6 +27,7 @@
  */
 
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
@@ -36,6 +37,35 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import SimpleLineIcons from 'react-native-vector-icons/SimpleLineIcons';
 
 
+// Custom icons composed of several glyphs: [collection, name, size ratio, position]
+// Positions and sizes are expressed as ratios of the icon size.
+const CUSTOM_ICONS = {
+  // Fountain pen (top right) signing (bottom left)
+  dedicace: [
+    ['MaterialCommunityIcons', 'fountain-pen-tip', 0.72, { top: -0.08, right: -0.08 }],
+    ['FontAwesome5', 'signature', 0.66, { bottom: -0.02, left: -0.06 }],
+  ],
+};
+
+function CustomIcon({ name, size, color, style }) {
+  const glyphs = CUSTOM_ICONS[name];
+  if (!glyphs) { return null; }
+  // Keep the box (border, size, padding) of the given style, center the glyphs inside
+  const { textAlign, ...boxStyle } = StyleSheet.flatten(style) ?? {};
+  return (
+    <View style={[{ alignItems: 'center', justifyContent: 'center' }, boxStyle]}>
+      <View style={{ width: size, height: size }}>
+        {glyphs.map(([collection, glyph, ratio, position]) => {
+          const glyphSize = Math.round(size * ratio);
+          const pos = Object.fromEntries(Object.entries(position).map(([k, v]) => [k, v * size]));
+          return (
+            <Icon key={collection + glyph} collection={collection} name={glyph} size={glyphSize} color={color}
+              style={{ position: 'absolute', lineHeight: glyphSize, ...pos }} />);
+        })}
+      </View>
+    </View>);
+}
+
 export function Icon({ collection = 'MaterialCommunityIcons', name, size, color, style }) {
 
   const names = name.split('/');
@@ -43,6 +73,8 @@ export function Icon({ collection = 'MaterialCommunityIcons', name, size, color,
   const iconName = names.length > 1 ? names[1] : names[0];
 
   switch (iconCol) {
+    case 'Custom':
+      return <CustomIcon name={iconName} size={size} color={color} style={style} />;
     case 'AntDesign':
       return <AntDesign name={iconName} size={size} color={color} style={style} />;
     case 'FontAwesome':
