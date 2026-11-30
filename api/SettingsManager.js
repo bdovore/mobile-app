@@ -132,9 +132,18 @@ class CSettingsManager {
 
     global['retractableButtons'] = this.isTablet() ? false : true;
 
+    // Remember the initial values to detect changes made while loading
+    const initialValues = {};
+    globs.forEach(v => initialValues[v[0]] = global[v[0]]);
+
     // Fetched saved values for each global variable
     AsyncStorage.multiGet(globs.map(v => v[0])).then(response => {
       const setKey = (name, value) => {
+        // A value set while settings were loading (e.g. collectionFetched reset
+        // after a database reset) is more recent than the stored one: keep it.
+        if (global[name] !== initialValues[name]) {
+          return;
+        }
         if (value !== null && value !== undefined) {
           if (value === '0' || value === '1') {
             global[name] = (value != '0');  // treat value as boolean

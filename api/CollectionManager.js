@@ -65,6 +65,8 @@ const AlbumSchema =
   IMG_COUV: 'string?',
   ISBN_EDITION: 'string?',
   MOYENNE_NOTE_TOME: 'string?',
+  USER_NOTE: 'int?',
+  USER_COMMENT: 'string?',
   NB_NOTE_TOME: 'int?',
   NBR_USER_ID_TOME: 'int?',
   NOM_COLLECTION: 'string?',
@@ -364,7 +366,7 @@ class CCollectionManager {
 
     if (global.isConnected) {
       APIManager.fetchCollectionData('Useralbum', { navigation: navigation },
-        (result) => this.onAlbumsFetched(result, callback, false))
+        (result) => this.onAlbumsFetched(result, callback, false), { withComment: 'O' })
         .then().catch((error) => console.debug(error));
     } else {
       this.onAlbumsFetched({ done: true, items: this.getAlbums() }, callback, true);
@@ -941,6 +943,36 @@ class CCollectionManager {
 
   getAlbumInWishlist(album) {
     return global.db.objectForPrimaryKey('Wishes', Helpers.getAlbumUID(album)) ?? null;
+  }
+
+  // Returns the cached user rating & comment of an album ({ note, comment }),
+  // or null if the album is not in the collection.
+  // Note: the rating is per album (ID_TOME), whatever the edition.
+  getUserRating(album) {
+    if (!global.db || !album || !album.ID_TOME) return null;
+    const albums = this.getAlbums().filtered('ID_TOME == $0', parseInt(album.ID_TOME));
+    if (albums.length == 0) return null;
+    const rated = albums.filtered('USER_NOTE > 0');
+    const alb = rated.length > 0 ? rated[0] : albums[0];
+    return { note: alb.USER_NOTE ?? null, comment: alb.USER_COMMENT ?? '' };
+  }
+
+  // Updates the cached user rating & comment of all editions of an album
+  // (note = 0 means no rating).
+  setUserRating(album, note, comment) {
+    if (!global.db || !album || !album.ID_TOME) return;
+    const userNote = note > 0 ? parseInt(note) : null;
+    const userComment = comment ? comment : null;
+    try {
+      global.db.write(() => {
+        this.getAlbums().filtered('ID_TOME == $0', parseInt(album.ID_TOME)).forEach(alb => {
+          alb.USER_NOTE = userNote;
+          alb.USER_COMMENT = userComment;
+        });
+      });
+    } catch (error) {
+      console.debug(error);
+    }
   }
 
   getFirstAlbumEditionOfSerieInCollection(album) {

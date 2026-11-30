@@ -156,6 +156,15 @@ export function sortByDate(data, field = 'DATE_AJOUT') {
   return data;
 }
 
+export function sortByUserRating(data, field = 'USER_NOTE') {
+  data.sort(function (item1, item2) {
+    const rating1 = (item1 && item1[field]) ? item1[field] : 0;
+    const rating2 = (item2 && item2[field]) ? item2[field] : 0;
+    return rating2 - rating1;
+  });
+  return data;
+}
+
 export function filterAlbumsWithSearchKeywords(albums, keywords = '') {
   if (keywords == '') return albums;
   const kw = lowerCaseNoAccentuatedChars(keywords);
@@ -177,6 +186,10 @@ export function getNowDateString() {
 
 export function sliceSortByDate(data, field = 'DATE_AJOUT') {
   return sortByDate(data.slice(), field);
+}
+
+export function sliceSortByUserRating(data, field = 'USER_NOTE') {
+  return sortByUserRating(data.slice(), field);
 }
 
 export function sortByAscendingValue(data, field = 'NUM_TOME') {

@@ -34,6 +34,7 @@ import { CommonStyles, windowHeight } from '../styles/CommonStyles';
 import { RatingStars } from '../components/RatingStars';
 import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
 import * as APIManager from '../api/APIManager';
+import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
 
 
@@ -65,13 +66,21 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
   useEffect(() => {
     let comment = '';
     let rate = 5;
-    comments.forEach(entry => {
-      if (entry.username == global.login) {
-        comment = entry.COMMENT;
-        rate = entry.NOTE;
-      }
-    });
-    setComment(comment);
+    // Use the cached user rating for albums in collection,
+    // otherwise look for it in the album comments
+    const userRating = CollectionManager.getUserRating(album);
+    if (userRating && userRating.note > 0) {
+      comment = userRating.comment ?? '';
+      rate = userRating.note;
+    } else {
+      comments.forEach(entry => {
+        if (entry.username == global.login) {
+          comment = entry.COMMENT;
+          rate = entry.NOTE;
+        }
+      });
+    }
+    setComment(comment ?? '');
     setRate(rate / 2.);
   }, [isVisible]);
 
@@ -85,6 +94,7 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
     setErrortext(result.error);
     setLoading(false);
     if (!result.error) {
+      CollectionManager.setUserRating(album, rate * 2., comment);
       // Add the updated or new comment into the local/temporary copy of album comments
       const existingComment = comments.find((item) => item.username == global.login);
       if (existingComment) {
@@ -108,10 +118,11 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
     setErrortext(result.error);
     setLoading(false);
     if (!result.error) {
-      // Add the updated or new comment into the local/temporary copy of album comments
-      const existingComment = comments.find((item) => item.username == global.login);
-      if (existingComment) {
-        comments.splice(existingComment, 1);
+      CollectionManager.setUserRating(album, 0, '');
+      // Remove the user comment from the local/temporary copy of album comments
+      const existingCommentIndex = comments.findIndex((item) => item.username == global.login);
+      if (existingCommentIndex >= 0) {
+        comments.splice(existingCommentIndex, 1);
       }
       visibleSetter(false);
     }
