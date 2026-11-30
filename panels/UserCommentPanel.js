@@ -119,10 +119,10 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
     setLoading(false);
     if (!result.error) {
       CollectionManager.setUserRating(album, 0, '');
-      // Add the updated or new comment into the local/temporary copy of album comments
-      const existingComment = comments.find((item) => item.username == global.login);
-      if (existingComment) {
-        comments.splice(existingComment, 1);
+      // Remove the user comment from the local/temporary copy of album comments
+      const existingCommentIndex = comments.findIndex((item) => item.username == global.login);
+      if (existingCommentIndex >= 0) {
+        comments.splice(existingCommentIndex, 1);
       }
       visibleSetter(false);
     }
