@@ -6,6 +6,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Switch,
   StatusBar,
   StyleSheet,
   Text,
@@ -275,6 +276,8 @@ export function AccountButton({
   link = false,
   prefix,
   align = 'center',
+  small = false,
+  icon,
   disabled = false,
 }) {
   const c = palette();
@@ -307,13 +310,26 @@ export function AccountButton({
       activeOpacity={0.8}
       style={[
         styles.button,
+        small && styles.smallButton,
         secondary
           ? [styles.secondary, {borderColor: c.inputBorder}]
           : {backgroundColor: bdovored},
         disabled && styles.disabled,
       ]}>
+      {icon ? (
+        <Ionicons
+          name={icon}
+          size={small ? 16 : 19}
+          color={secondary ? c.text : '#ffffff'}
+          style={styles.buttonIcon}
+        />
+      ) : null}
       <Text
-        style={[styles.buttonText, {color: secondary ? c.text : '#ffffff'}]}>
+        style={[
+          styles.buttonText,
+          small && styles.smallButtonText,
+          {color: secondary ? c.text : '#ffffff'},
+        ]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -323,6 +339,111 @@ export function AccountButton({
 export function AccountDivider() {
   const c = palette();
   return <View style={[styles.divider, {backgroundColor: c.inputBorder}]} />;
+}
+
+// Rounded group of settings rows, separated by hairlines
+export function AccountSection({title, footer, children}) {
+  const c = palette();
+  const rows = React.Children.toArray(children).filter(Boolean);
+  return (
+    <View style={styles.section}>
+      {title ? (
+        <Text style={[styles.label, styles.sectionTitle, {color: c.muted}]}>
+          {title}
+        </Text>
+      ) : null}
+      <View style={[styles.sectionBody, {backgroundColor: c.inputBg}]}>
+        {rows.map((row, index) => (
+          <View
+            key={row.key ?? index}
+            style={
+              index > 0 && [
+                styles.sectionSeparator,
+                {borderTopColor: c.inputBorder},
+              ]
+            }>
+            {row}
+          </View>
+        ))}
+      </View>
+      {footer ? (
+        <Text style={[styles.sectionFooter, {color: c.muted}]}>{footer}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+// Settings row: icon, label, then either a switch (value/onValueChange) or a
+// chevron when the label is a link (onPress)
+export function AccountRow({
+  icon,
+  label,
+  onPress,
+  value,
+  onValueChange,
+  disabled = false,
+  destructive = false,
+  children,
+}) {
+  const c = palette();
+  const isSwitch = onValueChange !== undefined;
+  const color = destructive ? c.link : c.text;
+  return (
+    <View style={[styles.row, disabled && styles.disabled]}>
+      <View style={styles.rowMain}>
+        {icon ? (
+          <View
+            style={[
+              styles.rowIcon,
+              {backgroundColor: destructive ? 'rgba(217,59,59,0.14)' : c.card},
+            ]}>
+            <Ionicons
+              name={icon}
+              size={18}
+              color={destructive ? c.link : c.accent}
+            />
+          </View>
+        ) : null}
+        {isSwitch ? (
+          <Text style={[styles.rowLabel, {color}]}>{label}</Text>
+        ) : (
+          <Text
+            accessibilityRole="link"
+            accessibilityState={{disabled}}
+            disabled={disabled}
+            onPress={onPress}
+            suppressHighlighting
+            style={[styles.rowLabel, styles.rowLink, {color}]}>
+            {label}
+          </Text>
+        )}
+        {isSwitch ? (
+          <Switch
+            accessibilityLabel={label}
+            value={value}
+            onValueChange={onValueChange}
+            disabled={disabled}
+            trackColor={{false: c.inputBorder, true: bdovored}}
+            thumbColor={Platform.OS === 'android' ? '#ffffff' : undefined}
+            ios_backgroundColor={c.inputBorder}
+          />
+        ) : (
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        )}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+// Round badge with the first letter of the user name
+export function AccountAvatar({name}) {
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+  return (
+    <View style={styles.avatar} accessible={false}>
+      <Text style={styles.avatarText}>{initial}</Text>
+    </View>
+  );
 }
 
 export const passwordHelp =
@@ -399,16 +520,58 @@ const styles = StyleSheet.create({
   inputIcon: {marginRight: 10},
   input: {flex: 1, fontSize: 16, paddingVertical: 12},
   button: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     paddingVertical: 15,
     borderRadius: 12,
     alignItems: 'center',
     marginVertical: 6,
   },
+  smallButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+  },
+  smallButtonText: {fontSize: 14},
+  buttonIcon: {marginRight: 8},
   secondary: {borderWidth: 1.5},
   buttonText: {fontWeight: '700', fontSize: 16},
   link: {paddingVertical: 8, marginVertical: 2},
   linkText: {fontSize: 15},
   linkStrong: {fontWeight: '700'},
+  section: {marginBottom: 20},
+  sectionTitle: {marginLeft: 4},
+  sectionBody: {borderRadius: 14, overflow: 'hidden'},
+  sectionSeparator: {borderTopWidth: StyleSheet.hairlineWidth * 2},
+  sectionFooter: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 8,
+    marginHorizontal: 4,
+  },
+  row: {paddingHorizontal: 14},
+  rowMain: {flexDirection: 'row', alignItems: 'center', minHeight: 54},
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  rowLabel: {flex: 1, fontSize: 16, marginRight: 10},
+  rowLink: {paddingVertical: 16},
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: bdovored,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  avatarText: {color: '#ffffff', fontSize: 28, fontWeight: '700'},
   divider: {height: StyleSheet.hairlineWidth * 2, marginVertical: 14},
   spinner: {marginTop: 12},
   disabled: {opacity: 0.5},

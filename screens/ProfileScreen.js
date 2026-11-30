@@ -5,7 +5,6 @@ import {
   Linking,
   Share,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -14,12 +13,15 @@ import NetInfo from '@react-native-community/netinfo';
 import * as AuthManager from '../api/AuthManager';
 import {bdovoreBaseURL} from '../api/Config';
 import {
+  AccountAvatar,
   AccountButton,
+  AccountDivider,
   AccountField,
   AccountPage,
+  AccountRow,
+  AccountSection,
   passwordHelp,
 } from '../components/AccountForm';
-import {CommonStyles} from '../styles/CommonStyles';
 
 function ProfileScreen({navigation, onClose, onSessionEnded}) {
   const [profile, setProfile] = useState(AuthManager.getUser());
@@ -193,37 +195,38 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
     await profileRefresh.current;
     await refresh();
   };
-  const preference = (label, field) => (
-    <View key={field} style={styles.row}>
-      <Text style={[CommonStyles.defaultText, styles.preferenceLabel]}>
-        {label}
-      </Text>
-      <Switch
-        accessibilityLabel={label}
-        value={
-          pendingPreference?.field === field
-            ? pendingPreference.value
-            : !!profile[field]
-        }
-        onValueChange={value => savePreference(field, value)}
-        disabled={!online || busy}
-      />
-    </View>
-  );
+  const preferenceProps = field => ({
+    value:
+      pendingPreference?.field === field
+        ? pendingPreference.value
+        : !!profile[field],
+    onValueChange: value => savePreference(field, value),
+    disabled: !online || busy,
+  });
   const titles = {
     profile: 'Mon profil',
     email: 'Changer mon e-mail',
     confirmEmail: 'Confirmer mon e-mail',
     password: 'Changer mon mot de passe',
   };
+  const subtitles = {
+    email: 'Un code de confirmation sera envoyé à la nouvelle adresse.',
+    confirmEmail: 'Saisissez le code reçu sur votre nouvelle adresse.',
+    password: 'Vous devrez ensuite vous reconnecter.',
+  };
   if (!profile) {
     return null;
   }
   const publicId = profile.public_id ?? profile.user_id * 1209 + 951;
   const publicCollectionUrl = `${bdovoreBaseURL}/guest?user=${publicId}`;
+  const textColor = global.isDarkMode ? '#f5f5f5' : '#1a1a1a';
+  const mutedColor = global.isDarkMode ? '#a8a8a8' : '#6b6b6b';
+  const linkColor = global.isDarkMode ? '#ff6b6b' : '#990000';
   return (
     <AccountPage
       title={titles[mode]}
+      subtitle={subtitles[mode]}
+      showLogo
       message={
         message ||
         (!online
@@ -235,69 +238,91 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
       onClose={onClose}>
       {mode === 'profile' ? (
         <>
-          <Text style={[CommonStyles.defaultText, styles.username]}>
-            {profile.username}
-          </Text>
-          <Text style={[CommonStyles.defaultText, styles.email]}>
-            {profile.email}
-          </Text>
-          <Text
-            accessibilityRole="link"
-            accessibilityState={{disabled: !online}}
-            disabled={!online}
-            style={[CommonStyles.defaultText, styles.emailLink]}
-            onPress={() => {
-              setEmail(profile.email);
-              changeMode('email');
-            }}>
-            Changer mon e-mail
-          </Text>
-          {preference(
-            'Activer la page publique de ma collection',
-            'open_collection',
-          )}
-          {profile.open_collection &&
-          pendingPreference?.field !== 'open_collection' ? (
-            <View style={styles.publicCollection}>
-              <Text
-                accessibilityRole="link"
-                style={[CommonStyles.defaultText, styles.link]}
-                onPress={() => openWebsite(publicCollectionUrl)}>
-                {publicCollectionUrl}
+          <View style={styles.identity}>
+            <AccountAvatar name={profile.username} />
+            <View style={styles.identityText}>
+              <Text style={[styles.username, {color: textColor}]}>
+                {profile.username}
               </Text>
-              <AccountButton
-                title="Partager"
-                onPress={() => shareCollection(publicCollectionUrl)}
-                secondary
-              />
+              <Text style={[styles.email, {color: mutedColor}]}>
+                {profile.email}
+              </Text>
             </View>
-          ) : null}
-          {preference('Afficher le contenu adulte', 'explicit_content')}
-          <Text style={[CommonStyles.defaultText, styles.preferenceHelp]}>
-            BDovore recense tous les types de BD, comics et mangas. Par défaut,
-            les couvertures des contenus « pour adultes » ne sont pas affichées
-            sur le site ni dans l’application mobile.
-          </Text>
+          </View>
+          <AccountSection
+            title="Préférences"
+            footer="BDovore recense tous les types de BD, comics et mangas. Par défaut, les couvertures des contenus « pour adultes » ne sont pas affichées sur le site ni dans l’application mobile.">
+            <AccountRow
+              icon="globe-outline"
+              label="Activer la page publique de ma collection"
+              {...preferenceProps('open_collection')}>
+              {profile.open_collection &&
+              pendingPreference?.field !== 'open_collection' ? (
+                <View style={styles.publicCollection}>
+                  <Text
+                    accessibilityRole="link"
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                    style={[styles.publicLink, {color: linkColor}]}
+                    onPress={() => openWebsite(publicCollectionUrl)}>
+                    {publicCollectionUrl}
+                  </Text>
+                  <AccountButton
+                    title="Partager"
+                    icon="share-outline"
+                    onPress={() => shareCollection(publicCollectionUrl)}
+                    secondary
+                    small
+                  />
+                </View>
+              ) : null}
+            </AccountRow>
+            <AccountRow
+              icon="eye-outline"
+              label="Afficher le contenu adulte"
+              {...preferenceProps('explicit_content')}
+            />
+          </AccountSection>
+          <AccountSection title="Compte">
+            <AccountRow
+              icon="mail-outline"
+              label="Changer mon e-mail"
+              disabled={!online}
+              onPress={() => {
+                setEmail(profile.email);
+                changeMode('email');
+              }}
+            />
+            <AccountRow
+              icon="key-outline"
+              label="Changer mon mot de passe"
+              disabled={!online}
+              onPress={() => changeMode('password')}
+            />
+            <AccountRow
+              icon={
+                global.forceOffline
+                  ? 'cloud-done-outline'
+                  : 'cloud-offline-outline'
+              }
+              label={
+                global.forceOffline
+                  ? 'Revenir en mode connecté'
+                  : 'Passer en mode hors ligne'
+              }
+              onPress={toggleOffline}
+            />
+          </AccountSection>
           <AccountButton
-            title="Changer mon mot de passe"
-            onPress={() => changeMode('password')}
-            secondary
-            disabled={!online}
-          />
-          <AccountButton
-            title={
-              global.forceOffline
-                ? 'Revenir en mode connecté'
-                : 'Passer en mode hors ligne'
-            }
-            onPress={toggleOffline}
+            title="Se déconnecter"
+            icon="log-out-outline"
+            onPress={logout}
             secondary
           />
-          <AccountButton title="Se déconnecter" onPress={logout} secondary />
           <Text
             accessibilityRole="link"
             accessibilityHint="Ouvre votre compte sur le site BDovore pour suivre la procédure de suppression"
-            style={[CommonStyles.linkText, styles.deleteLink]}
+            style={[styles.deleteLink, {color: linkColor}]}
             onPress={() => openWebsite(`${bdovoreBaseURL}/compte?mobile=T`)}>
             Supprimer mon compte
           </Text>
@@ -310,6 +335,7 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
           onChangeText={setEmail}
           keyboardType="email-address"
           autoComplete="email"
+          icon="mail-outline"
         />
       ) : null}
       {['email', 'password'].includes(mode) ? (
@@ -319,6 +345,7 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
           onChangeText={setCurrentPassword}
           password
           autoComplete="current-password"
+          icon="lock-closed-outline"
         />
       ) : null}
       {mode === 'password' ? (
@@ -329,6 +356,7 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
             onChangeText={setPassword}
             password
             autoComplete="new-password"
+            icon="lock-closed-outline"
           />
           <AccountField
             label="Confirmer le mot de passe"
@@ -336,8 +364,9 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
             onChangeText={setConfirmation}
             password
             autoComplete="new-password"
+            icon="lock-closed-outline"
           />
-          <Text style={CommonStyles.defaultText}>{passwordHelp}</Text>
+          <Text style={[styles.help, {color: mutedColor}]}>{passwordHelp}</Text>
           <AccountButton
             title="Enregistrer le mot de passe"
             onPress={changePassword}
@@ -359,48 +388,52 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
             keyboardType="number-pad"
             maxLength={8}
             autoComplete="one-time-code"
+            icon="keypad-outline"
           />
           <AccountButton title="Confirmer mon e-mail" onPress={confirmEmail} />
           <AccountButton
             title="Demander un autre code"
             onPress={() => changeMode('email')}
-            secondary
+            link
           />
         </>
       ) : null}
       {mode !== 'profile' ? (
-        <AccountButton
-          title="Retour au profil"
-          onPress={() => changeMode('profile')}
-          secondary
-        />
+        <>
+          <AccountDivider />
+          <AccountButton
+            title="Retour au profil"
+            onPress={() => changeMode('profile')}
+            link
+          />
+        </>
       ) : null}
     </AccountPage>
   );
 }
 const styles = StyleSheet.create({
-  row: {
+  identity: {flexDirection: 'row', alignItems: 'center', marginVertical: 12},
+  identityText: {flex: 1},
+  username: {fontSize: 20, fontWeight: '700'},
+  email: {fontSize: 15, marginTop: 2},
+  publicCollection: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginVertical: 10,
+    paddingBottom: 12,
+    paddingLeft: 44,
   },
-  preferenceLabel: {flex: 1, marginRight: 12},
-  username: {fontSize: 20, fontWeight: '700', marginBottom: 8},
-  link: {textDecorationLine: 'underline'},
-  emailLink: {
-    alignSelf: 'flex-start',
+  publicLink: {
+    flex: 1,
     fontSize: 14,
     textDecorationLine: 'underline',
-    paddingVertical: 8,
-    marginBottom: 12,
+    marginRight: 10,
   },
-  publicCollection: {alignItems: 'flex-start', marginBottom: 10},
-  preferenceHelp: {fontSize: 14, lineHeight: 21, marginBottom: 20},
+  help: {fontSize: 13, lineHeight: 18, marginTop: -6, marginBottom: 14},
   deleteLink: {
     textAlign: 'center',
-    textDecorationLine: 'underline',
-    paddingVertical: 12,
+    fontSize: 15,
+    fontWeight: '600',
+    paddingVertical: 14,
   },
 });
 export default ProfileScreen;
