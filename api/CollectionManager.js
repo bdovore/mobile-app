@@ -296,12 +296,24 @@ class CCollectionManager {
 
     this.clearDatabase();
 
+    // On error, do not fetch the next steps but report them as done (with the
+    // same error) so that the caller stops waiting for them.
+    const abortNextSteps = (result, fromStep) => {
+      for (let step = fromStep; step <= 2; step++) {
+        if (callback) callback({ items: [], error: result.error, done: true }, step);
+      }
+    };
+
     this.fetchSeries(navigation, (result) => {
       if (callback) callback(result, 0);
-      if (result.done) {
+      if (result.done && result.error) {
+        abortNextSteps(result, 1);
+      } else if (result.done) {
         this.fetchAlbums(navigation, (result) => {
           if (callback) callback(result, 1);
-          if (result.done) {
+          if (result.done && result.error) {
+            abortNextSteps(result, 2);
+          } else if (result.done) {
             this.fetchWishlist(navigation, (result) => {
               if (callback) callback(result, 2);
             });

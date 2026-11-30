@@ -37,6 +37,35 @@ const bdovoreUserAgent = 'bdovore ' + Platform.OS + ' v0.1';
 export const bdovoreBaseURL = 'https://www.bdovore.com';
 const bdovoreBaseUserURL = bdovoreBaseURL + '/getjson?';
 
+// Error raised when the server rejects the API token (HTTP 401)
+const AUTH_ERROR = 'Session expirée, reconnexion nécessaire.';
+const CONNECTION_ERROR = 'Erreur de connexion au serveur.';
+
+// Show a connection error to the user, avoiding to stack the same toast
+// when several requests fail at the same time.
+let lastConnectionErrorToast = { time: 0, text: '' };
+export function showConnectionError(text1, text2 = '') {
+  const now = Date.now();
+  const text = text1 + text2;
+  if (lastConnectionErrorToast.text == text && now - lastConnectionErrorToast.time < 10000) {
+    return;
+  }
+  lastConnectionErrorToast = { time: now, text };
+  Helpers.showToast(true, text1, text2, 5000);
+}
+
+// Throw an explicit error for HTTP errors instead of letting the JSON parser
+// fail on an empty body.
+function checkHTTPStatus(response) {
+  if (response.status == 401) {
+    throw new Error(AUTH_ERROR);
+  }
+  if (!response.ok) {
+    throw new Error('Erreur du serveur (HTTP ' + response.status + ').');
+  }
+  return response;
+}
+
 export function getBaseURL(dataMode) {
   return bdovoreBaseUserURL + 'data=' + dataMode;
 }
@@ -79,11 +108,11 @@ export function isValidToken() {
   return global.token && global.token.match(/([0-9]+)-([0-9a-f]+)/);
 }
 
-export function checkForToken(navigation = null, callback = null, loadingRetry = 0) {
+export function checkForToken(navigation = null, callback = null, loadingRetry = 0, reloginFailCallback = null) {
   if (global.settingsLoaded === false) {
     if (callback && loadingRetry < 20) {
       setTimeout(() => {
-        checkForToken(navigation, callback, loadingRetry + 1);
+        checkForToken(navigation, callback, loadingRetry + 1, reloginFailCallback);
       }, 100);
     }
     return null;
@@ -116,7 +145,7 @@ export function checkForToken(navigation = null, callback = null, loadingRetry =
 
   if ((!hasAnyToken || !hasOnlineToken) && hasStoredCredentials && !global.forceOffline) {
     console.debug('undefined token -> relogin');
-    return reloginBDovore(navigation, callback);
+    return reloginBDovore(navigation, callback, reloginFailCallback);
   }
   if ((!hasAnyToken || !hasOnlineToken) && navigation) {
     return navigation.navigate('Login');
@@ -147,7 +176,54 @@ export function fetchUserPrefs(navigation = null, callback = null) {
   }
 }
 
-export async function reloginBDovore(navigation, callback = null) {
+// Pending relogin requests: only one login request is sent at a time, the
+// other callers wait for its result. This avoids flooding the server (which
+// rate-limits the login endpoint) when several fetches fail at once.
+let reloginWaiters = null;
+// Last failed relogin, to avoid retrying immediately after a failure
+let lastReloginFailure = { time: 0, error: '' };
+const RELOGIN_FAILURE_COOLDOWN = 30000;
+
+export async function reloginBDovore(navigation, callback = null, failCallback = null) {
+
+  const fail = (error) => {
+    if (failCallback) {
+      try {
+        failCallback(error);
+      } catch (e) {
+        console.debug(e);
+      }
+    }
+  };
+
+  if (Date.now() - lastReloginFailure.time < RELOGIN_FAILURE_COOLDOWN) {
+    console.debug('relogin skipped, last attempt failed: ' + lastReloginFailure.error);
+    fail(lastReloginFailure.error);
+    return false;
+  }
+
+  if (reloginWaiters) {
+    console.debug('relogin already in progress');
+    reloginWaiters.push({ callback, fail });
+    return false;
+  }
+  reloginWaiters = [];
+
+  const notifyWaiters = (error) => {
+    const waiters = reloginWaiters ?? [];
+    reloginWaiters = null;
+    waiters.forEach((waiter) => {
+      if (error) {
+        waiter.fail(error);
+      } else if (waiter.callback) {
+        try {
+          waiter.callback();
+        } catch (e) {
+          console.debug(e);
+        }
+      }
+    });
+  };
 
   console.debug("relogin!");
   try {
@@ -156,10 +232,16 @@ export async function reloginBDovore(navigation, callback = null) {
         loginBDovore(global.login, global.passwd, (response) => {
           if (response.error) {
             console.debug(response.error);
+            lastReloginFailure = { time: Date.now(), error: response.error };
+            showConnectionError('Impossible de se reconnecter au serveur.', response.error);
+            fail(response.error);
+            notifyWaiters(response.error);
             if (navigation) {
-              navigation.navigate('Login');
+              navigation.navigate('Login', { error: 'Impossible de se reconnecter au serveur : ' + response.error });
             }
           } else if (callback) {
+            lastReloginFailure = { time: 0, error: '' };
+            notifyWaiters(null);
             try {
               callback();
                if (navigation && navigation.canGoBack()) {  // si on a un navigator
@@ -171,20 +253,29 @@ export async function reloginBDovore(navigation, callback = null) {
               console.debug(error);
             }
             return true;
+          } else {
+            lastReloginFailure = { time: 0, error: '' };
+            notifyWaiters(null);
           }
         });
       }
       else {
         //console.debug(error);
+        fail(AUTH_ERROR);
+        notifyWaiters(AUTH_ERROR);
         if (navigation) {
           navigation.navigate('Login');
         }
       }
     } else {
       console.debug('Not connected.');
+      fail(CONNECTION_ERROR);
+      notifyWaiters(CONNECTION_ERROR);
     }
   } catch (error) {
     console.debug(error);
+    fail(error.toString());
+    notifyWaiters(error.toString());
   }
   return false;
 }
@@ -249,10 +340,10 @@ export function loginBDovore(pseudo, passwd, callback) {
     });
 }
 
-export async function onConnected(navigation, successCb = () => { }, failCb = () => { }) {
+export async function onConnected(navigation, successCb = () => { }, failCb = () => { }, reloginFailCb = null) {
   SettingsManager.getConnectionStatus(() => {
     if (global.isConnected) {
-      return checkForToken(navigation, successCb);
+      return checkForToken(navigation, successCb, 0, reloginFailCb);
     }
     return failCb();
   });
@@ -286,6 +377,7 @@ export async function fetchJSON(request, context, callback, params = {},
     }
 
     fetchZIP(url)
+      .then(checkHTTPStatus)
       .then(response => response.json())
       .then(json => {
         let data = datamode ? json.data : json;
@@ -303,6 +395,7 @@ export async function fetchJSON(request, context, callback, params = {},
           const url = baseUrl + '&page=' + page + '&length=' + pageLength;
           //console.debug("Fetching page " + i + '/' + nbPages);
           fetchZIP(url)
+            .then(checkHTTPStatus)
             .then(response => response.json())
             .then(json => {
               data = json.data; //.push(...json.data);
@@ -314,6 +407,12 @@ export async function fetchJSON(request, context, callback, params = {},
             })
             .catch((error) => {
               console.debug(error);
+              showConnectionError(CONNECTION_ERROR, error.message ?? error.toString());
+              try {
+                callback(formatResult([], error.message ?? error.toString(), page === nbPages, nbItems));
+              } catch (e) {
+                console.debug(e);
+              }
             });
         }
         // Perform all pages request at once. It is far far faster than
@@ -324,6 +423,10 @@ export async function fetchJSON(request, context, callback, params = {},
         }
       })
       .catch((error) => {
+        if (error.message == AUTH_ERROR) {
+          // The token has been rejected by the server, it is no more valid
+          Helpers.setAndSaveGlobal('token', null);
+        }
         if (retry > 0 && global.isConnected) {
           console.debug(error);
           if (global.verbose) {
@@ -333,17 +436,33 @@ export async function fetchJSON(request, context, callback, params = {},
             console.debug("Retry " + (5 - retry + 1) + ' / 5');
             reloginBDovore(context ? context.navigation : null, () => {
               fetchJSON(request, context, callback, params, datamode, multipage, multipageTotalField, pageLength, retry - 1);
+            }, (reloginError) => {
+              // Relogin failed (error already shown to the user): stop retrying
+              try {
+                callback(formatResult([], reloginError));
+              } catch (e) {
+                console.debug(e);
+              }
             });
           }, 1000 + (5 - retry) * 100);
         } else {
-          console.error("Error: " + error);
+          console.debug("Error: " + error);
+          const message = error.message ?? error.toString();
+          showConnectionError(CONNECTION_ERROR, message);
           try {
-            callback(formatResult([], error.toString()));
+            callback(formatResult([], message));
           } catch (error) {
             console.debug(error);
           }
         }
       });
+  }, () => { }, (reloginError) => {
+    // Unable to get a valid token: report the error to the caller
+    try {
+      callback({ nbItems: 0, items: [], error: reloginError ?? AUTH_ERROR, done: true, totalItems: 0 });
+    } catch (e) {
+      console.debug(e);
+    }
   });
 };
 
@@ -578,6 +697,7 @@ export async function updateCollection(func, callback, params = {}) {
   const url = concatParamsToURL(bdovoreBaseURL + '/macollection/' + func + '?API_TOKEN=' + encodeURI(token) + '&api_version=2', params);
 
   fetchZIP(url)
+    .then(checkHTTPStatus)
     .then(resp => resp.json())
     .then(response => {
       if (response.error == '') {
