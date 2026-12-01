@@ -142,7 +142,7 @@ function createEntry(schema, item) {
     }
   }
   if (album.ID_EDITION && album.ID_TOME) {
-    album['_id'] = Helpers.makeAlbumUID(item);
+    album['_id'] = Helpers.getAlbumUID(item);
   }
   return album;
 }

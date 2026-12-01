@@ -42,7 +42,7 @@ import { CoverImage } from '../components/CoverImage';
 import { ExpandableText } from '../components/ExpandableText';
 import { Icon } from '../components/Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
-import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
+import { LoadingIndicator } from '../components/LoadingIndicator';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -336,7 +336,7 @@ function AuteurScreen({ route, navigation }) {
             maxExpandedHeight={Dimensions.get('window').height * 0.3} /> : null}
       </CollapsableSection>
 
-      {loading ? <SmallLoadingIndicator /> : null}
+      {loading ? <LoadingIndicator /> : null}
       {errortext ? (
         <Text style={CommonStyles.errorTextStyle}>
           {errortext}

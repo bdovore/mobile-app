@@ -30,9 +30,6 @@ jest.mock('../components/CollapsableSection', () => ({
   CollapsableSection: ({children}) => children,
 }));
 jest.mock('../components/LoadingIndicator', () => ({LoadingIndicator: 'LoadingIndicator'}));
-jest.mock('../components/SmallLoadingIndicator', () => ({
-  SmallLoadingIndicator: 'SmallLoadingIndicator',
-}));
 jest.mock('../components/RatingStars', () => ({RatingStars: 'RatingStars'}));
 jest.mock('../components/SerieMarkers', () => ({SerieMarkers: 'SerieMarkers'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));

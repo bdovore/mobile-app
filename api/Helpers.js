@@ -92,8 +92,15 @@ export function setAndSaveGlobal(name, value) {
   }
 }
 
+// Public identifier of a user, used in the links to the public pages of
+// the collection and the wishlist (computed from the user id when the
+// server did not provide it)
+export function getPublicUserId(userId) {
+  return userId ? userId * 1209 + 951 : null;
+}
+
 export function getLoggedUserid() {
-  return global.currentUser?.public_id ?? (global.collectionOwnerId ? global.collectionOwnerId * 1209 + 951 : null);
+  return global.currentUser?.public_id ?? getPublicUserId(global.collectionOwnerId);
 }
 
 export function checkConnection() {
@@ -104,10 +111,6 @@ export function checkConnection() {
     return false;
   }
   return true;
-}
-
-export function getUserid() {
-  return global.currentUser?.public_id ?? (global.collectionOwnerId ? global.collectionOwnerId * 1209 + 951 : null);
 }
 
 // Called once the local collection is in sync with the server
@@ -187,11 +190,6 @@ export function stripNewsByOrigin(data, origine) {
 }
 
 export function getAlbumUID(album) {
-  // 009633-062007: ID_TOME*1000000 + ID_EDITION
-  return album ? (parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION)) : 0;
-}
-
-export function makeAlbumUID(album) {
   // 009633-062007: ID_TOME*1000000 + ID_EDITION
   return album ? (parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION)) : 0;
 }

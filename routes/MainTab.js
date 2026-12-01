@@ -299,7 +299,7 @@ function WishlistScreens({ navigation }) {
   const onShareWishlistPress = () => {
 
     const shareWishlist = () => {
-      const url = APIManager.bdovoreBaseURL + '/guest/wishlist?user=' + Helpers.getUserid();
+      const url = APIManager.bdovoreBaseURL + '/guest/wishlist?user=' + Helpers.getLoggedUserid();
       Share.share({
         message: url,
         url: url

@@ -56,7 +56,6 @@ jest.mock('../api/Helpers', () => ({
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
-  makeAlbumUID: item => String(item.ID_SERIE),
   isValid: () => true,
   toDict: item => item,
 }));

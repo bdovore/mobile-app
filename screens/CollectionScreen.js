@@ -368,7 +368,7 @@ function CollectionScreen({ route, navigation }) {
   const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
 
   const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ? (collectionType == 0 ? parseInt(item.ID_SERIE) : Helpers.makeAlbumUID(item)) : index),
+    String(Helpers.isValid(item) ? (collectionType == 0 ? parseInt(item.ID_SERIE) : Helpers.getAlbumUID(item)) : index),
     [collectionType]);
 
   const getItemLayout = useCallback((data, index) => ({

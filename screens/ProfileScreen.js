@@ -11,6 +11,7 @@ import {
 import NetInfo from '@react-native-community/netinfo';
 import * as AuthManager from '../api/AuthManager';
 import SettingsManager from '../api/SettingsManager';
+import {getPublicUserId} from '../api/Helpers';
 
 import {bdovoreBaseURL} from '../api/Config';
 import {
@@ -218,7 +219,7 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
   if (!profile) {
     return null;
   }
-  const publicId = profile.public_id ?? profile.user_id * 1209 + 951;
+  const publicId = profile.public_id ?? getPublicUserId(profile.user_id);
   const publicCollectionUrl = `${bdovoreBaseURL}/guest?user=${publicId}`;
   const textColor = global.isDarkMode ? '#f5f5f5' : '#1a1a1a';
   const mutedColor = global.isDarkMode ? '#a8a8a8' : '#6b6b6b';

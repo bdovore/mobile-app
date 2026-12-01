@@ -22,7 +22,6 @@ jest.mock('../api/Helpers', () => {
   const uid = (album) => (album ? (parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION)) : 0);
   return {
     getAlbumUID: uid,
-    makeAlbumUID: uid,
     getNowDateString: () => '2026-11-30 12:00:00',
     saveTimestamp: jest.fn(),
     setAndSaveGlobal: jest.fn((name, value) => { global[name] = value; }),
