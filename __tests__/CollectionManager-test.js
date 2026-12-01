@@ -142,6 +142,18 @@ describe('collection synchronization', () => {
     expect(global.collectionFetched).toBe(false);
   });
 
+  it('stores the boolean values of integer fields as 1 and 0', () => {
+    mockServer({
+      series: [page([serie(100, { IS_EXCLU: true }), serie(200, { IS_EXCLU: false })])],
+      albums: [page([])], wishes: [page([])],
+    });
+
+    CollectionManager.fetchCollection(null, () => { });
+
+    expect(global.db.objectForPrimaryKey('Series', 100).IS_EXCLU).toBe(1);
+    expect(global.db.objectForPrimaryKey('Series', 200).IS_EXCLU).toBe(0);
+  });
+
   it('ignores the late pages of a sync superseded by a new one', () => {
     addLocal('Series', [serie(100), serie(200)]);
     // The first sync receives its first page of series, then waits

@@ -122,7 +122,7 @@ function createEntry(schema, item) {
         if (keytype.startsWith('int')) {
           if (value == true) {
             album[key] = 1;
-          } if (value == false) {
+          } else if (value == false) {
             album[key] = 0;
           } else {
             album[key] = isNaN(parseInt(value)) ? 0 : parseInt(value);
