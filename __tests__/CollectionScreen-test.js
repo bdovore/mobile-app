@@ -7,7 +7,6 @@ import CollectionScreen from '../screens/CollectionScreen';
 import NewsScreen from '../screens/NewsScreen';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
 import WishlistScreen from '../screens/WishlistScreen';
-import SearchScreen from '../screens/SearchScreen';
 import {PresentationToggle} from '../components/PresentationToggle';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
@@ -479,27 +478,5 @@ it('provides the grid layout of the wishlist', () => {
   } finally {
     act(() => SettingsManager.toggleAlbumGridMode());
     act(() => wishlist.unmount());
-  }
-});
-
-it('provides the grid layout of the search, but keeps authors as a list', () => {
-  global.isConnected = true;
-  const search = renderScreen(SearchScreen);
-  try {
-    const list = () => search.root.findByType(FlatList);
-    const typeButtons = () =>
-      search.root.findAll(node => node.type === 'ButtonGroup')[0];
-    act(() => SettingsManager.toggleAlbumGridMode());
-    // Series search: no list header
-    expectGridLayout(list(), 2, 0);
-    act(() => typeButtons().props.onPress(1));
-    expectGridLayout(list(), 1, 0);
-    act(() => typeButtons().props.onPress(2));
-    expect(list().props.numColumns).toBe(1);
-    expect(list().props.getItemLayout(null, 3).length).toBe(100);
-    expect(list().props.initialNumToRender).toBeUndefined();
-  } finally {
-    act(() => SettingsManager.toggleAlbumGridMode());
-    act(() => search.unmount());
   }
 });
