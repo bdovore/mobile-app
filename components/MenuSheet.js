@@ -27,7 +27,7 @@
  */
 
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
 
 import {BottomSheet} from './BottomSheet';
 import {Icon} from './Icon';
@@ -117,6 +117,7 @@ export function MenuCard({style, children}) {
 }
 
 // Ligne de menu : pastille d'icône optionnelle, titre, sous-titre optionnel et élément à droite.
+// 'icon' est un nom d'icône ou une image (require(...)).
 // 'iconActive' colore seulement l'icône (ex. réglage activé), 'selected' surligne toute la ligne.
 export function MenuRow({
   icon,
@@ -148,11 +149,15 @@ export function MenuRow({
             styles.iconChip,
             {backgroundColor: selected ? theme.activeChip : theme.chip},
           ]}>
-          <Icon
-            name={icon}
-            size={20}
-            color={selected || iconActive ? theme.accent : theme.text}
-          />
+          {typeof icon === 'string' ? (
+            <Icon
+              name={icon}
+              size={20}
+              color={selected || iconActive ? theme.accent : theme.text}
+            />
+          ) : (
+            <Image source={icon} style={styles.iconImage} />
+          )}
         </View>
       ) : null}
       <View
@@ -294,6 +299,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconImage: {
+    width: 28,
+    height: 28,
   },
   rowContent: {
     flex: 1,

@@ -34,9 +34,9 @@ import CollectionManager from '../api/CollectionManager';
 
 const CollectionIcons = {
   0: 'bookshelf',
-  1: 'book-open-page-variant-outline',
-  2: 'book-open-variant',
-  3: 'lightning-bolt-outline',
+  1: require('../assets/genres/bd.png'),
+  2: require('../assets/genres/manga.png'),
+  3: require('../assets/genres/comics.png'),
 };
 
 function CollectionPanel({
