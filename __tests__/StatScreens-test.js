@@ -24,6 +24,8 @@ jest.mock('../api/CollectionManager', () => ({ getAlbumInCollection: jest.fn() }
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
   pluralWord: (n, word) => n + ' ' + word,
+  pluralize: (n, word) => word,
+  reverseAuteurName: (name) => name,
 }));
 jest.mock('../api/APIManager', () => ({
   fetchMyCollection: jest.fn(),
@@ -34,7 +36,6 @@ jest.mock('../api/APIManager', () => ({
 const APIManager = require('../api/APIManager');
 const DashboardScreen = require('../screens/DashboardScreen').default;
 const CollectionStatScreen = require('../screens/CollectionStatScreen').default;
-const { BarChart } = require('react-native-gifted-charts');
 
 const navigation = { addListener: jest.fn(() => jest.fn()), push: jest.fn() };
 const route = { params: {} };
@@ -102,24 +103,33 @@ describe('CollectionStatScreen', () => {
       editeur: { error: '', items: [] }, note: { error: '', items: [] },
     });
     const tree = render(CollectionStatScreen);
-    tree.root.findAllByType(BarChart).forEach(chart => {
-      expect(Number.isFinite(chart.props.maxValue)).toBe(true);
-    });
+    expect(texts(tree).filter(text => text == 'Aucune donnée').length).toBe(3);
+    expect(texts(tree)).toContain('Aucune note pour le moment');
   });
 
-  it('does not crash on missing labels', () => {
+  it('does not crash on missing labels and shows the full names', () => {
     answer({
-      genre: { error: '', items: [{ libelle: null, nbtome: 3 }] },
-      auteur: { error: '', items: [{ pseudo: null, score: 2 }] },
-      editeur: { error: '', items: [{ nom: 'Dupuis', nbtome: 5 }] },
+      genre: { error: '', items: [{ libelle: null, nbtome: '3' }] },
+      auteur: { error: '', items: [{ pseudo: null, score: '2.5' }] },
+      editeur: { error: '', items: [{ nom: 'Dupuis', nbtome: '5' }] },
       note: { error: '', items: [{ note: 4, nbnotes: 1 }] },
     });
     let tree;
     expect(() => { tree = render(CollectionStatScreen); }).not.toThrow();
-    const charts = tree.root.findAllByType(BarChart);
-    expect(charts.length).toBe(4);
-    expect(charts[0].props.data[0].label).toBe('');
-    expect(charts[2].props.data[0].label).toBe('D');
-    expect(charts[2].props.maxValue).toBe(5);
+    expect(texts(tree)).toContain('Dupuis');
+    expect(texts(tree)).toContain('2.5');
+  });
+
+  it('merges the duplicated ratings sent by the server', () => {
+    answer({
+      genre: { error: '', items: [] }, auteur: { error: '', items: [] }, editeur: { error: '', items: [] },
+      note: { error: '', items: [{ note: '5', nbnotes: '1' }, { note: 2, nbnotes: 0 }, { note: 5, nbnotes: 0 }, { note: 10, nbnotes: 0 }] },
+    });
+    const tree = render(CollectionStatScreen);
+    const columns = tree.root.findAll(node => typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.startsWith('Note ') && typeof node.type === 'string');
+    const labels = columns.map(node => node.props.accessibilityLabel);
+    expect(labels.length).toBe(10);
+    expect(labels).toContain('Note 5 : 1');
+    expect(labels).toContain('Note 2 : 0');
   });
 });
