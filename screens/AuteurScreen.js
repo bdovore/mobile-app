@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, SectionList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, SectionList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { AlbumItem } from '../components/AlbumItem';
@@ -39,10 +39,20 @@ import { CollapsableSection } from '../components/CollapsableSection';
 import { SectionHeader, SectionHeaderButton } from '../components/SectionHeader';
 import { CommonStyles } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
+import { Icon } from '../components/Icon';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+
+
+// Métiers de l'auteur, avec les mêmes icônes que les badges de rôle de la fiche album
+const AuthorJobs = [
+  { flag: 'FLG_SCENAR', label: 'Scénariste', icon: 'notebook-edit-outline' },
+  { flag: 'FLG_DESSIN', label: 'Dessinateur', icon: 'draw' },
+  { flag: 'FLG_COLOR', label: 'Coloriste', icon: 'palette-outline' },
+];
 
 
 function AuteurScreen({ route, navigation }) {
@@ -60,6 +70,7 @@ function AuteurScreen({ route, navigation }) {
   const [nbSeries, setNbSeries] = useState(-1);
   const [nbUserAlbums, setNbUserAlbums] = useState(0);
   const [showPresentationModePanel, setShowPresentationModePanel] = useState(false);
+  const [showBiography, setShowBiography] = useState(false);
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
@@ -265,57 +276,71 @@ function AuteurScreen({ route, navigation }) {
 
   const selectedPresentationMode = displayMode == 'series' ? 'series' : (descendingDateSort ? 'latest' : 'oldest');
 
+  const theme = getMenuTheme();
+
   return (
     <View style={CommonStyles.screenStyle}>
       <CollapsableSection sectionName='Infos Auteur' isCollapsed={false} style={{ marginTop: 0, marginBottom: 5 }} noAnimation={true} >
-        <View style={{ flexDirection: 'row', marginTop: -3, marginBottom: -8 }}>
-          <TouchableOpacity onPress={onPressAuthorImage} style={{ marginLeft: -15, marginRight: 0 }}>
-            <CoverImage item={author} category={2} style={{ height: 125 }} noResize={false} />
+        <View style={styles.infoRow}>
+          <TouchableOpacity onPress={onPressAuthorImage} style={styles.photo}>
+            <CoverImage item={author} category={2} style={styles.photoImage} noResize={false} />
           </TouchableOpacity>
-          <View style={{ flex: 1, marginTop: 2 }}>
-            <Text style={[CommonStyles.defaultText, CommonStyles.largerText, { marginBottom: 5 }]} numberOfLines={1} textBreakStrategy='balanced'>
-              {Helpers.reverseAuteurName(author.PSEUDO)}{(name != Helpers.reverseAuteurName(author.PSEUDO) && name != '') ? ' (' + name + ')' : null}
-            </Text>
-            {author.NATIONALITE ?
-              <Text style={[CommonStyles.defaultText, CommonStyles.smallerText, { marginBottom: 5 }]}>
-                {Helpers.capitalizedWords(author.NATIONALITE)}
-              </Text> :
-              null}
-            {author.DTE_NAIS || author.DTE_DECES ?
-              <Text style={[CommonStyles.defaultText, CommonStyles.smallerText, { marginBottom: 5 }]}>
-                {author.DTE_NAIS ? Helpers.dateToString(author.DTE_NAIS) : '?'} - {author.DTE_DECES ? Helpers.dateToString(author.DTE_DECES) : '?'}
-              </Text> :
-              null}
-            <Text style={CommonStyles.defaultText}>
-              {Helpers.capitalize(Helpers.getAuthorJobs(author))}
-            </Text>
-            {nbSeries > 0 ?
-              <Text style={CommonStyles.defaultText}>
-                {'\n'}{Helpers.pluralWord(nbAlbums, 'album')} pour {Helpers.pluralWord(nbSeries, 'série')}
-              </Text> :
-              null}
-            {global.showBDovoreIds ?
-              <Text style={[CommonStyles.defaultText, CommonStyles.smallerText]}>
-                ID-BDovore : {author.ID_AUTEUR}
-              </Text> :
-              null}
-          </View>
-          <View style={{ alignContent: 'flex-end' }}>
-            <Text style={[CommonStyles.defaultText, { textAlign: 'right', top: 5 }]}>
-              {nbUserAlbums}{' / '}{nbAlbums < 0 ? '?' : nbAlbums}</Text>
-          </View>
-        </View>
-      </CollapsableSection>
+          <View style={styles.infoContent}>
+            <View style={styles.infoHeader}>
+              <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
+                {Helpers.reverseAuteurName(author.PSEUDO)}
+              </Text>
+              <View style={[styles.countPill, { backgroundColor: nbUserAlbums > 0 ? theme.successBg : theme.chip }]}>
+                <Icon name='bookshelf' size={14} color={nbUserAlbums > 0 ? theme.success : theme.muted} />
+                <Text style={[styles.countText, { color: nbUserAlbums > 0 ? theme.success : theme.text }]}>
+                  {nbUserAlbums}{' / '}{nbAlbums < 0 ? '?' : nbAlbums}
+                </Text>
+              </View>
+            </View>
+            {(name != Helpers.reverseAuteurName(author.PSEUDO) && name != '') ?
+              <Text style={[styles.realName, { color: theme.muted }]} numberOfLines={1}>{name}</Text> : null}
 
-      {author.COMMENT ? <CollapsableSection sectionName='Biographie' isCollapsed={true} style={{ marginTop: 0, marginBottom: 5 }} noAnimation={true} >
-        <View style={{maxHeight: Dimensions.get('window').height * 0.3 }}>
-          <ScrollView horizontal={false} style={{ flexGrow:0, width: '100%', marginTop: -3, marginBottom: -8 }}>
-          <Text style={[CommonStyles.defaultText, { marginBottom: 5 }]}>
-             {Helpers.removeHTMLTags(author.COMMENT)}
-          </Text>
-        </ScrollView>
+            <View style={styles.tags}>
+              {AuthorJobs.filter(job => author[job.flag] == 1).map(job =>
+                <View key={job.flag} style={[styles.jobTag, { backgroundColor: theme.activeBg }]}>
+                  <Icon name={job.icon} size={13} color={theme.accent} />
+                  <Text style={[styles.jobTagText, { color: theme.accent }]}>{job.label}</Text>
+                </View>)}
+              {author.NATIONALITE ?
+                <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
+                  {Helpers.capitalizedWords(author.NATIONALITE)}
+                </Text> : null}
+              {author.DTE_NAIS || author.DTE_DECES ?
+                <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
+                  {author.DTE_NAIS ? Helpers.dateToString(author.DTE_NAIS) : '?'} – {author.DTE_DECES ? Helpers.dateToString(author.DTE_DECES) : '?'}
+                </Text> : null}
+            </View>
+
+            {nbSeries > 0 ?
+              <View style={styles.stats}>
+                <Icon name='book-multiple-outline' size={15} color={theme.muted} />
+                <Text style={[styles.statsText, { color: theme.text }]}>
+                  {Helpers.pluralWord(nbAlbums, 'album')} · {Helpers.pluralWord(nbSeries, 'série')}
+                </Text>
+              </View> : null}
+            {global.showBDovoreIds ?
+              <Text style={[styles.id, { color: theme.muted }]}>ID-BDovore : {author.ID_AUTEUR}</Text> : null}
+          </View>
         </View>
-      </CollapsableSection> : null}
+
+        {author.COMMENT ?
+          <View style={[styles.bio, { backgroundColor: theme.chip }]}>
+            <TouchableOpacity onPress={() => setShowBiography(!showBiography)} style={styles.bioHeader}>
+              <Icon name='account-details-outline' size={18} color={theme.accent} />
+              <Text style={[styles.bioTitle, { color: theme.text }]}>Biographie</Text>
+              <Icon name={showBiography ? 'chevron-up' : 'chevron-down'} size={20} color={theme.muted} />
+            </TouchableOpacity>
+            {showBiography ?
+              <ScrollView style={{ maxHeight: Dimensions.get('window').height * 0.3 }} nestedScrollEnabled>
+                <Text style={[styles.bioText, { color: theme.text }]}>{Helpers.removeHTMLTags(author.COMMENT)}</Text>
+              </ScrollView> : null}
+          </View> : null}
+      </CollapsableSection>
 
       {loading ? <SmallLoadingIndicator /> : null}
       {errortext ? (
@@ -366,5 +391,113 @@ function AuteurScreen({ route, navigation }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  infoRow: {
+    flexDirection: 'row',
+    marginLeft: -10,
+    marginRight: -4,
+  },
+  photo: {
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  photoImage: {
+    height: 125,
+  },
+  infoContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  infoHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  name: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '700',
+    marginRight: 8,
+  },
+  realName: {
+    fontSize: 13,
+    marginTop: 1,
+  },
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  countText: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 5,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 8,
+  },
+  tag: {
+    fontSize: 12,
+    fontWeight: '500',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  jobTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  jobTagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  stats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  statsText: {
+    fontSize: 14,
+    marginLeft: 6,
+  },
+  id: {
+    fontSize: 11,
+    marginTop: 4,
+  },
+  bio: {
+    borderRadius: 12,
+    marginTop: 10,
+    marginLeft: -10,
+    marginRight: -4,
+    paddingHorizontal: 12,
+  },
+  bioHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  bioTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  bioText: {
+    fontSize: 14,
+    lineHeight: 20,
+    paddingBottom: 12,
+  },
+});
 
 export default AuteurScreen;
