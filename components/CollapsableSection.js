@@ -49,7 +49,7 @@ export function CollapsableSection({ props, sectionName, icon, isCollapsed = fal
   }
 
   return (
-    <View style={[{ marginTop: 10, marginHorizontal: 1 }, style]}>
+    <View style={[{ marginTop: 10 }, style]}>
       <SectionHeader
         title={sectionName}
         icon={icon}

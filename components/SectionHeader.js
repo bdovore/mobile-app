@@ -81,7 +81,6 @@ const styles = StyleSheet.create({
   // Fond opaque autour du bandeau : les en-têtes de liste restent collés en haut au défilement.
   container: {
     height: SectionHeaderHeight,
-    paddingHorizontal: 4,
     paddingTop: 3,
   },
   header: {

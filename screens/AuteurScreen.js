@@ -39,6 +39,7 @@ import { CollapsableSection } from '../components/CollapsableSection';
 import { SectionHeader, SectionHeaderButton } from '../components/SectionHeader';
 import { CommonStyles } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
+import { ExpandableText } from '../components/ExpandableText';
 import { Icon } from '../components/Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
 import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
@@ -70,7 +71,6 @@ function AuteurScreen({ route, navigation }) {
   const [nbSeries, setNbSeries] = useState(-1);
   const [nbUserAlbums, setNbUserAlbums] = useState(0);
   const [showPresentationModePanel, setShowPresentationModePanel] = useState(false);
-  const [showBiography, setShowBiography] = useState(false);
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
@@ -329,17 +329,8 @@ function AuteurScreen({ route, navigation }) {
         </View>
 
         {author.COMMENT ?
-          <View style={[styles.bio, { backgroundColor: theme.chip }]}>
-            <TouchableOpacity onPress={() => setShowBiography(!showBiography)} style={styles.bioHeader}>
-              <Icon name='account-details-outline' size={18} color={theme.accent} />
-              <Text style={[styles.bioTitle, { color: theme.text }]}>Biographie</Text>
-              <Icon name={showBiography ? 'chevron-up' : 'chevron-down'} size={20} color={theme.muted} />
-            </TouchableOpacity>
-            {showBiography ?
-              <ScrollView style={{ maxHeight: Dimensions.get('window').height * 0.3 }} nestedScrollEnabled>
-                <Text style={[styles.bioText, { color: theme.text }]}>{Helpers.removeHTMLTags(author.COMMENT)}</Text>
-              </ScrollView> : null}
-          </View> : null}
+          <ExpandableText text={Helpers.removeHTMLTags(author.COMMENT)} 
+            maxExpandedHeight={Dimensions.get('window').height * 0.3} /> : null}
       </CollapsableSection>
 
       {loading ? <SmallLoadingIndicator /> : null}
@@ -476,29 +467,6 @@ const styles = StyleSheet.create({
   id: {
     fontSize: 11,
     marginTop: 4,
-  },
-  bio: {
-    borderRadius: 12,
-    marginTop: 10,
-    marginLeft: -10,
-    marginRight: -4,
-    paddingHorizontal: 12,
-  },
-  bioHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  bioTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  bioText: {
-    fontSize: 14,
-    lineHeight: 20,
-    paddingBottom: 12,
   },
 });
 

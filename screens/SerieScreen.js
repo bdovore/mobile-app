@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, SectionList, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Dimensions, SectionList, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'react-string-format';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -41,6 +41,7 @@ import { chunkSections, useAlbumPresentation } from '../hooks/useAlbumPresentati
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles, AlbumItemHeight } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
+import { ExpandableText } from '../components/ExpandableText';
 import { Icon } from '../components/Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
 import { LoadingIndicator } from '../components/LoadingIndicator';
@@ -62,7 +63,6 @@ function SerieScreen({ route, navigation }) {
   const [serieAlbums, setSerieAlbums] = useState([]);
   const [showAllAuthors, setShowAllAuthors] = useState(false);
   const [showExcludedAlbums, setShowExcludedAlbums] = useState(global.showExcludedAlbums);
-  const [showSynopsis, setShowSynopsis] = useState(false);
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
@@ -356,15 +356,8 @@ function SerieScreen({ route, navigation }) {
           </View>
         </View>
         {serie.HISTOIRE_SERIE ?
-          <View style={[styles.synopsis, { backgroundColor: theme.chip }]}>
-            <TouchableOpacity onPress={() => setShowSynopsis(!showSynopsis)} style={styles.synopsisHeader}>
-              <Icon name='text-box-outline' size={18} color={theme.accent} />
-              <Text style={[styles.synopsisTitle, { color: theme.text }]}>Synopsis</Text>
-              <Icon name={showSynopsis ? 'chevron-up' : 'chevron-down'} size={20} color={theme.muted} />
-            </TouchableOpacity>
-            {showSynopsis ?
-              <Text style={[styles.synopsisText, { color: theme.text }]}>{Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)}</Text> : null}
-          </View> : null}
+          <ExpandableText text={Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)} 
+            maxExpandedHeight={Dimensions.get('window').height * 0.35} /> : null}
       </CollapsableSection>
       {errortext != '' ? (
         <Text style={CommonStyles.errorTextStyle}>
@@ -492,29 +485,6 @@ const styles = StyleSheet.create({
   id: {
     fontSize: 11,
     marginTop: 6,
-  },
-  synopsis: {
-    borderRadius: 12,
-    marginTop: 10,
-    marginLeft: -10,
-    marginRight: -4,
-    paddingHorizontal: 12,
-  },
-  synopsisHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  synopsisTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  synopsisText: {
-    fontSize: 14,
-    lineHeight: 20,
-    paddingBottom: 12,
   },
 });
 

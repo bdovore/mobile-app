@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Dimensions, SectionList, Text} from 'react-native';
+import {Dimensions, SectionList} from 'react-native';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
 import SettingsManager from '../api/SettingsManager';
@@ -188,12 +188,15 @@ describe('SerieScreen', () => {
     setGridMode(true);
     renderSerie();
     const before = sections();
-    const synopsisLink = tree.root.findAll(
-      node =>
-        typeof node.props.onPress === 'function' &&
-        node.findAll(child => child.type === Text && child.props.children === 'Synopsis').length > 0,
-    ).pop();
-    act(() => synopsisLink.props.onPress());
+    // Re-render the screen with the same parameters
+    act(() =>
+      tree.update(
+        <SerieScreen
+          route={{params: {item: {ID_SERIE: 1, NOM_SERIE: 'Série 1', HISTOIRE_SERIE: 'Il était une fois'}}}}
+          navigation={navigation}
+        />,
+      ),
+    );
     expect(sections()).toBe(before);
   });
 
