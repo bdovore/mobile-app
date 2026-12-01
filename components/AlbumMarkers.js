@@ -406,11 +406,13 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
       <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={{ alignSelf: 'center' }} contentContainerStyle={{}} >
         <View style={[{ flexDirection: 'row', justifyContent: 'center' }]}>
 
-          {showOwn && ((isAlbumInCollection || album.FLG_ACHAT) || (!global.retractableButtons || (global.retractableButtons && showMore)) || !reduceMode) ?
+          {/* J'ai and Je veux are always shown, even when the buttons are
+              retracted (only the secondary actions are hidden) */}
+          {showOwn ?
             <Marker name='own' iconEnabled='check-bold' iconDisabled='check' text="J'ai" onPressCb={onGotIt}
               isCheckedCb={() => isAlbumInCollection} /> : null}
 
-          {album.FLG_ACHAT == 'O' || (!isAlbumInCollection && (!global.retractableButtons || (global.retractableButtons) || !reduceMode)) ?
+          {album.FLG_ACHAT == 'O' || !isAlbumInCollection ?
             <Marker name='wish' iconEnabled='heart' iconDisabled='heart-outline' text='Je veux' onPressCb={onWantIt}
               isCheckedCb={() => album.FLG_ACHAT == 'O'} enabledColor={CommonStyles.markWishIconEnabled} /> : null}
 
