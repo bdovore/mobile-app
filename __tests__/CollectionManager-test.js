@@ -13,6 +13,7 @@ jest.mock('../api/APIManager', () => ({
   fetchCollectionData: jest.fn(() => Promise.resolve()),
   fetchWishlist: jest.fn(() => Promise.resolve()),
   updateAlbumInCollection: jest.fn(() => Promise.resolve()),
+  deleteAlbumInCollection: jest.fn(() => Promise.resolve()),
   addSerieInCollection: jest.fn(() => Promise.resolve()),
   fetchSerie: jest.fn(() => Promise.resolve()),
 }));
@@ -142,6 +143,42 @@ describe('collection synchronization', () => {
     expect(global.collectionFetched).toBe(false);
   });
 
+  it('stores the boolean values of integer fields as 1 and 0', () => {
+    mockServer({
+      series: [page([serie(100, { IS_EXCLU: true }), serie(200, { IS_EXCLU: false })])],
+      albums: [page([])], wishes: [page([])],
+    });
+
+    CollectionManager.fetchCollection(null, () => { });
+
+    expect(global.db.objectForPrimaryKey('Series', 100).IS_EXCLU).toBe(1);
+    expect(global.db.objectForPrimaryKey('Series', 200).IS_EXCLU).toBe(0);
+  });
+
+  it('ignores the late pages of a sync superseded by a new one', () => {
+    addLocal('Series', [serie(100), serie(200)]);
+    // The first sync receives its first page of series, then waits
+    const firstSyncPages = [];
+    APIManager.fetchCollectionData.mockImplementationOnce((request, context, callback) => {
+      firstSyncPages.push(callback);
+      callback(page([serie(100)], false));
+      return Promise.resolve();
+    });
+    const firstSteps = [];
+    CollectionManager.fetchCollection(null, (result, type) => firstSteps.push(type));
+
+    // A second sync starts and completes (serie 200 was deleted on the server)
+    mockServer({ series: [page([serie(100), serie(300)])], albums: [page([])], wishes: [page([])] });
+    CollectionManager.fetchCollection(null, () => { });
+    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
+
+    // The last page of the first sync arrives late: it must not change anything
+    firstSyncPages[0](page([serie(200)]));
+    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
+    expect(firstSteps).toEqual([0]);
+    expect(Helpers.saveTimestamp).toHaveBeenCalledTimes(1);
+  });
+
   it('does not save the timestamp before the end of the whole sync', () => {
     const calls = mockServer({
       series: [page([serie(100)])],
@@ -153,6 +190,17 @@ describe('collection synchronization', () => {
 
     expect(calls).toEqual(['Userserie', 'Useralbum', 'Wishlist']);
     expect(Helpers.saveTimestamp).not.toHaveBeenCalled();
+  });
+});
+
+describe('collection lookups', () => {
+  it('does not find an album without edition that is not in the collection', () => {
+    addLocal('Albums', [album(1, 10, 100)]);
+    const other = { ID_TOME: 2, ID_SERIE: 100, TITRE_TOME: 'Album 2' };
+
+    expect(CollectionManager.getAlbumInCollection(other)).toBeNull();
+    expect(CollectionManager.isAlbumInCollection(other)).toBe(false);
+    expect(CollectionManager.isAlbumInCollection({ ID_TOME: 1, ID_SERIE: 100 })).toBe(true);
   });
 });
 
@@ -207,6 +255,20 @@ describe('album updates', () => {
     expect(sentParams()).toMatchObject({ flg_pret: 'O', flg_lu: 'O' });
   });
 
+  it('resets the personal attributes of an album that is no longer owned', () => {
+    const screenAlbum = album(1, 10, 100, { FLG_LU: 'O', NOM_PRET: 'Paul', comment: 'mémo' });
+
+    expect(CollectionManager.resetAlbumFlags(screenAlbum)).toBe(true);
+    expect(screenAlbum).toMatchObject({ FLG_LU: 'N', NOM_PRET: '', comment: '', FLG_ACHAT: 'N' });
+  });
+
+  it('does not throw when the flags of an album cannot be reset', () => {
+    global.db.inWrite = true;   // make the next write transaction fail
+
+    expect(() => CollectionManager.resetAlbumFlags(album(1, 10, 100))).not.toThrow();
+    expect(CollectionManager.resetAlbumFlags(album(1, 10, 100))).toBe(false);
+  });
+
   it('reports an error instead of crashing on an unexpected failure', () => {
     addLocal('Albums', [album(1, 10, 100)]);
     global.db.inWrite = true;   // make the next write transaction fail
@@ -216,6 +278,41 @@ describe('album updates', () => {
     expect(() => CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, callback)).not.toThrow();
     expect(callback).toHaveBeenCalledTimes(2);
     expect(callback.mock.calls[0][0].error).toBeTruthy();
+  });
+});
+
+describe('serie counter', () => {
+  beforeEach(() => {
+    const ok = (id, callback) => { callback({ error: '' }); return Promise.resolve(); };
+    APIManager.updateAlbumInCollection.mockImplementation(ok);
+    APIManager.deleteAlbumInCollection.mockImplementation(ok);
+  });
+
+  it('counts the albums actually owned when an album is added', () => {
+    addLocal('Series', [serie(100, { NB_USER_ALBUM: null })]);
+    addLocal('Albums', [album(1, 10, 100)]);
+
+    CollectionManager.addAlbumToCollection(album(2, 20, 100));
+
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(2);
+  });
+
+  it('keeps the serie while albums are owned, whatever its counter', () => {
+    addLocal('Series', [serie(100, { NB_USER_ALBUM: 1 })]);   // wrong counter
+    addLocal('Albums', [album(1, 10, 100), album(2, 20, 100)]);
+
+    CollectionManager.removeAlbumFromCollection(album(1, 10, 100));
+
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(1);
+  });
+
+  it('removes the serie once its last album is removed, whatever its counter', () => {
+    addLocal('Series', [serie(100, { NB_USER_ALBUM: null })]);
+    addLocal('Albums', [album(1, 10, 100)]);
+
+    CollectionManager.removeAlbumFromCollection(album(1, 10, 100));
+
+    expect(global.db.objectForPrimaryKey('Series', 100)).toBeFalsy();
   });
 });
 

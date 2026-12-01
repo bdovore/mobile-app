@@ -122,7 +122,7 @@ function createEntry(schema, item) {
         if (keytype.startsWith('int')) {
           if (value == true) {
             album[key] = 1;
-          } if (value == false) {
+          } else if (value == false) {
             album[key] = 0;
           } else {
             album[key] = isNaN(parseInt(value)) ? 0 : parseInt(value);
@@ -166,6 +166,13 @@ const SyncedTables = {
   Series: 'ID_SERIE',
   Albums: '_id',
   Wishes: '_id',
+};
+
+// Values of the personal attributes of an album that is not owned
+const ResetAlbumValues = {
+  comment: '', cote: '', DATE_ACHAT: '', EMAIL_PRET: '', NOM_PRET: '',
+  FLG_ACHAT: 'N', FLG_CADEAU: 'N', FLG_DEDICACE: 'N', FLG_LU: 'N',
+  FLG_NUM: 'N', FLG_PRET: 'N', FLG_TETE: 'N',
 };
 
 class CCollectionManager {
@@ -320,10 +327,14 @@ class CCollectionManager {
   // timestamp is then not updated so the sync will be done again later.
   fetchCollection(navigation, callback) {
 
+    // A new sync supersedes the previous one: the late results of the previous
+    // sync are ignored, so that two syncs never write the same tables at once.
+    const syncId = this.syncId = (this.syncId ?? 0) + 1;
+    const isCurrent = () => syncId === this.syncId;
     const steps = [
-      (cb) => this.fetchSeries(navigation, cb),
-      (cb) => this.fetchAlbums(navigation, cb),
-      (cb) => this.fetchWishlist(navigation, cb),
+      (cb) => this.fetchSeries(navigation, cb, isCurrent),
+      (cb) => this.fetchAlbums(navigation, cb, isCurrent),
+      (cb) => this.fetchWishlist(navigation, cb, isCurrent),
     ];
 
     // Once a step has failed, late results (e.g. from a request that was still
@@ -331,7 +342,7 @@ class CCollectionManager {
     let aborted = false;
     const runStep = (index) => {
       steps[index]((result) => {
-        if (aborted) {
+        if (aborted || !isCurrent()) {
           return;
         }
         if (callback) callback(result, index);
@@ -356,34 +367,24 @@ class CCollectionManager {
     runStep(0);
   }
 
-  // Start the synchronization of a local table with the server
-  beginTableSync(table) {
-    if (!this.syncedKeys) {
-      this.syncedKeys = {};
-    }
-    this.syncedKeys[table] = new Set();
-  }
-
   // Insert or update the fetched entries in a local table. Once the whole table
   // has been fetched without error, remove the local entries that were not
-  // fetched (i.e. that no longer exist on the server).
-  syncTable(table, schema, result) {
+  // fetched (i.e. that no longer exist on the server). 'keys' collects the
+  // primary keys fetched by the current sync of the table.
+  syncTable(table, schema, result, keys) {
     const pk = SyncedTables[table];
-    const keys = (this.syncedKeys && this.syncedKeys[table]) ? this.syncedKeys[table] : null;
     global.db.write(() => {
       result.items.forEach(item => {
         try {
           const entry = createFullEntry(schema, item);
           global.db.create(table, entry, 'modified');
-          if (keys) {
-            keys.add(entry[pk]);
-          }
+          keys.add(entry[pk]);
         } catch (error) {
           //console.log(error);
         }
       });
 
-      if (result.done && !result.error && keys) {
+      if (result.done && !result.error) {
         const obsolete = global.db.objects(table).filter(obj => !keys.has(obj[pk]));
         if (obsolete.length > 0) {
           console.debug(obsolete.length + ' obsolete entries removed from ' + table);
@@ -391,78 +392,51 @@ class CCollectionManager {
         }
       }
     });
-    if (result.done && this.syncedKeys) {
-      delete this.syncedKeys[table];
-    }
+  }
+
+  // Fetch a whole table of the collection and synchronize it with the local
+  // database. The results of a superseded sync (isCurrent() false) are ignored.
+  fetchTable(table, schema, fetcher, callback, isCurrent) {
+    const keys = new Set();
+    fetcher((result) => {
+      if (!isCurrent()) {
+        return;
+      }
+      console.debug(result.items.length + ' entries of ' + table + ' fetched');
+      this.syncTable(table, schema, result, keys);
+      callback(result);
+    }).then().catch((error) => console.debug(error));
   }
 
   // Fetch all the series within the collection
-  fetchSeries(navigation, callback) {
-
+  fetchSeries(navigation, callback, isCurrent = () => true) {
     if (global.isConnected) {
-      this.beginTableSync('Series');
-      APIManager.fetchCollectionData('Userserie', { navigation: navigation },
-        (result) => this.onSeriesFetched(result, callback, false))
-        .then().catch((error) => console.debug(error));
+      this.fetchTable('Series', SerieSchema, (cb) =>
+        APIManager.fetchCollectionData('Userserie', { navigation: navigation }, cb), callback, isCurrent);
     } else {
-      this.onSeriesFetched({ done: true, items: this.getSeries() }, callback, true);
+      callback({ done: true, items: this.getSeries() });
     }
-  }
-
-  onSeriesFetched(result, callback, isOffline) {
-
-    console.debug(result.items.length + ' series fetched');
-    if (!isOffline) {
-      this.syncTable('Series', SerieSchema, result);
-    }
-
-    callback(result);
   }
 
   // Fetch all the albums within the collection
-  fetchAlbums(navigation, callback) {
-
+  fetchAlbums(navigation, callback, isCurrent = () => true) {
     if (global.isConnected) {
-      this.beginTableSync('Albums');
-      APIManager.fetchCollectionData('Useralbum', { navigation: navigation },
-        (result) => this.onAlbumsFetched(result, callback, false), { withComment: 'O' })
-        .then().catch((error) => console.debug(error));
+      this.fetchTable('Albums', AlbumSchema, (cb) =>
+        APIManager.fetchCollectionData('Useralbum', { navigation: navigation }, cb, { withComment: 'O' }),
+        callback, isCurrent);
     } else {
-      this.onAlbumsFetched({ done: true, items: this.getAlbums() }, callback, true);
+      callback({ done: true, items: this.getAlbums() });
     }
-  }
-
-  onAlbumsFetched(result, callback, isOffline) {
-
-    console.debug(result.items.length + ' albums fetched');
-    if (!isOffline) {
-      this.syncTable('Albums', AlbumSchema, result);
-    }
-
-    callback(result);
   }
 
   // Fetch the wishlist collection
-  fetchWishlist(navigation, callback, isOffline = false) {
-
+  fetchWishlist(navigation, callback, isCurrent = () => true) {
     if (global.isConnected) {
-      this.beginTableSync('Wishes');
-      APIManager.fetchWishlist({ navigation: navigation }, (result) =>
-        this.onWishlistFetched(result, callback, false))
-        .then().catch((error) => console.debug(error));
+      this.fetchTable('Wishes', AlbumSchema, (cb) =>
+        APIManager.fetchWishlist({ navigation: navigation }, cb), callback, isCurrent);
     } else {
-      this.onWishlistFetched({ done: true, items: this.getWishes() }, callback, true);
+      callback({ done: true, items: this.getWishes() });
     }
-  }
-
-  onWishlistFetched(result, callback, isOffline) {
-
-    console.debug(result.items.length + ' albums in wishlist fetched');
-    if (!isOffline) {
-      this.syncTable('Wishes', AlbumSchema, result);
-    }
-
-    callback(result);
   }
 
   // Fetch all editions from a given album
@@ -564,7 +538,7 @@ class CCollectionManager {
           const serie = result.items[0];
           try {
             global.db.write(() => {
-              serie.NB_USER_ALBUM = 0;
+              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
               global.db.create('Series', createEntry(SerieSchema, serie));
               console.debug('serie ' + serie.ID_SERIE + ' added to collection');
             });
@@ -620,7 +594,7 @@ class CCollectionManager {
                 const serie = result.items[0];
                 try {
                   global.db.write(() => {
-                    serie.NB_USER_ALBUM = 1;
+                    serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
                     global.db.create('Series', createEntry(SerieSchema, serie));
                     console.debug('serie ' + album.ID_SERIE + ' added to collection');
                   });
@@ -630,7 +604,9 @@ class CCollectionManager {
               }
             });
           } else {
-            global.db.write(() => { serie.NB_USER_ALBUM++; });
+            global.db.write(() => {
+              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
+            });
           }
         }
       } catch (error) {
@@ -674,15 +650,16 @@ class CCollectionManager {
             console.error('Album removed but still found in collection!');
           }
 
-          // Decrement the serie's counter
+          // Update the serie's counter from the albums actually owned
           let serie = this.getSerieInCollection(album.ID_SERIE);
           if (serie) {
             global.db.write(() => {
-              if (serie.NB_USER_ALBUM == 1) {
+              const nbUserAlbums = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
+              if (nbUserAlbums == 0) {
                 global.db.delete(serie);
                 console.debug('serie ' + album.ID_SERIE + ' removed from collection because no more albums owned');
               } else {
-                serie.NB_USER_ALBUM--;
+                serie.NB_USER_ALBUM = nbUserAlbums;
               }
             });
           }
@@ -780,42 +757,23 @@ class CCollectionManager {
     });
   }
 
+  // Clear the personal attributes of an album (e.g. once removed from the
+  // collection), and of its copy in the collection if any. Never throws: the
+  // album given may be a Realm object that has just been deleted.
   resetAlbumFlags(album) {
-    const colAlb = this.getAlbumInCollection(album) ?? album;
-    if (!colAlb) {
-      console.debug('Error: unable to find album ' + album.ID_TOME + ' of serie ' + album.ID_SERIE + ' in collection!');
-      return;
-    }
     try {
+      const colAlb = this.getAlbumInCollection(album);
       global.db.write(() => {
-        album.comment = '';
-        album.cote = '';
-        album.DATE_ACHAT = '';
-        album.EMAIL_PRET = '';
-        album.FLG_ACHAT = 'N';
-        album.FLG_CADEAU = 'N';
-        album.FLG_DEDICACE = 'N';
-        album.FLG_LU = 'N';
-        album.FLG_NUM = 'N';
-        album.FLG_PRET = 'N';
-        album.FLG_TETE = 'N';
-        album.NOM_PRET = '';
-
-        colAlb.comment = '';
-        colAlb.cote = '';
-        colAlb.DATE_ACHAT = '';
-        colAlb.EMAIL_PRET = '';
-        colAlb.FLG_ACHAT = 'N';
-        colAlb.FLG_CADEAU = 'N';
-        colAlb.FLG_DEDICACE = 'N';
-        colAlb.FLG_LU = 'N';
-        colAlb.FLG_NUM = 'N';
-        colAlb.FLG_PRET = 'N';
-        colAlb.FLG_TETE = 'N';
-        colAlb.NOM_PRET = '';
+        for (const target of new Set([album, colAlb])) {
+          if (target && (typeof target.isValid !== 'function' || target.isValid())) {
+            Object.assign(target, ResetAlbumValues);
+          }
+        }
       });
+      return true;
     } catch (error) {
-      result.error = "Erreur inattendue lors de la mise à jour de l'album";
+      console.debug('Unable to reset the flags of album ' + album?.ID_TOME + ': ' + error);
+      return false;
     }
   }
 
@@ -1003,7 +961,7 @@ class CCollectionManager {
       }
     }
     ret = this.getAlbums().filtered('ID_TOME == $0 && TITRE_TOME == $1', parseInt(album.ID_TOME), album.TITRE_TOME);
-    return ret.length > 0 ? ret[0] : 0;
+    return ret.length > 0 ? ret[0] : null;
   }
 
   getAlbumInWishlist(album) {

@@ -232,6 +232,12 @@ export async function fetchJSON(request, context, callback, params = {},
       .then(response => response.json())
       .then(json => {
         let data = datamode ? json.data : json;
+        if (data == null) {
+          // No data is not an empty result: an empty result would remove the
+          // whole local table during a collection sync.
+          onFailure(json?.error || 'Réponse inattendue du serveur.');
+          return;
+        }
 
         // Get total number of items and compute number of pages to fetch
         let nbItems = (multipage && datamode) ? parseInt(json[multipageTotalField]) : null;
@@ -269,6 +275,9 @@ export async function fetchJSON(request, context, callback, params = {},
             .then(checkHTTPStatus)
             .then(response => response.json())
             .then(json => {
+              if (json?.data == null) {
+                throw new Error('Réponse inattendue du serveur.');
+              }
               onPageDone(json.data, '');
             })
             .catch((error) => {
@@ -568,9 +577,7 @@ export async function updateCollection(func, callback, params = {}) {
     .then(resp => resp.json())
     .then(response => {
       if (response.error == '') {
-        //console.log(response);
-        global.serverTimestamp = response.timestamp;
-        //console.log('New server timestamp: ' + response.timestamp);
+        AuthManager.saveCollectionTimestamp(response.timestamp);
         Helpers.saveTimestamp();
       }
       callback({ error: response.error });

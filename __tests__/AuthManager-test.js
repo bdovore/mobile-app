@@ -114,6 +114,26 @@ it('restaure une session du stockage sécurisé', async () => {
   expect(auth.getUser().user_id).toBe(7);
   expect(global.serverTimestamp).toBe(result().collection_timestamp);
 });
+it('restaure au démarrage l’horodatage de la dernière modification de la collection', async () => {
+  storage.values.set('secureAuthMigrated', '1');
+  keychain.getGenericPassword.mockResolvedValue({
+    password: JSON.stringify(result()),
+  });
+  await auth.initialize();
+  await auth.saveCollectionTimestamp('2026-02-02 10:00:00');
+  expect(global.serverTimestamp).toBe('2026-02-02 10:00:00');
+  const saved = keychain.setGenericPassword.mock.calls.at(-1)[1];
+
+  // Redémarrage de l'application
+  keychain.getGenericPassword.mockResolvedValue({password: saved});
+  delete global.serverTimestamp;
+  jest.isolateModules(() => {
+    auth = require('../api/AuthManager');
+  });
+  await auth.initialize();
+  expect(global.serverTimestamp).toBe('2026-02-02 10:00:00');
+  expect(auth.getToken()).toBe(token);
+});
 it('refuse une session expirée', async () => {
   storage.values.set('secureAuthMigrated', '1');
   keychain.getGenericPassword.mockResolvedValue({
