@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Auth from '../api/AuthManager';
 import SettingsManager from '../api/SettingsManager';
 import {OfflineBanner} from '../components/OfflineBanner';
+import {OfflineMessage} from '../components/OfflineMessage';
 import {formatSyncDate} from '../hooks/useConnectivity';
 
 jest.mock('../api/AuthManager', () => ({
@@ -148,6 +149,49 @@ describe('OfflineBanner', () => {
     global.lastSyncDate = new Date(2026, 10, 30, 14, 5).toISOString();
     await render();
     expect(texts().some(t => t.startsWith('Collection synchronisée le 30/11'))).toBe(true);
+  });
+});
+
+describe('OfflineMessage', () => {
+  const renderMessage = async onRetry => {
+    await act(async () => {
+      tree = renderer.create(
+        <OfflineMessage
+          title='Actualité indisponible hors connexion'
+          navigation={navigation}
+          onRetry={onRetry}
+        />,
+      );
+    });
+  };
+
+  it('proposes to retry when the connection is lost', async () => {
+    global.isConnected = false;
+    const retry = jest.fn();
+    await renderMessage(retry);
+    expect(texts()).toContain('Actualité indisponible hors connexion');
+    expect(texts()).toContain('Réessayer');
+    await act(async () => action().props.onPress());
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('proposes to log in in offline mode without session', async () => {
+    global.forceOffline = true;
+    global.isConnected = false;
+    await renderMessage(jest.fn());
+    expect(texts()).toContain('Le mode hors ligne est activé.');
+    await act(async () => action().props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('Login');
+  });
+
+  it('proposes to get back online in offline mode with a session', async () => {
+    Auth.hasSession.mockReturnValue(true);
+    global.forceOffline = true;
+    global.isConnected = false;
+    await renderMessage(jest.fn());
+    expect(texts()).toContain('Revenir en ligne');
+    await act(async () => action().props.onPress());
+    expect(global.forceOffline).toBe(false);
   });
 });
 

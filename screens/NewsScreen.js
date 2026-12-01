@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { albumGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
@@ -36,9 +36,12 @@ import { IconButton } from '../components/IconButton';
 import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
+import { useConnectivity } from '../hooks/useConnectivity';
+import { OfflineMessage } from '../components/OfflineMessage';
+import SettingsManager from '../api/SettingsManager';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles, red } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
+
 import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -72,6 +75,8 @@ function NewsScreen({ route, navigation }) {
   const [trendAlbums, setTrendAlbums] = useState([]);
   const [userNewsAlbums, setUserNewsAlbums] = useState([]);
   const flatList = useRef();
+  const { isConnected } = useConnectivity();
+  const wasConnected = useRef(isConnected);
 
   useEffect(() => { setScrollPos([40, 40, 40]); }, [listKey]);
 
@@ -124,6 +129,15 @@ function NewsScreen({ route, navigation }) {
       if (timeout[1]) clearTimeout(timeout[1]);
     };
   }, []);
+
+  // Fetch the news as soon as the connection is back
+  useEffect(() => {
+    if (isConnected && !wasConnected.current) {
+      fetchUserNewsData();
+      fetchNewsData();
+    }
+    wasConnected.current = isConnected;
+  }, [isConnected]);
 
   const fetchUserNewsData = async () => {
     if (global.isConnected) {
@@ -264,7 +278,7 @@ function NewsScreen({ route, navigation }) {
             {errortext}
           </Text>
         ) : null}
-        {global.isConnected ?
+        {isConnected ?
           <FlatList
             key={listKey}
             numColumns={numColumns}
@@ -295,15 +309,11 @@ function NewsScreen({ route, navigation }) {
               </View>
             } />
           :
-          <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-            <View style={{ flex: 1 }}></View>
-            <Text style={CommonStyles.defaultText}>Pas d'actualité en mode non-connecté.{'\n'}</Text>
-            <Text style={CommonStyles.defaultText}>Rafraichissez cette page une fois connecté.</Text>
-            <TouchableOpacity style={{ flexDirection: 'column', marginTop: 20 }} onPress={refreshDataIfNeeded}>
-              <Icon name='refresh' size={50} color={CommonStyles.markIconDisabled.color} />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }}></View>
-          </View>}
+          <OfflineMessage
+            title='Actualité indisponible hors connexion'
+            navigation={navigation}
+            onRetry={() => SettingsManager.getConnectionStatus()} />}
+
       </View>
     </View>
   );

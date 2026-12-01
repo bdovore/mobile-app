@@ -7,7 +7,18 @@ import * as API from '../api/APIManager';
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../components/Icon', () => ({ Icon: () => null }));
 jest.mock('../api/Helpers', () => ({ toDict: value => value }));
-jest.mock('../api/SettingsManager', () => ({ getConnectionStatus: callback => callback() }));
+jest.mock('../api/SettingsManager', () => {
+  const getConnectivity = () => ({
+    forceOffline: !!global.forceOffline,
+    isConnected: !global.forceOffline && !!global.isConnected,
+    lastSyncDate: null,
+  });
+  return {
+    getConnectionStatus: callback => callback?.(),
+    getConnectivity,
+    subscribeToConnectivity: listener => { listener(getConnectivity()); return () => {}; },
+  };
+});
 jest.mock('../api/CollectionManager', () => ({}));
 jest.mock('../styles/CommonStyles', () => ({ bdovored: '#900', CommonStyles: { iconStyle: {}, screenStyle: {} } }));
 jest.mock('../api/APIManager', () => ({

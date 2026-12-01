@@ -32,6 +32,7 @@ import { ActivityIndicator, Alert, FlatList, Image, Keyboard, Pressable,
 import { useIsFocused } from '@react-navigation/native';
 import { Icon } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
+import { OfflineMessage } from '../components/OfflineMessage';
 import { SearchField } from '../components/SearchField';
 import { SectionHeader } from '../components/SectionHeader';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -39,6 +40,7 @@ import * as API from '../api/APIManager';
 import { toDict } from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
+import { useConnectivity } from '../hooks/useConnectivity';
 import { useCatalogue } from '../api/useCatalogue';
 import { CommonStyles } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
@@ -163,7 +165,7 @@ function CatalogueList({ params, open }) {
 export default function SearchScreen({ navigation }) {
   const [text, setText] = useState('');
   const [scope, setScope] = useState('all');
-  const [online, setOnline] = useState(global.isConnected);
+  const { isConnected: online } = useConnectivity();
   const focused = useIsFocused();
   const opening = useRef(null);
   const query = text.trim();
@@ -171,7 +173,7 @@ export default function SearchScreen({ navigation }) {
   const browseScope = scope === 'all' ? 'ser' : scope;
   const browse = useMemo(() => ({ scope: browseScope }), [browseScope]);
   const search = useMemo(() => ({ scope, q: query }), [scope, query]);
-  const refresh = () => SettingsManager.getConnectionStatus(() => setOnline(global.isConnected && !global.forceOffline));
+  const refresh = () => SettingsManager.getConnectionStatus();
   useEffect(() => {
     if (focused) refresh();
     return () => opening.current?.abort();
@@ -199,13 +201,8 @@ export default function SearchScreen({ navigation }) {
 
   const theme = getMenuTheme();
 
-  if (!online || global.forceOffline) return <View style={[styles.offline, CommonStyles.screenStyle]}>
-    <View style={[styles.offlineIcon, { backgroundColor: theme.activeBg }]}>
-      <Icon name="wifi-off" size={36} color={theme.accent} />
-    </View>
-    <Text style={[styles.offlineTitle, { color: theme.text }]}>Recherche indisponible hors connexion</Text>
-    <Button primary label="Réessayer" icon="refresh" onPress={refresh} />
-  </View>;
+  if (!online) return <OfflineMessage title="Recherche indisponible hors connexion"
+    navigation={navigation} onRetry={refresh} />;
   return <View style={[styles.flex, CommonStyles.screenStyle]}>
     <View style={styles.toolbar}>
       <SearchField value={text} onChangeText={setText} placeholder="Titre, auteur ou ISBN…"
@@ -254,7 +251,5 @@ const styles = StyleSheet.create({
   spinner: { marginVertical: 12 },
   error: { fontSize: 14, textAlign: 'center', marginBottom: 10, paddingHorizontal: 16 },
   proposeText: { fontSize: 13, marginBottom: 8 },
-  offline: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
-  offlineIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
-  offlineTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
+
 });
