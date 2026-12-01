@@ -27,11 +27,12 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import SettingsManager from '../api/SettingsManager';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { MenuCard, MenuRow, MenuSectionTitle, MenuSheet } from '../components/MenuSheet';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { getMenuTheme } from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
 
@@ -89,21 +90,6 @@ function SettingsPanel({ isVisible, visibleSetter }) {
     Helpers.setAndSaveGlobal(key, value);
   };
 
-  const SegmentedControl = () =>
-    <View style={[styles.segmented, { backgroundColor: theme.chip }]}>
-      {GridSizeLabels.map((label, index) => {
-        const selected = GridSizeKeys[index] === gridSize;
-        return (
-          <Pressable key={label}
-            onPress={() => SettingsManager.setAlbumGridSize(GridSizeKeys[index])}
-            style={[styles.segment, selected && [styles.segmentSelected, { backgroundColor: theme.card }]]}>
-            <Text style={[styles.segmentText, { color: selected ? theme.accent : theme.muted }, selected && styles.segmentTextSelected]}>
-              {label}
-            </Text>
-          </Pressable>);
-      })}
-    </View>;
-
   return (
     <MenuSheet isVisible={isVisible} visibleSetter={visibleSetter} title='Paramètres'>
       {Sections.map(section =>
@@ -113,7 +99,11 @@ function SettingsPanel({ isVisible, visibleSetter }) {
             {section.withGridSize ?
               <View>
                 <MenuRow icon='view-grid-outline' title='Taille des vignettes en grille' isLast />
-                <SegmentedControl />
+                <SegmentedControl
+                  style={styles.gridSize}
+                  segments={GridSizeLabels}
+                  selectedIndex={GridSizeKeys.indexOf(gridSize)}
+                  onPress={index => SettingsManager.setAlbumGridSize(GridSizeKeys[index])} />
                 <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.separator, marginLeft: 58 }} />
               </View> : null}
             {section.items.map((item, index) =>
@@ -139,32 +129,9 @@ function SettingsPanel({ isVisible, visibleSetter }) {
 }
 
 const styles = StyleSheet.create({
-  segmented: {
-    flexDirection: 'row',
+  gridSize: {
     marginHorizontal: 12,
     marginBottom: 12,
-    padding: 3,
-    borderRadius: 12,
-  },
-  segment: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 9,
-  },
-  segmentSelected: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  segmentTextSelected: {
-    fontWeight: '700',
   },
 });
 

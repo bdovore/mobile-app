@@ -428,6 +428,23 @@ export let CommonStyles = EStyleSheet.create({
   },
 
   //***************
+  // Toolbars (sélecteur + boutons en haut des listes, recherche en tête de liste)
+  toolbarStyle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  listSearchHeaderStyle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    gap: 6,
+    backgroundColor: '$bg',
+  },
+
+  //***************
   // Search styles
   searchContainerStyle: {
     backgroundColor: '$buttongroupcolor',

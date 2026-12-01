@@ -50,11 +50,11 @@ import BurgerMenuPanel from '../panels/BurgerMenuPanel';
 import NewsScreenBase from '../screens/NewsScreen';
 import SearchScreenBase from '../screens/SearchScreen';
 import { HeaderPresentationToggle } from '../components/PresentationToggle';
+import { HeaderButton } from '../components/IconButton';
 import SerieScreenBase from '../screens/SerieScreen';
 import CollectionStatScreenBase from '../screens/CollectionStatScreen';
 import ToCompleteScreenBase from '../screens/ToCompleteScreen';
 import WishlistScreenBase from '../screens/WishlistScreen';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { getAlbumScreenId, getAuteurScreenId, getSerieScreenId } from './ScreenIds';
 import { withScreenContainer } from '../components/ScreenContainer';
 
@@ -88,10 +88,7 @@ const SearchStack = createStackNavigator();
 const StatsStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
 
-const ShareIcon = () => (
-  Platform.OS == 'ios' ?
-    <Ionicons name='share-outline' size={25} color={CommonStyles.iconStyle.color} /> :
-    <Icon name='Ionicons/share-social-outline' size={25} color={CommonStyles.iconStyle.color} />);
+const ShareIconName = Platform.OS == 'ios' ? 'Ionicons/share-outline' : 'Ionicons/share-social-outline';
 
 const onShareCollectionPress = () => {
 
@@ -144,9 +141,7 @@ const onChangeAuthorPresentationMode = async (route, navigation) => {
 
 const shareAlbumButton = (item) => {
   return (
-    <TouchableOpacity onPress={() => onShareAlbumPress(item)} style={{ margin: 8 }}>
-      <ShareIcon />
-    </TouchableOpacity>
+    <HeaderButton icon={ShareIconName} onPress={() => onShareAlbumPress(item)} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
   );
 }
 
@@ -168,45 +163,43 @@ const onShareAuthorPress = async (item) => {
 
 const shareCollectionButton = () => {
   return (
-    <TouchableOpacity onPress={onShareCollectionPress} style={{ margin: 8 }}>
-      <ShareIcon />
-    </TouchableOpacity>
+    <HeaderButton icon={ShareIconName} onPress={onShareCollectionPress} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
   );
 }
 
 const shareSerieButton = (item) => {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
       <HeaderPresentationToggle />
-      <TouchableOpacity onPress={() => onShareSeriePress(item)} style={{ margin: 8 }}>
-        <ShareIcon />
-      </TouchableOpacity>
+      <HeaderButton icon={ShareIconName} onPress={() => onShareSeriePress(item)} accessibilityLabel='Partager' />
     </View>
   );
 }
 
 const authorScreenButtons = (route, navigation, item) => {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
       <HeaderPresentationToggle />
-      <TouchableOpacity onPress={() => onChangeAuthorPresentationMode(route, navigation)} style={{ margin: 8 }}>
-        <Icon name='Ionicons/file-tray-full-outline' size={25} color={CommonStyles.iconStyle.color} />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => onShareAuthorPress(item)} style={{ margin: 8 }}>
-        <ShareIcon />
-      </TouchableOpacity>
+      <HeaderButton icon='Ionicons/file-tray-full-outline' onPress={() => onChangeAuthorPresentationMode(route, navigation)} accessibilityLabel='Tri des albums' />
+      <HeaderButton icon={ShareIconName} onPress={() => onShareAuthorPress(item)} accessibilityLabel='Partager' />
     </View>
   );
 }
 
+const headerCommonOptions = {
+  headerTruncatedBackTitle: '',
+  headerShadowVisible: false,
+  headerTitleStyle: { fontWeight: '700' },
+};
+
 const defaultStackOptions = {
+  ...headerCommonOptions,
   headerTintColor: bdovored,
-  headerTruncatedBackTitle: ''
 };
 
 const darkStackOptions = {
+  ...headerCommonOptions,
   headerTintColor: bdovorlightred,
-  headerTruncatedBackTitle: ''
 };
 
 function CollectionScreens({ route, navigation }) {
@@ -231,18 +224,12 @@ function CollectionScreens({ route, navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity onPress={() => onDashboardScreenPress(Helpers.getLoggedUserid())} style={{ margin: 8 }}>
-          <Icon name='AntDesign/dashboard' size={25} color={CommonStyles.iconStyle.color} />
-          </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+        <HeaderButton icon='AntDesign/dashboard' onPress={() => onDashboardScreenPress(Helpers.getLoggedUserid())} accessibilityLabel='Tableau de bord' />
 
-          <TouchableOpacity onPress={() => onStatScreenPress(Helpers.getLoggedUserid())} style={{ margin: 8 }}>
-          <Icon name='Ionicons/stats-chart-outline' size={25} color={CommonStyles.iconStyle.color} />
-          </TouchableOpacity>
+          <HeaderButton icon='Ionicons/stats-chart-outline' onPress={() => onStatScreenPress(Helpers.getLoggedUserid())} accessibilityLabel='Statistiques' />
 
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -338,13 +325,9 @@ function WishlistScreens({ navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity onPress={onShareWishlistPress} style={{ margin: 8 }}>
-          <ShareIcon />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+        <HeaderButton icon={ShareIconName} onPress={onShareWishlistPress} accessibilityLabel='Partager' />
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -399,10 +382,8 @@ function ToCompleteScreens({ navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -455,11 +436,9 @@ function NewsScreens({ navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
 
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
