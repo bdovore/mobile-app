@@ -58,6 +58,15 @@ export function SectionHeader({ title, count, right, onPress, collapsed, navigab
     </View>);
 }
 
+// Petit bouton-icône posé sur le bandeau rouge (ex. tri).
+export function SectionHeaderButton({ icon, onPress, accessibilityLabel }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole='button' accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} size={18} color={SectionHeaderColors.text} />
+    </Pressable>);
+}
+
 // Couleurs des éléments posés sur le bandeau rouge (identiques en mode clair et sombre).
 export const SectionHeaderColors = {
   text: 'white',
@@ -109,5 +118,14 @@ const styles = StyleSheet.create({
   },
   chevron: {
     marginLeft: 4,
+  },
+  button: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    marginLeft: 6,
   },
 });

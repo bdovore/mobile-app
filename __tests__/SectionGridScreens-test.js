@@ -287,15 +287,9 @@ describe('AuteurScreen', () => {
     setGridMode(true);
     renderAuthor();
     const before = sections();
-    // Opening the presentation panel re-renders the screen
-    act(() =>
-      tree.update(
-        <AuteurScreen
-          route={{params: {author: {ID_AUTEUR: 9, PSEUDO: 'Auteur'}, authorPresentationModeRequest: 1}}}
-          navigation={navigation}
-        />,
-      ),
-    );
+    // Opening the presentation panel (sort button of the first section header) re-renders the screen
+    const header = list().props.renderSectionHeader({section: sections()[0]});
+    act(() => header.props.right.props.onPress());
     expect(sections()).toBe(before);
   });
 });

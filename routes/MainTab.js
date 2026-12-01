@@ -30,7 +30,7 @@ import React, { useState } from 'react';
 import { Alert, Platform, Share, TouchableOpacity, Text, View, useColorScheme } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { CommonActions, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { TouchableWithoutFeedback } from 'react-native-gesture-handler';
 
 import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
@@ -126,19 +126,6 @@ const onShareSeriePress = async (item) => {
   });
 }
 
-const onChangeAuthorPresentationMode = async (route, navigation) => {
-  if (!route || !navigation) {
-    return;
-  }
-
-  navigation.dispatch({
-    ...CommonActions.setParams({
-      authorPresentationModeRequest: Date.now()
-    }),
-    source: route.key,
-  });
-}
-
 const shareAlbumButton = (item) => {
   return (
     <HeaderButton icon={ShareIconName} onPress={() => onShareAlbumPress(item)} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
@@ -180,7 +167,6 @@ const authorScreenButtons = (route, navigation, item) => {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
       <HeaderPresentationToggle />
-      <HeaderButton icon='Ionicons/file-tray-full-outline' onPress={() => onChangeAuthorPresentationMode(route, navigation)} accessibilityLabel='Tri des albums' />
       <HeaderButton icon={ShareIconName} onPress={() => onShareAuthorPress(item)} accessibilityLabel='Partager' />
     </View>
   );

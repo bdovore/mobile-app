@@ -36,7 +36,7 @@ import { albumGridDetailCount } from '../components/GridLayout';
 import { chunkSections, sectionItems, useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { OptionSheet } from '../components/MenuSheet';
 import { CollapsableSection } from '../components/CollapsableSection';
-import { SectionHeader } from '../components/SectionHeader';
+import { SectionHeader, SectionHeaderButton } from '../components/SectionHeader';
 import { CommonStyles } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
 import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
@@ -120,12 +120,6 @@ function AuteurScreen({ route, navigation }) {
     });
     return willFocusSubscription;
   }, []);
-
-  useEffect(() => {
-    if (route.params && route.params.authorPresentationModeRequest) {
-      setShowPresentationModePanel(true);
-    }
-  }, [route.params?.authorPresentationModeRequest]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -344,10 +338,15 @@ function AuteurScreen({ route, navigation }) {
         sections={sections}
         keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
         renderItem={gridMode ? renderGridAlbum : renderAlbum}
-        renderSectionHeader={({ section }) => (displayMode == 'series' ?
-          <SectionHeader title={section.title} count={sectionItems(section).length} navigable
-            onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }} /> :
-          <SectionHeader title={section.title} />)}
+        renderSectionHeader={({ section }) => {
+          // Le bouton de tri est posé sur le bandeau de la première section
+          const sortButton = section === sections[0] ?
+            <SectionHeaderButton icon='sort' onPress={onChangeAuthorPresentationMode} accessibilityLabel='Tri des albums' /> : null;
+          return displayMode == 'series' ?
+            <SectionHeader title={section.title} count={sectionItems(section).length} navigable right={sortButton}
+              onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }} /> :
+            <SectionHeader title={section.title} right={sortButton} />;
+        }}
         stickySectionHeadersEnabled={true}
         ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
         extraData={toggleElement}
