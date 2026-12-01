@@ -78,27 +78,27 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
   // Fills the form with the current rating of the user, each time the panel
   // is shown (stable, uses the current album and comments)
   const initForm = useLatestCallback(() => {
-    let comment = '';
-    let rate = 5;
+    let userComment = '';
+    let userRate = 5;
     let hasExisting = false;
     // Use the cached user rating for albums in collection,
     // otherwise look for it in the album comments
     const userRating = CollectionManager.getUserRating(album);
     if (userRating && userRating.note > 0) {
-      comment = userRating.comment ?? '';
-      rate = userRating.note;
+      userComment = userRating.comment ?? '';
+      userRate = userRating.note;
       hasExisting = true;
     } else {
       comments.forEach(entry => {
         if (entry.username == global.login) {
-          comment = entry.COMMENT;
-          rate = entry.NOTE;
+          userComment = entry.COMMENT;
+          userRate = entry.NOTE;
           hasExisting = true;
         }
       });
     }
-    setComment(comment ?? '');
-    setRate(rate / 2);
+    setComment(userComment ?? '');
+    setRate(userRate / 2);
     setHasExistingRating(hasExisting);
     setErrortext('');
   });
@@ -201,7 +201,7 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
             styles.input,
             {color: theme.text, backgroundColor: theme.chip},
           ]}
-          onChangeText={comment => setComment(comment)}
+          onChangeText={setComment}
           value={comment}
           autoFocus={true}
         />

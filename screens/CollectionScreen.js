@@ -316,11 +316,11 @@ function CollectionScreen({route, navigation}) {
     ) {
       setFilteredAlbums(sortAlbums(CollectionManager.getAlbums(), sortMode));
     } else {
-      const filteredAlbums = filterCollection(
+      const albums = filterCollection(
         CollectionManager.getAlbums(collectionGenre),
         1,
       );
-      setFilteredAlbums(sortAlbums(filteredAlbums, sortMode) ?? filteredAlbums);
+      setFilteredAlbums(sortAlbums(albums, sortMode) ?? albums);
     }
 
     if (

@@ -42,7 +42,7 @@ class Star extends React.PureComponent {
   render() {
     const {score, totalScore, style, starColor} = this.props;
     const scale = totalScore / STAR_COUNT;
-    let fullStarCount = ~~(score / scale);
+    let fullStarCount = Math.trunc(score / scale);
     let halfStarCount = 0;
     let voidStarCount = STAR_COUNT - fullStarCount;
     const dif = score / scale - fullStarCount;
@@ -61,26 +61,26 @@ class Star extends React.PureComponent {
       flattenStyle = style;
     }
     const starWidth = flattenStyle.width / STAR_COUNT || 30;
-    const Star = ({source, color = starColor}) => (
-      <Icons name={source} size={starWidth} color={color} style={Styles.icon} />
+    const renderStar = (source, key) => (
+      <Icons
+        key={key}
+        name={source}
+        size={starWidth}
+        color={starColor}
+        style={Styles.icon}
+      />
     );
     return (
       <View style={[Styles.container, style]}>
         {Array(fullStarCount)
           .fill()
-          .map((e, i) => (
-            <Star key={i.toString()} source={'star'} />
-          ))}
+          .map((e, i) => renderStar('star', 'full' + i))}
         {Array(halfStarCount)
           .fill()
-          .map((e, i) => (
-            <Star key={i.toString()} source={'star-half-full'} />
-          ))}
+          .map((e, i) => renderStar('star-half-full', 'half' + i))}
         {Array(voidStarCount)
           .fill()
-          .map((e, i) => (
-            <Star key={i.toString()} source={'star-outline'} />
-          ))}
+          .map((e, i) => renderStar('star-outline', 'void' + i))}
       </View>
     );
   }

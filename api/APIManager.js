@@ -155,8 +155,8 @@ export function checkForToken(
     if (failCallback) {
       try {
         failCallback(error);
-      } catch (error) {
-        console.debug(error);
+      } catch (callbackError) {
+        console.debug(callbackError);
       }
     }
   };
@@ -200,8 +200,8 @@ export async function reloginBDovore(
   if (failCallback) {
     try {
       failCallback(AUTH_ERROR);
-    } catch (error) {
-      console.debug(error);
+    } catch (callbackError) {
+      console.debug(callbackError);
     }
   }
   if (navigation) {
@@ -255,8 +255,8 @@ export async function fetchJSON(
   const onFailure = error => {
     try {
       callback(formatResult([], error));
-    } catch (error) {
-      console.debug(error);
+    } catch (callbackError) {
+      console.debug(callbackError);
     }
   };
 
@@ -302,8 +302,8 @@ export async function fetchJSON(
           }
           try {
             callback(formatResult(data, '', nbPages <= 1, nbItems));
-          } catch (error) {
-            console.debug(error);
+          } catch (callbackError) {
+            console.debug(callbackError);
           }
 
           // Pages are fetched in parallel and may arrive in any order: the fetch
@@ -325,21 +325,21 @@ export async function fetchJSON(
                   nbItems,
                 ),
               );
-            } catch (error) {
-              console.debug(error);
+            } catch (callbackError) {
+              console.debug(callbackError);
             }
           };
 
           const loadPage = (page, pageRetry = 3) => {
-            const url = baseUrl + '&page=' + page + '&length=' + pageLength;
-            fetchZIP(url)
+            const pageUrl = baseUrl + '&page=' + page + '&length=' + pageLength;
+            fetchZIP(pageUrl)
               .then(checkHTTPStatus)
               .then(response => response.json())
-              .then(json => {
-                if (json?.data == null) {
+              .then(pageJson => {
+                if (pageJson?.data == null) {
                   throw new Error('Réponse inattendue du serveur.');
                 }
-                onPageDone(json.data, '');
+                onPageDone(pageJson.data, '');
               })
               .catch(error => {
                 console.debug(
@@ -423,8 +423,8 @@ export async function fetchJSON(
             showConnectionError(CONNECTION_ERROR, message);
             try {
               callback(formatResult([], message));
-            } catch (error) {
-              console.debug(error);
+            } catch (callbackError) {
+              console.debug(callbackError);
             }
           }
         });

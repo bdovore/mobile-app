@@ -174,10 +174,10 @@ function SerieScreen({route, navigation}) {
 
       if (global.isConnected) {
         // Now fetch the exclude status of the albums of the serie
-        APIManager.fetchExcludeStatusOfSerieAlbums(serie.ID_SERIE, result => {
-          if (!result.error) {
+        APIManager.fetchExcludeStatusOfSerieAlbums(serie.ID_SERIE, excluded => {
+          if (!excluded.error) {
             // Transform the result array into a dictionary for fast&easy access
-            let dict = result.items.reduce(
+            let dict = excluded.items.reduce(
               (a, x) => ({...a, [parseInt(x, 10)]: 1}),
               {},
             );
@@ -209,7 +209,7 @@ function SerieScreen({route, navigation}) {
   };
 
   const getAlbums = () => {
-    return serieAlbums.map(serie => serie.data).flat();
+    return serieAlbums.map(section => section.data).flat();
   };
 
   const onShowNumberOfAlbums = () => {
@@ -307,7 +307,7 @@ function SerieScreen({route, navigation}) {
   // Sections are only rebuilt when their content may have changed (toggleElement
   // is bumped whenever an album flag changes, e.g. excluded)
   const sections = useMemo(() => {
-    const sections = serieAlbums
+    const nonEmpty = serieAlbums
       .filter(s => s.data.length > 0)
       .map((section, index) => ({
         ...section,
@@ -315,11 +315,11 @@ function SerieScreen({route, navigation}) {
         count: section.data.length,
       }));
     if (!gridMode) {
-      return sections;
+      return nonEmpty;
     }
     // Excluded albums are filtered beforehand so that they do not leave holes in the grid
     return chunkSections(
-      sections.map(section => ({
+      nonEmpty.map(section => ({
         ...section,
         data: section.data.filter(
           album =>

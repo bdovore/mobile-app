@@ -57,18 +57,11 @@ import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useProcessingFlags} from '../hooks/useProcessingFlags';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
 import UserCommentPanel from '../panels/UserCommentPanel';
-
-const sBits = {
-  borrower: 1,
-  borrowerEmail: 2,
-  comment: 4,
-  purchaseDate: 8,
-  price: 16,
-};
 
 // Icons of the author role badges of the "Infos Album" section
 const AUTHOR_ROLE_ICONS = {
@@ -125,21 +118,10 @@ function AlbumScreen({route, navigation}) {
   const [showMore, setShowMore] = useState(false);
   const [isBorrowed, setIsBorrowed] = useState(false);
   const [showBorrowerInfos, setShowBorrowerInfos] = useState(false);
-  const [savingBits, setSavingBits] = useState(0);
+  // Fields being saved on the server (a spinner is shown next to them)
+  const [isSavingBit, setSavingBit] = useProcessingFlags();
 
   const tome = Helpers.getAlbumName(album);
-
-  const setSavingBit = (flag, value) => {
-    if (value) {
-      setSavingBits(savingBits => savingBits | sBits[flag]);
-    } else {
-      setSavingBits(savingBits => savingBits & ~sBits[flag]);
-    }
-  };
-
-  const isSavingBit = flag => {
-    return savingBits & sBits[flag];
-  };
 
   // Stable, calls the current functions (the effect below runs once per album)
   const loadAlbum = useLatestCallback(() => {
@@ -204,7 +186,7 @@ function AlbumScreen({route, navigation}) {
 
   const filteredComments = () => {
     // strip empty comments
-    return comments.filter(comment => comment.NOTE != null && comment.COMMENT);
+    return comments.filter(entry => entry.NOTE != null && entry.COMMENT);
   };
 
   const onCommentsFetched = result => {
@@ -922,8 +904,8 @@ function AlbumScreen({route, navigation}) {
                       minHeight: 20,
                     },
                   ]}
-                  onChangeText={comment => {
-                    setComment(comment ?? '');
+                  onChangeText={text => {
+                    setComment(text ?? '');
                     setShowComment(true);
                   }}
                   onEndEditing={onSaveComment}

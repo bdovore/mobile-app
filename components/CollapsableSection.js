@@ -49,9 +49,11 @@ export function CollapsableSection({
       if (!noAnimation) {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       }
-      setCollapsed(isCollapsed => !isCollapsed);
+      // onCollapse receives the new state (not an updater function)
+      const next = !collasped;
+      setCollapsed(next);
       if (onCollapse) {
-        onCollapse(isCollapsed => !isCollapsed);
+        onCollapse(next);
       }
     }
   };

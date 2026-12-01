@@ -647,18 +647,20 @@ class CCollectionManager {
       );
       APIManager.fetchSerie(serie.ID_SERIE, result => {
         if (result.error == '') {
-          const serie = result.items[0];
+          const fetchedSerie = result.items[0];
           try {
             global.db.write(() => {
-              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
-                serie.ID_SERIE,
+              fetchedSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
+                fetchedSerie.ID_SERIE,
               );
               global.db.create(
                 'Series',
-                createEntry(SerieSchema, serie),
+                createEntry(SerieSchema, fetchedSerie),
                 'modified',
               );
-              console.debug('serie ' + serie.ID_SERIE + ' added to collection');
+              console.debug(
+                'serie ' + fetchedSerie.ID_SERIE + ' added to collection',
+              );
             });
             cb();
           } catch (error) {
@@ -722,17 +724,16 @@ class CCollectionManager {
                   album.ID_SERIE +
                   " not found in collection, let's add it",
               );
-              APIManager.fetchSerie(album.ID_SERIE, result => {
-                if (result.error == '') {
-                  const serie = result.items[0];
+              APIManager.fetchSerie(album.ID_SERIE, serieResult => {
+                if (serieResult.error == '') {
+                  const fetchedSerie = serieResult.items[0];
                   try {
                     global.db.write(() => {
-                      serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
-                        album.ID_SERIE,
-                      );
+                      fetchedSerie.NB_USER_ALBUM =
+                        this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
                       global.db.create(
                         'Series',
-                        createEntry(SerieSchema, serie),
+                        createEntry(SerieSchema, fetchedSerie),
                         'modified',
                       );
                       console.debug(
@@ -740,7 +741,7 @@ class CCollectionManager {
                       );
                     });
                   } catch (error) {
-                    result.error = error;
+                    serieResult.error = error;
                   }
                 }
               });

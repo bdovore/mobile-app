@@ -41,19 +41,17 @@ function AboutPanel({isVisible, visibleSetter}) {
   const theme = getMenuTheme();
 
   const onToggleSponsoredLinks = () => {
-    /*if (Platform.OS != 'ios')*/ {
-      global.hideSponsoredLinks = !global.hideSponsoredLinks;
-      Helpers.setAndSaveGlobal('hideSponsoredLinks', global.hideSponsoredLinks);
-      Helpers.showToast(
-        false,
-        'Sponsored linked are now ' +
-          (global.hideSponsoredLinks ? 'disabled' : 'enabled') +
-          '!',
-        '',
-        1000,
-        'top',
-      );
-    }
+    global.hideSponsoredLinks = !global.hideSponsoredLinks;
+    Helpers.setAndSaveGlobal('hideSponsoredLinks', global.hideSponsoredLinks);
+    Helpers.showToast(
+      false,
+      'Sponsored linked are now ' +
+        (global.hideSponsoredLinks ? 'disabled' : 'enabled') +
+        '!',
+      '',
+      1000,
+      'top',
+    );
   };
 
   const openIcon = <Icon name="open-in-new" size={18} color={theme.muted} />;

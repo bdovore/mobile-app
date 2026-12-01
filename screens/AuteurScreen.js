@@ -227,7 +227,10 @@ function AuteurScreen({route, navigation}) {
     const sortObjectByKeys = o => {
       return Object.keys(o)
         .sort()
-        .reduce((r, k) => ((r[k] = o[k]), r), {});
+        .reduce((r, k) => {
+          r[k] = o[k];
+          return r;
+        }, {});
     };
     albums = sortObjectByKeys(albums);
 

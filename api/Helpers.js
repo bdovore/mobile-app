@@ -57,13 +57,15 @@ export function isValid(item) {
   return typeof item.isValid === 'function' ? item.isValid() : true;
 }
 
-String.prototype.replaceAt = function (index, replacement) {
+// Replaces the characters of a string at the given index (the String
+// prototype is not extended)
+function replaceAt(text, index, replacement) {
   return (
-    this.substr(0, index) +
+    text.substring(0, index) +
     replacement +
-    this.substr(index + replacement.length)
+    text.substring(index + replacement.length)
   );
-};
+}
 
 export function lowerCaseNoAccentuatedChars(str) {
   return str
@@ -145,7 +147,7 @@ function getDateFieldTime(item, field) {
     return NaN;
   }
   return new Date(
-    value.length > 10 ? value.replaceAt(10, 'T') : value,
+    value.length > 10 ? replaceAt(value, 10, 'T') : value,
   ).getTime();
 }
 
@@ -201,7 +203,7 @@ export function filterSeriesWithSearchKeywords(series, keywords = '') {
 }
 
 export function getNowDateString() {
-  return new Date(Date.now()).toISOString().replaceAt(10, ' ');
+  return replaceAt(new Date(Date.now()).toISOString(), 10, ' ');
 }
 
 export function sliceSortByDate(data, field = 'DATE_AJOUT') {
@@ -232,7 +234,7 @@ export function getAlbumUID(album) {
 
 export function removeHTMLTags(text) {
   if (text) {
-    text = text.replace(/<\!-(.*)\-->/g, '');
+    text = text.replace(/<!-(.*)-->/g, '');
     text = text.replace(/<br>/gi, '\n');
     text = text.replace(/<\/p>/gi, '\n');
     text = text.replace(/<a.*href="(.*?)".*>(.*?)<\/a>/gi, '$2');
@@ -350,9 +352,9 @@ export function getAlbumAuthorsByRole(album) {
     labels.length > 1
       ? labels.slice(0, -1).join(', ') + ' & ' + labels[labels.length - 1]
       : labels[0];
-  return groups.map(({labels, roles, authors}) => ({
+  return groups.map(({labels, roles: groupRoles, authors}) => ({
     label: joinLabels(labels),
-    roles,
+    roles: groupRoles,
     authors,
   }));
 }

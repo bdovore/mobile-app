@@ -53,7 +53,7 @@ export function SerieItem({
   showExclude,
   gridWidth,
 }) {
-  const onPressSerie = (navigation, item) => {
+  const onPressSerie = () => {
     const nbtomes = Math.max(item.NB_TOME, item.NB_ALBUM);
 
     if (isNaN(nbtomes)) {
@@ -109,7 +109,7 @@ export function SerieItem({
         width={gridWidth}
         category={0}
         title={item.NOM_SERIE}
-        onPress={() => onPressSerie(navigation, item)}
+        onPress={onPressSerie}
         actions={
           showExclude ? (
             <SerieMarkers item={item} gridMode={true} showExclude={true} />
@@ -128,9 +128,7 @@ export function SerieItem({
   const showRating = !collectionMode && !!item.NOTE_SERIE;
 
   return (
-    <TouchableOpacity
-      key={index}
-      onPress={() => onPressSerie(navigation, item)}>
+    <TouchableOpacity key={index} onPress={onPressSerie}>
       <View style={{flexDirection: 'row'}}>
         <View style={{width: AlbumImageWidth, alignItems: 'center'}}>
           <CoverImage item={item} category={0} />

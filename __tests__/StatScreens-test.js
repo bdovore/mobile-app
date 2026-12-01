@@ -12,8 +12,8 @@ jest.mock('../styles/CommonStyles', () => ({
 jest.mock('../components/CoverImage', () => ({CoverImage: () => null}));
 jest.mock('../components/Icon', () => ({Icon: () => null}));
 jest.mock('../components/LoadingIndicator', () => {
-  const {Text} = require('react-native');
-  return {LoadingIndicator: () => <Text>LOADING</Text>};
+  const {Text: MockText} = require('react-native');
+  return {LoadingIndicator: () => <MockText>LOADING</MockText>};
 });
 jest.mock('../components/CollapsableSection', () => ({
   CollapsableSection: ({children}) => children,

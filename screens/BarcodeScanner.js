@@ -170,7 +170,7 @@ function BarcodeScanner({route, navigation}) {
             'Nouvel album ajouté à la collection',
             albumName,
           );
-          setNbAddedAlbums(nbAddedAlbums => nbAddedAlbums + 1);
+          setNbAddedAlbums(count => count + 1);
           setLastAddedAlbum(albumName);
         } else {
           Helpers.showToast(
