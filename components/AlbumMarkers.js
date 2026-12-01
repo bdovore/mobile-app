@@ -250,7 +250,7 @@ export function AlbumMarkers({
   };
 
   // 'enabledColor' vaut CommonStyles.markWishIconEnabled pour les marqueurs rouges (Je veux, Ignorer).
-  const Marker = ({
+  const renderMarker = ({
     name,
     iconEnabled,
     iconDisabled,
@@ -396,28 +396,28 @@ export function AlbumMarkers({
         <View style={[{flexDirection: 'row', justifyContent: 'center'}]}>
           {/* J'ai and Je veux are always shown, even when the buttons are
               retracted (only the secondary actions are hidden) */}
-          {showOwn ? (
-            <Marker
-              name="own"
-              iconEnabled="check-bold"
-              iconDisabled="check"
-              text="J'ai"
-              onPressCb={onGotIt}
-              isCheckedCb={() => isAlbumInCollection}
-            />
-          ) : null}
+          {showOwn
+            ? renderMarker({
+                name: 'own',
+                iconEnabled: 'check-bold',
+                iconDisabled: 'check',
+                text: "J'ai",
+                onPressCb: onGotIt,
+                isCheckedCb: () => isAlbumInCollection,
+              })
+            : null}
 
-          {album.FLG_ACHAT === 'O' || !isAlbumInCollection ? (
-            <Marker
-              name="wish"
-              iconEnabled="heart"
-              iconDisabled="heart-outline"
-              text="Je veux"
-              onPressCb={onWantIt}
-              isCheckedCb={() => album.FLG_ACHAT === 'O'}
-              enabledColor={CommonStyles.markWishIconEnabled}
-            />
-          ) : null}
+          {album.FLG_ACHAT === 'O' || !isAlbumInCollection
+            ? renderMarker({
+                name: 'wish',
+                iconEnabled: 'heart',
+                iconDisabled: 'heart-outline',
+                text: 'Je veux',
+                onPressCb: onWantIt,
+                isCheckedCb: () => album.FLG_ACHAT === 'O',
+                enabledColor: CommonStyles.markWishIconEnabled,
+              })
+            : null}
 
           {showExclude &&
           (!global.retractableButtons ||
@@ -427,50 +427,50 @@ export function AlbumMarkers({
               (showMore ||
                 (!showMore && CollectionManager.isAlbumExcluded(album))))) &&
           !isAlbumInCollection &&
-          !CollectionManager.isAlbumInWishlist(album) ? (
-            <Marker
-              name="excluded"
-              iconEnabled="cancel"
-              iconDisabled="cancel"
-              iconStyle={{fontWeight: 'bold'}}
-              text="Ignorer"
-              onPressCb={onExcludeIt}
-              isCheckedCb={() => CollectionManager.isAlbumExcluded(album)}
-              enabledColor={CommonStyles.markWishIconEnabled}
-            />
-          ) : null}
+          !CollectionManager.isAlbumInWishlist(album)
+            ? renderMarker({
+                name: 'excluded',
+                iconEnabled: 'cancel',
+                iconDisabled: 'cancel',
+                iconStyle: {fontWeight: 'bold'},
+                text: 'Ignorer',
+                onPressCb: onExcludeIt,
+                isCheckedCb: () => CollectionManager.isAlbumExcluded(album),
+                enabledColor: CommonStyles.markWishIconEnabled,
+              })
+            : null}
 
           {(global.retractableButtons && retractableButtons && showMore) ||
           !reduceMode ? (
             <View style={{flexDirection: 'row'}}>
               {showAllMarks ? (
                 <View style={[{flexDirection: 'row'}]}>
-                  <Marker
-                    name="read"
-                    iconEnabled="book"
-                    iconDisabled="book-outline"
-                    text="Lu"
-                    onPressCb={onReadIt}
-                    isCheckedCb={() => album.FLG_LU === 'O'}
-                  />
+                  {renderMarker({
+                    name: 'read',
+                    iconEnabled: 'book',
+                    iconDisabled: 'book-outline',
+                    text: 'Lu',
+                    onPressCb: onReadIt,
+                    isCheckedCb: () => album.FLG_LU === 'O',
+                  })}
 
-                  <Marker
-                    name="loan"
-                    iconEnabled="handshake"
-                    iconDisabled="handshake-outline"
-                    text="Prêt"
-                    onPressCb={onLendIt}
-                    isCheckedCb={() => album.FLG_PRET === 'O'}
-                  />
+                  {renderMarker({
+                    name: 'loan',
+                    iconEnabled: 'handshake',
+                    iconDisabled: 'handshake-outline',
+                    text: 'Prêt',
+                    onPressCb: onLendIt,
+                    isCheckedCb: () => album.FLG_PRET === 'O',
+                  })}
 
-                  <Marker
-                    name="num"
-                    iconEnabled="devices"
-                    iconDisabled="devices"
-                    text="Ed. Num."
-                    onPressCb={onNumEd}
-                    isCheckedCb={() => album.FLG_NUM === 'O'}
-                  />
+                  {renderMarker({
+                    name: 'num',
+                    iconEnabled: 'devices',
+                    iconDisabled: 'devices',
+                    text: 'Ed. Num.',
+                    onPressCb: onNumEd,
+                    isCheckedCb: () => album.FLG_NUM === 'O',
+                  })}
                 </View>
               ) : null}
             </View>
@@ -479,32 +479,32 @@ export function AlbumMarkers({
           !reduceMode &&
           isAlbumInCollection ? (
             <View style={{flexDirection: 'row', justifyContent: 'center'}}>
-              <Marker
-                name="gift"
-                iconEnabled="gift"
-                iconDisabled="gift-outline"
-                text="Cadeau"
-                onPressCb={onGift}
-                isCheckedCb={() => album.FLG_CADEAU === 'O'}
-              />
+              {renderMarker({
+                name: 'gift',
+                iconEnabled: 'gift',
+                iconDisabled: 'gift-outline',
+                text: 'Cadeau',
+                onPressCb: onGift,
+                isCheckedCb: () => album.FLG_CADEAU === 'O',
+              })}
 
-              <Marker
-                name="dedicace"
-                iconEnabled="Custom/dedicace"
-                iconDisabled="Custom/dedicace"
-                text="Dédicace"
-                onPressCb={onDedicace}
-                isCheckedCb={() => album.FLG_DEDICACE === 'O'}
-              />
+              {renderMarker({
+                name: 'dedicace',
+                iconEnabled: 'Custom/dedicace',
+                iconDisabled: 'Custom/dedicace',
+                text: 'Dédicace',
+                onPressCb: onDedicace,
+                isCheckedCb: () => album.FLG_DEDICACE === 'O',
+              })}
 
-              <Marker
-                name="head"
-                iconEnabled="FontAwesome/diamond"
-                iconDisabled="FontAwesome/diamond"
-                text="E.O."
-                onPressCb={onHeadPrint}
-                isCheckedCb={() => album.FLG_TETE === 'O'}
-              />
+              {renderMarker({
+                name: 'head',
+                iconEnabled: 'FontAwesome/diamond',
+                iconDisabled: 'FontAwesome/diamond',
+                text: 'E.O.',
+                onPressCb: onHeadPrint,
+                isCheckedCb: () => album.FLG_TETE === 'O',
+              })}
             </View>
           ) : null}
         </View>

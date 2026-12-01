@@ -66,7 +66,7 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
     close();
   };
 
-  const Item = ({icon, title, subtitle, screen, callback}) => {
+  const renderItem = ({icon, title, subtitle, screen, callback}) => {
     const active = !!screen && routeName == screen;
     return (
       <Pressable
@@ -107,7 +107,7 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
     );
   };
 
-  const Section = ({title, children}) => (
+  const renderSection = ({title, children}) => (
     <View style={styles.section}>
       <Text style={[styles.sectionTitle, {color: theme.muted}]}>{title}</Text>
       {children}
@@ -197,34 +197,48 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
           <Icon name="chevron-right" size={18} color={theme.muted} />
         </Pressable>
 
-        <Section title="MA COLLECTION">
-          <Item icon="chart-bar" title="Statistiques" screen="CollectionStat" />
-          <Item
-            icon="FontAwesome/comments-o"
-            title="Critiques"
-            screen="Critiques"
-          />
-          <Item
-            icon="barcode-scan"
-            title="Scan code-barre"
-            screen="BarcodeScanner"
-          />
-        </Section>
+        {renderSection({
+          title: 'MA COLLECTION',
+          children: (
+            <>
+              {renderItem({
+                icon: 'chart-bar',
+                title: 'Statistiques',
+                screen: 'CollectionStat',
+              })}
+              {renderItem({
+                icon: 'FontAwesome/comments-o',
+                title: 'Critiques',
+                screen: 'Critiques',
+              })}
+              {renderItem({
+                icon: 'barcode-scan',
+                title: 'Scan code-barre',
+                screen: 'BarcodeScanner',
+              })}
+            </>
+          ),
+        })}
 
         <View style={[styles.divider, {backgroundColor: theme.border}]} />
 
-        <Section title="APPLICATION">
-          <Item
-            icon="cog-outline"
-            title="Paramètres"
-            callback={() => setShowSettingsPanel(true)}
-          />
-          <Item
-            icon="information-outline"
-            title="À propos"
-            callback={() => setShowAboutPanel(true)}
-          />
-        </Section>
+        {renderSection({
+          title: 'APPLICATION',
+          children: (
+            <>
+              {renderItem({
+                icon: 'cog-outline',
+                title: 'Paramètres',
+                callback: () => setShowSettingsPanel(true),
+              })}
+              {renderItem({
+                icon: 'information-outline',
+                title: 'À propos',
+                callback: () => setShowAboutPanel(true),
+              })}
+            </>
+          ),
+        })}
       </View>
 
       <SettingsPanel

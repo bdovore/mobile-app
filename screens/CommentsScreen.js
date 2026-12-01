@@ -193,11 +193,11 @@ function CommentsScreen({route, navigation}) {
             />
 
             <View style={styles.coverRow}>
-              <NavButton
-                icon="chevron-left"
-                visible={index > 0}
-                onPress={() => onBrowseToComment(index - 1)}
-              />
+              {renderNavButton({
+                icon: 'chevron-left',
+                visible: index > 0,
+                onPress: () => onBrowseToComment(index - 1),
+              })}
               <TouchableOpacity
                 onPress={() => onAlbumPress(item)}
                 style={styles.cover}>
@@ -207,11 +207,11 @@ function CommentsScreen({route, navigation}) {
                   style={styles.coverImage}
                 />
               </TouchableOpacity>
-              <NavButton
-                icon="chevron-right"
-                visible={index < comments.length - 1}
-                onPress={() => onBrowseToComment(index + 1)}
-              />
+              {renderNavButton({
+                icon: 'chevron-right',
+                visible: index < comments.length - 1,
+                onPress: () => onBrowseToComment(index + 1),
+              })}
             </View>
 
             <TouchableOpacity onPress={() => onAlbumPress(item)}>
@@ -246,7 +246,7 @@ function CommentsScreen({route, navigation}) {
   };
 
   // Round button to browse to the previous/next review (keeps its place when hidden)
-  const NavButton = ({icon, visible, onPress}) => (
+  const renderNavButton = ({icon, visible, onPress}) => (
     <TouchableOpacity
       onPress={onPress}
       disabled={!visible}

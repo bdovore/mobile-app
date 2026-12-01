@@ -336,7 +336,7 @@ function AlbumScreen({route, navigation}) {
     return rate > 0 ? rate : null;
   };
 
-  const BitLoadingIndicator = () => (
+  const renderBitLoadingIndicator = () => (
     <ActivityIndicator
       size="small"
       color={global.isDarkMode ? bdovorlightred : bdovored}
@@ -726,7 +726,7 @@ function AlbumScreen({route, navigation}) {
             <View style={{flexDirection: 'row', marginTop: 10}}>
               <Text style={[CommonStyles.defaultText, {}]}>Emprunteur :</Text>
               {isSavingBit('borrower') ? (
-                <BitLoadingIndicator />
+                renderBitLoadingIndicator({})
               ) : (
                 <TextInput
                   multiline={false}
@@ -757,7 +757,7 @@ function AlbumScreen({route, navigation}) {
                 />
               )}
               {isSavingBit('borrowerEmail') ? (
-                <BitLoadingIndicator />
+                renderBitLoadingIndicator({})
               ) : (
                 <TextInput
                   multiline={false}
@@ -811,7 +811,7 @@ function AlbumScreen({route, navigation}) {
               }}>
               <Text style={CommonStyles.defaultText}>Acheté le :</Text>
               {isSavingBit('purchaseDate') ? (
-                <BitLoadingIndicator />
+                renderBitLoadingIndicator({})
               ) : Platform.OS === 'ios' ? (
                 <DateTimePicker
                   value={Helpers.isoToDate(purchaseDate)}
@@ -850,7 +850,7 @@ function AlbumScreen({route, navigation}) {
                 Prix/cote :
               </Text>
               {isSavingBit('price') ? (
-                <BitLoadingIndicator />
+                renderBitLoadingIndicator({})
               ) : (
                 <TextInput
                   multiline={false}
@@ -886,7 +886,7 @@ function AlbumScreen({route, navigation}) {
             <View style={{flexDirection: 'row', marginTop: 10}}>
               <Text style={[CommonStyles.defaultText, {}]}>Mémo : </Text>
               {isSavingBit('comment') ? (
-                <BitLoadingIndicator />
+                renderBitLoadingIndicator({})
               ) : (
                 <TextInput
                   multiline={true}
