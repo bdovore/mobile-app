@@ -61,9 +61,9 @@ export function SectionHeader({ title, count, right, onPress, collapsed, navigab
 // Petit bouton-icône posé sur le bandeau rouge (ex. tri).
 export function SectionHeaderButton({ icon, onPress, accessibilityLabel }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole='button' accessibilityLabel={accessibilityLabel}
+    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 14, right: 10 }} accessibilityRole='button' accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={16} color={SectionHeaderColors.text} />
+      <Icon name={icon} size={18} color={SectionHeaderColors.text} />
     </Pressable>);
 }
 
@@ -122,9 +122,9 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   button: {
-    width: 24,
-    height: 22,
-    borderRadius: 7,
+    width: 28,
+    height: 24,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.22)',

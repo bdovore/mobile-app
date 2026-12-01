@@ -370,7 +370,8 @@ function AuteurScreen({ route, navigation }) {
           return displayMode == 'series' ?
             <SectionHeader title={section.title} count={sectionItems(section).length} navigable right={sortButton}
               onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }} /> :
-            <SectionHeader title={section.title} right={sortButton} />;
+            // En tri par date, tout le bandeau ouvre aussi le choix du tri
+            <SectionHeader title={section.title} right={sortButton} onPress={onChangeAuthorPresentationMode} />;
         }}
         stickySectionHeadersEnabled={true}
         ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
