@@ -35,8 +35,9 @@ import { getMenuTheme } from '../styles/MenuTheme';
 // Hauteur fixe des en-têtes, utilisée par les getItemLayout des listes à sections.
 export const SectionHeaderHeight = 32;
 
-// En-tête de section : bandeau rouge arrondi en haut, petite barre (couleur du fond : noire en sombre, blanche en clair), titre en gras, compteur optionnel et élément à droite.
-// 'icon' (optionnelle) est affichée en blanc devant le titre.
+// En-tête de section : bandeau rouge arrondi en haut, icône optionnelle, titre en gras, compteur optionnel et élément à droite.
+// 'icon' (optionnelle) est affichée devant le titre, dans la couleur du fond de l'écran
+// (noire en mode sombre, blanche en mode clair), comme découpée dans le bandeau.
 // 'collapsed' (true/false) affiche un chevron de repli ; 'navigable' un chevron vers la droite.
 export function SectionHeader({ title, icon, count, right, onPress, collapsed, navigable = false, style }) {
   const theme = getMenuTheme();
@@ -48,8 +49,7 @@ export function SectionHeader({ title, icon, count, right, onPress, collapsed, n
         onPress={onPress}
         disabled={!onPress}
         style={({ pressed }) => [styles.header, { backgroundColor: theme.accent }, pressed && { opacity: 0.85 }]}>
-        <View style={[styles.accent, { backgroundColor: theme.screen }]} />
-        {icon ? <Icon name={icon} size={16} color={SectionHeaderColors.text} style={styles.icon} /> : null}
+        {icon ? <Icon name={icon} size={17} color={theme.screen} style={styles.icon} /> : null}
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         {count !== undefined && count !== null ?
           <Text style={styles.count}>{count}</Text> : null}
@@ -94,14 +94,8 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 8,
   },
-  accent: {
-    width: 4,
-    height: 14,
-    borderRadius: 2,
-    marginRight: 9,
-  },
   icon: {
-    marginRight: 6,
+    marginRight: 7,
   },
   title: {
     flexShrink: 1,

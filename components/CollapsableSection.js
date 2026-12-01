@@ -32,7 +32,7 @@ import { LayoutAnimation, UIManager, View } from 'react-native';
 import { SectionHeader } from './SectionHeader';
 
 
-export function CollapsableSection({ props, sectionName, isCollapsed = false, style = null, collapsable = true, children, onCollapse = (v) =>{}, noAnimation = false }) {
+export function CollapsableSection({ props, sectionName, icon, isCollapsed = false, style = null, collapsable = true, children, onCollapse = (v) =>{}, noAnimation = false }) {
 
   const [collasped, setCollapsed] = useState(isCollapsed);
 
@@ -52,6 +52,7 @@ export function CollapsableSection({ props, sectionName, isCollapsed = false, st
     <View style={[{ marginTop: 10, marginHorizontal: 1 }, style]}>
       <SectionHeader
         title={sectionName}
+        icon={icon}
         onPress={collapsable ? onCollapsePress : undefined}
         collapsed={collapsable ? collasped : undefined} />
       {!collasped ? <View style={{ marginVertical: 5, marginHorizontal: 10 }}>{children}</View> : null}

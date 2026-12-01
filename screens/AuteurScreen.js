@@ -280,7 +280,7 @@ function AuteurScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <CollapsableSection sectionName='Infos Auteur' isCollapsed={false} style={{ marginTop: 0, marginBottom: 5 }} noAnimation={true} >
+      <CollapsableSection sectionName='Infos Auteur' icon='account-outline' isCollapsed={false} style={{ marginTop: 0, marginBottom: 5 }} noAnimation={true} >
         <View style={styles.infoRow}>
           <TouchableOpacity onPress={onPressAuthorImage} style={styles.photo}>
             <CoverImage item={author} category={2} style={styles.photoImage} noResize={false} />
@@ -368,10 +368,11 @@ function AuteurScreen({ route, navigation }) {
           const sortButton = section === sections[0] ?
             <SectionHeaderButton icon='sort' onPress={onChangeAuthorPresentationMode} accessibilityLabel='Tri des albums' /> : null;
           return displayMode == 'series' ?
-            <SectionHeader title={section.title} count={sectionItems(section).length} navigable right={sortButton}
+            <SectionHeader title={section.title} icon='book-open-variant' count={sectionItems(section).length} navigable right={sortButton}
               onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }} /> :
             // En tri par date, tout le bandeau ouvre aussi le choix du tri
-            <SectionHeader title={section.title} right={sortButton} onPress={onChangeAuthorPresentationMode} />;
+            <SectionHeader title={section.title} icon={descendingDateSort ? 'sort-calendar-descending' : 'sort-calendar-ascending'}
+              right={sortButton} onPress={onChangeAuthorPresentationMode} />;
         }}
         stickySectionHeadersEnabled={true}
         ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}

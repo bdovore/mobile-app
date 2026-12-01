@@ -312,7 +312,7 @@ function SerieScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <CollapsableSection sectionName='Infos Série' isCollapsed={false} style={{ marginTop: 0 }} onCollapse={toggle} noAnimation={true} >
+      <CollapsableSection sectionName='Infos Série' icon='information-outline' isCollapsed={false} style={{ marginTop: 0 }} onCollapse={toggle} noAnimation={true} >
         <View style={styles.infoRow}>
           <TouchableOpacity onPress={onShowSerieImage} style={styles.cover}>
             <CoverImage item={serie} category={0} style={styles.coverImage} noResize={false} />
@@ -390,6 +390,7 @@ function SerieScreen({ route, navigation }) {
           renderSectionHeader={({ section: { title, count, index } }) => (
             <SectionHeader
               title={Helpers.pluralize(count, title)}
+              icon={SerieSectionIcons[title] ?? 'book-outline'}
               count={count}
               right={index == 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null} />)}
           extraData={toggleElement}
@@ -401,6 +402,14 @@ function SerieScreen({ route, navigation }) {
     </View >
   );
 }
+
+// Icons of the album types sections of the serie
+const SerieSectionIcons = {
+  'Album': 'book-open-variant',
+  'Intégrale': 'book-multiple',
+  'Coffret': 'package-variant-closed',
+  'Edition spéciale': 'star-four-points-outline',
+};
 
 const styles = StyleSheet.create({
   ignoredSwitch: {

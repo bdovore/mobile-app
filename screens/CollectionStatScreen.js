@@ -245,8 +245,8 @@ function CollectionStatScreen({ route, navigation }) {
   const Chart = graphMode ? ColumnChart : RankingChart;
   const formatScore = (value) => Number.isInteger(value) ? String(value) : value.toFixed(1);
 
-  const renderSection = (title, data, render) => (
-    <CollapsableSection sectionName={title} noAnimation={true}>
+  const renderSection = (title, icon, data, render) => (
+    <CollapsableSection sectionName={title} icon={icon} noAnimation={true}>
       {data ? render(data) : <LoadingIndicator />}
     </CollapsableSection>);
 
@@ -269,13 +269,13 @@ function CollectionStatScreen({ route, navigation }) {
             <SegmentedControl style={{ flex: 1 }} segments={['Liste', 'Graphe']}
               selectedIndex={graphMode ? 1 : 0} onPress={onPresentationChanged} />
           </View>
-          {renderSection('Genres préférés', dataGenre, data =>
+          {renderSection('Genres préférés', 'tag-outline', dataGenre, data =>
             <Chart items={ranking(data)} color={chartColor('genre')} theme={theme} />)}
-          {renderSection('Auteurs préférés', dataAuteur, data =>
+          {renderSection('Auteurs préférés', 'account-group-outline', dataAuteur, data =>
             <Chart items={ranking(data)} color={chartColor('auteur')} theme={theme} formatValue={formatScore} />)}
-          {renderSection('Éditeurs', dataEditeur, data =>
+          {renderSection('Éditeurs', 'domain', dataEditeur, data =>
             <Chart items={ranking(data)} color={chartColor('editeur')} theme={theme} />)}
-          {renderSection('Mes notes', dataNote, data =>
+          {renderSection('Mes notes', 'star-outline', dataNote, data =>
             <RatingChart notes={data} color={chartColor('note')} theme={theme} />)}
         </ScrollView>
       }

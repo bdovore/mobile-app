@@ -509,7 +509,7 @@ function AlbumScreen({ route, navigation }) {
           </View>
         </View>
 
-        <CollapsableSection sectionName='Collection'>
+        <CollapsableSection sectionName='Collection' icon='bookshelf'>
           <View flexDirection='row' style={{ justifyContent: 'space-between', alignItems: 'center', flex: 1 }}>
 
             <AlbumMarkers style={{ flex: 0, width: '100%', marginBottom: -10 }}
@@ -653,7 +653,7 @@ function AlbumScreen({ route, navigation }) {
             : null}
         </CollapsableSection>
 
-        <CollapsableSection sectionName='Infos Album'>
+        <CollapsableSection sectionName='Infos Album' icon='information-outline'>
           {/* Header: serie with tome, genre and N&B tags */}
           <TouchableOpacity disabled={!!dontShowSerieScreen} onPress={onShowSerieScreen} style={styles.serieRow}>
             <Text style={[styles.serieName, { color: dontShowSerieScreen ? theme.text : theme.accent }]}>{album.NOM_SERIE}</Text>
@@ -693,19 +693,19 @@ function AlbumScreen({ route, navigation }) {
         </CollapsableSection>
 
         {album.HISTOIRE_TOME ?
-          <CollapsableSection sectionName='Synopsis'>
+          <CollapsableSection sectionName='Synopsis' icon='text-box-outline'>
             <Text style={[CommonStyles.defaultText, { textAlign: 'justify' }]}>
               {Helpers.removeHTMLTags(album.HISTOIRE_TOME)}
             </Text>
           </CollapsableSection> : null}
 
         {!global.hideSponsoredLinks && global.isConnected ?
-          <CollapsableSection sectionName='Acheter en ligne'>
+          <CollapsableSection sectionName='Acheter en ligne' icon='cart-outline'>
             <AchatSponsorIcon album={album} />
           </CollapsableSection> : null}
 
         {similAlbums.length > 0 ?
-          <CollapsableSection sectionName='A voir aussi'>
+          <CollapsableSection sectionName='À voir aussi' icon='lightbulb-on-outline'>
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
