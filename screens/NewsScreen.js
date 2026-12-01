@@ -40,7 +40,7 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { OfflineMessage } from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
 import { AlbumItem } from '../components/AlbumItem';
-import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles, red } from '../styles/CommonStyles';
+import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 
 import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
@@ -64,8 +64,6 @@ function NewsScreen({ route, navigation }) {
   const [ascendingSort, setAscendingSort] = useState(true);
   const [collectionGenre, setCollectionGenre] = useState(1);
   const [errortext, setErrortext] = useState('');
-  const [filteredForthcomingAlbums, setFilteredForthcomingAlbums] = useState([]);
-  const [filteredUserNewsAlbums, setFilteredUserNewsAlbums] = useState([]);
   const [forthcomingAlbums, setForthcomingAlbums] = useState([]);
   const [keywords, setKeywords] = useState('');
   const [loading, setLoading] = useState(false);
@@ -75,6 +73,9 @@ function NewsScreen({ route, navigation }) {
   const [trendAlbums, setTrendAlbums] = useState([]);
   const [userNewsAlbums, setUserNewsAlbums] = useState([]);
   const flatList = useRef();
+  // Identifies the last request of the genre news: the late answers of a
+  // previous genre are ignored
+  const newsRequest = useRef(0);
   const { isConnected } = useConnectivity();
   const wasConnected = useRef(isConnected);
 
@@ -88,15 +89,6 @@ function NewsScreen({ route, navigation }) {
     navigation.setOptions({
       title: ('Actualité' + (collectionGenre > 0 ? (' - ' + CollectionManager.CollectionGenres[collectionGenre][0]) : '')),
     });
-
-    // Filter the news according the current collection genre
-    setFilteredUserNewsAlbums(
-      Helpers.stripNewsByOrigin(userNewsAlbums.slice(), newsModeMap[collectionGenre]));
-    if (ascendingSort) {
-      filteredUserNewsAlbums.reverse();
-    }
-    //setFilteredForthcomingAlbums(
-    // Helpers.stripNewsByOrigin(forthcomingAlbums.slice(), newsModeMap[collectionGenre]));
 
     // Fetch the tendency news for current collection genre
     fetchNewsData();
@@ -146,7 +138,6 @@ function NewsScreen({ route, navigation }) {
       }
       setLoading(true);
       setUserNewsAlbums([]);
-      setFilteredUserNewsAlbums([]);
       setScrollPos([40, 40, 40]);
       APIManager.fetchUserNews({ navigation: navigation }, onUserNewsFetched, { nb_mois: '0' })
         .then().catch((error) => { setLoading(false); console.debug(error); });
@@ -160,13 +151,16 @@ function NewsScreen({ route, navigation }) {
 
   const fetchNewsData = async () => {
     if (global.isConnected) {
+      const requestId = ++newsRequest.current;
+      const ifCurrent = (callback) => (result) => {
+        if (requestId === newsRequest.current) callback(result);
+      };
       setTrendAlbums([]);
-      APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, onTrendFetched)
+      APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, ifCurrent(onTrendFetched))
         .then().catch((error) => console.debug(error));
 
       setForthcomingAlbums([]);
-      setFilteredForthcomingAlbums([]);
-      APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, onForthcomingAlbumsFetched, { mode: 2, period: '-2' })
+      APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, ifCurrent(onForthcomingAlbumsFetched), { mode: 2, period: '-2' })
         .then().catch((error) => { setLoading(false); console.debug(error); });
     } else if (!timeout[1] && trendAlbums.length == 0) {
       if (verbose) {
@@ -179,11 +173,6 @@ function NewsScreen({ route, navigation }) {
   const onUserNewsFetched = async (result) => {
     console.debug('user news fetched!');
     setUserNewsAlbums(result.items);
-    setFilteredUserNewsAlbums(
-      Helpers.stripNewsByOrigin(result.items, newsModeMap[collectionGenre]));
-    if (ascendingSort) {
-      filteredUserNewsAlbums.reverse();
-    }
     setErrortext(result.error);
     setLoading(false);
     cachedToken = global.token;
@@ -193,10 +182,6 @@ function NewsScreen({ route, navigation }) {
   const onForthcomingAlbumsFetched = async (result) => {
     console.debug('User forthcoming albums fetched!');
     setForthcomingAlbums(result.items);
-    if (ascendingSort) {
-      result.items.reverse();
-    }
-    setFilteredForthcomingAlbums(result.items);
     setErrortext(result.error);
     setLoading(false);
   }
@@ -209,12 +194,20 @@ function NewsScreen({ route, navigation }) {
   }
 
   const toggleAscendingSort = () => {
-    const sort = !ascendingSort;
-    setAscendingSort(sort);
-    filteredUserNewsAlbums.reverse();
-    filteredForthcomingAlbums.reverse();
+    setAscendingSort(sort => !sort);
     scrollToTop();
   }
+
+  // Displayed lists, derived from the lists received (kept in the server
+  // order): the user news are filtered by the current genre, and both lists
+  // are reversed for the ascending sort.
+  const filteredUserNewsAlbums = useMemo(() => {
+    const albums = Helpers.stripNewsByOrigin(userNewsAlbums, newsModeMap[collectionGenre]);
+    return ascendingSort ? albums.reverse() : albums;
+  }, [userNewsAlbums, collectionGenre, ascendingSort]);
+  const filteredForthcomingAlbums = useMemo(() =>
+    ascendingSort ? forthcomingAlbums.slice().reverse() : forthcomingAlbums,
+  [forthcomingAlbums, ascendingSort]);
 
   const onPressNewsMode = (selectedIndex) => {
     setNewsMode(selectedIndex);
