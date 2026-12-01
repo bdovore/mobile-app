@@ -28,7 +28,6 @@ jest.mock('../components/AlbumGridItem', () => ({
 jest.mock('react-native-progress', () => ({Bar: 'ProgressBar'}));
 jest.mock('@react-navigation/native', () => ({useFocusEffect: jest.fn()}));
 jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
-jest.mock('@rneui/themed', () => ({ButtonGroup: 'ButtonGroup', SearchBar: 'SearchBar'}));
 jest.mock('../components/LoadingIndicator', () => ({LoadingIndicator: 'LoadingIndicator'}));
 jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));

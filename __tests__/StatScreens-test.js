@@ -19,7 +19,6 @@ jest.mock('../components/CollapsableSection', () => ({
   CollapsableSection: ({ children }) => children,
 }));
 jest.mock('react-native-elements/dist/helpers', () => ({ ScreenWidth: 400 }));
-jest.mock('react-native-gifted-charts', () => ({ BarChart: () => null }));
 jest.mock('../api/CollectionManager', () => ({ getAlbumInCollection: jest.fn() }));
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),

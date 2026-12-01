@@ -5,7 +5,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Icons from 'react-native-vector-icons/MaterialCommunityIcons';
-import PropTypes from 'prop-types';
 
 const STAR_COUNT = 5;
 
@@ -69,12 +68,6 @@ const Styles = StyleSheet.create({
     textShadowOffset: { width: 1.5, height: 0.5 },
   }
 });
-
-Star.propTypes = {
-  score: PropTypes.number.isRequired,
-  totalScore: PropTypes.number,
-  style: PropTypes.any,
-};
 
 Star.defaultProps = {
   totalScore: 5,
