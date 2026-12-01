@@ -46,5 +46,7 @@ export function getMenuTheme() {
     activeBg: dark ? 'rgba(233,1,1,0.14)' : 'rgba(153,0,0,0.08)',
     activeChip: dark ? 'rgba(233,1,1,0.22)' : 'rgba(153,0,0,0.14)',
     switchOff: dark ? '#4a4a4a' : '#d6d6d6',
+    success: dark ? '#5fd068' : '#2e8b3e',
+    successBg: dark ? 'rgba(95,208,104,0.16)' : 'rgba(46,139,62,0.12)',
   };
 }

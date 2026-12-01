@@ -35,21 +35,24 @@ import { CommonStyles } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
 
 
-// Feuille de menu : poignée, titre et bouton de fermeture, puis le contenu.
-export function MenuSheet({ isVisible, visibleSetter, title, modalProps, children }) {
+// Feuille de menu : poignée, titre (et sous-titre) avec bouton de fermeture, puis le contenu.
+export function MenuSheet({ isVisible, visibleSetter, title, subtitle, style, modalProps, children }) {
   const theme = getMenuTheme();
   const close = () => visibleSetter?.(false);
 
   return (
     <BottomSheet isVisible={isVisible} visibleSetter={close} modalProps={modalProps}
       containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[styles.sheet, { backgroundColor: theme.sheet }]}>
+      <View style={[styles.sheet, { backgroundColor: theme.sheet }, style]}>
 
         <View style={[styles.notch, { backgroundColor: theme.separator }]} />
 
         {title ?
           <View style={styles.header}>
-            <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+            <View style={styles.headerText}>
+              <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+              {subtitle ? <Text style={[styles.headerSubtitle, { color: theme.muted }]} numberOfLines={2}>{subtitle}</Text> : null}
+            </View>
             <Pressable onPress={close} hitSlop={10}
               style={({ pressed }) => [styles.closeButton, { backgroundColor: theme.chip }, pressed && { opacity: 0.6 }]}>
               <Icon name='close' size={18} color={theme.text} />
@@ -147,11 +150,17 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     paddingHorizontal: 4,
   },
-  headerTitle: {
+  headerText: {
     flex: 1,
+    marginRight: 12,
+  },
+  headerTitle: {
     fontSize: 22,
     fontWeight: '700',
-    marginRight: 12,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    marginTop: 2,
   },
   closeButton: {
     width: 32,

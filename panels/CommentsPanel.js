@@ -27,61 +27,119 @@
  */
 
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity,  View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BottomSheet } from '../components/BottomSheet';
-import { CommonStyles, windowHeight } from '../styles/CommonStyles';
+import { MenuCard, MenuSheet } from '../components/MenuSheet';
 import { RatingStars } from '../components/RatingStars';
+import { Icon } from '../components/Icon';
+import { windowHeight } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
 
 
 function CommentsPanel({ comments, isVisible, visibleSetter }) {
 
+  const theme = getMenuTheme();
+
+  const ratedComments = comments.filter(comment => comment.NOTE > 0);
+
   const getCommentDate = (item) => {
     if (!item.DTE_POST) { return ''; }
-    const date = item.DTE_POST.split(' ');
-    return 'le ' + Helpers.convertDate(date[0])/* + ' à ' + date[1].substring(0, 5)*/;
+    return Helpers.convertDate(item.DTE_POST.split(' ')[0]);
   }
 
-  const renderComment = (item) => {
+  const renderComment = (item, index) => {
+    const isMine = !!global.login && item.username == global.login;
     return (
-      item[1].NOTE > 0 ?
-        <View key={item[0]} style={{
-          marginHorizontal: 10,
-          marginTop: 0,
-          paddingBottom: 10,
-          paddingTop: 10,
-          borderTopWidth: parseInt(item[0]) == 0 ? 0 : 1.0,
-          borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <View style={{ flexDirection: 'row' }}>
-            <RatingStars note={item[1].NOTE} style={{ marginLeft: -2 }} showRate/>
-            <Text style={CommonStyles.commentsTextStyle}>{item[1].username} {getCommentDate(item[1])}</Text>
+      <MenuCard key={index} style={[styles.comment, isMine && { borderColor: theme.accent }]}>
+        <View style={styles.commentHeader}>
+          <View style={[styles.avatar, { backgroundColor: isMine ? theme.accent : theme.chip }]}>
+            <Text style={[styles.avatarText, { color: isMine ? 'white' : theme.text }]}>
+              {(item.username ?? '?').trim().charAt(0).toUpperCase()}
+            </Text>
           </View>
-          <Text style={CommonStyles.defaultText}>{item[1].COMMENT}</Text>
-        </View> : null);
+          <View style={styles.commentAuthor}>
+            <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>
+              {item.username}{isMine ? <Text style={{ color: theme.accent }}>  · Votre avis</Text> : null}
+            </Text>
+            <Text style={[styles.date, { color: theme.muted }]}>{getCommentDate(item)}</Text>
+          </View>
+          <RatingStars note={item.NOTE} style={styles.stars} showRate />
+        </View>
+        <Text style={[styles.commentText, { color: theme.text }]}>{item.COMMENT}</Text>
+      </MenuCard>);
   }
 
   return (
-    <BottomSheet
+    <MenuSheet
       isVisible={isVisible}
       visibleSetter={visibleSetter}
-      containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[CommonStyles.modalViewStyle, { marginBottom: -10, paddingTop: 10, height: windowHeight * 0.9 }]}>
-
-        {Helpers.renderAnchor()}
-
-        <ScrollView style={{ flex: 1, width: '100%', marginTop: 10, marginBottom: 0 }}>
-          <TouchableOpacity activeOpacity={1}>
-            {Object.entries(comments).map((item) => renderComment(item))}
-          </TouchableOpacity>
-        </ScrollView>
-          <View style={{ marginTop: 15, marginBottom: 20, alignContent: 'center', alignItems: 'center' }}>
-            <Text style={[CommonStyles.linkText, CommonStyles.center]} onPress={() => visibleSetter(false)}>Fermer</Text>
-          </View>
-      </View>
-    </BottomSheet>
+      title='Avis des lecteurs'
+      subtitle={ratedComments.length + ' avis'}>
+      <ScrollView style={{ maxHeight: windowHeight * 0.75 }} contentContainerStyle={styles.list}>
+        {ratedComments.length > 0 ?
+          ratedComments.map(renderComment) :
+          <View style={styles.empty}>
+            <Icon name='comment-text-outline' size={40} color={theme.muted} />
+            <Text style={[styles.emptyText, { color: theme.muted }]}>Aucun avis pour cet album</Text>
+          </View>}
+      </ScrollView>
+    </MenuSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  list: {
+    paddingTop: 12,
+  },
+  comment: {
+    padding: 12,
+    marginBottom: 10,
+  },
+  commentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  commentAuthor: {
+    flex: 1,
+    marginLeft: 10,
+    marginRight: 8,
+  },
+  username: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  date: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  stars: {
+    alignItems: 'center',
+  },
+  commentText: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 10,
+  },
+  empty: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyText: {
+    fontSize: 14,
+    marginTop: 8,
+  },
+});
 
 export default CommentsPanel;

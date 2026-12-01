@@ -35,7 +35,7 @@ import * as Helpers from '../api/Helpers';
 import Star from './Star';
 
 
-export function RatingStars({ note, nbNotes, editable, callback, style, showRate, starColor = CommonStyles.ratingStarColor.color }) {
+export function RatingStars({ note, nbNotes, editable, callback, style, showRate, starColor = CommonStyles.ratingStarColor.color, tintColor, imageSize = 20 }) {
 
   // Note: in view only mode we use the simple & fast Star component
   return ((note && note > 0) ?
@@ -46,9 +46,10 @@ export function RatingStars({ note, nbNotes, editable, callback, style, showRate
             <Rating
               fractions={1}
               ratingCount={5}
-              imageSize={20}
+              imageSize={imageSize}
               startingValue={note}
               //tintColor={global.isDarkMode ? DarkTheme.colors.card : DefaultTheme.colors.card}
+              {...(tintColor ? { tintColor } : {})}
               readonly={editable ? false : true}
               onFinishRating={callback ? callback : (rate) => { }}
             />

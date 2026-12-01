@@ -310,8 +310,8 @@ export let CommonStyles = EStyleSheet.create({
   markerStyle: {
     alignItems: 'center',
     alignContent: 'center',
-    paddingLeft: 13,
-    paddingRight: 0,
+    minWidth: 44,
+    marginLeft: 4,
     paddingVertical: 8,
     zIndex: 2,
   },
@@ -331,8 +331,17 @@ export let CommonStyles = EStyleSheet.create({
     width: 32,
     height: 32,
   },
+  markerChipStyle: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   markerTextStyle: {
-    fontSize: 9,
+    fontSize: 9.5,
+    marginTop: 3,
   },
   markIconEnabled: {
     color: 'green',

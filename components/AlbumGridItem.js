@@ -27,12 +27,13 @@
  */
 
 import React, {useRef, useState} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {AlbumMarkers} from './AlbumMarkers';
-import {BottomSheet} from './BottomSheet';
 import {CoverImage} from './CoverImage';
 import {Icon} from './Icon';
+import {MenuCard, MenuSectionTitle, MenuSheet} from './MenuSheet';
 import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 import {CoverGridItem, CoverGridDetail, getCoverWidth} from './CoverGridItem';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -48,6 +49,7 @@ export function AlbumGridItem({
   dontShowSerieScreen,
   refreshCallback,
 }) {
+  const theme = getMenuTheme();
   const [sheetMounted, setSheetMounted] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   // Bumped to resync the cover markers with changes made in the panel.
@@ -131,40 +133,45 @@ export function AlbumGridItem({
         ) : null}
       </CoverGridItem>
       {sheetMounted ? (
-        <BottomSheet
+        <MenuSheet
           isVisible={sheetVisible}
           visibleSetter={setSheetVisible}
-          containerStyle={CommonStyles.bottomSheetContainerStyle}
+          title={item.TITRE_TOME}
+          subtitle={
+            item.NOM_SERIE + (item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : '')
+          }
           modalProps={{onModalHide: onSheetHidden}}>
-          <View style={[CommonStyles.modalViewStyle, styles.sheet]}>
-            {Helpers.renderAnchor()}
+          <MenuCard style={styles.sheetCard}>
             <View style={styles.sheetHeader}>
-              <CoverImage item={item} category={1} />
+              <CoverImage item={item} category={1} style={styles.sheetCover} />
               <View style={styles.sheetInfo}>
-                <Text
-                  style={[CommonStyles.largerText, CommonStyles.itemTitleText]}
-                  numberOfLines={2}>
-                  {item.TITRE_TOME}
-                </Text>
-                <Text style={CommonStyles.itemText} numberOfLines={1}>
-                  {item.NOM_SERIE}
-                  {item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : ''}
-                </Text>
                 {editionDate ? (
-                  <Text style={CommonStyles.itemText}>
-                    {Helpers.convertDate(editionDate)}
-                  </Text>
+                  <View style={styles.sheetDate}>
+                    <Icon name="calendar-blank-outline" size={16} color={theme.muted} />
+                    <Text style={[styles.sheetDateText, {color: theme.muted}]}>
+                      {Helpers.convertDate(editionDate)}
+                    </Text>
+                  </View>
                 ) : null}
-                <Text
-                  style={[CommonStyles.linkText, styles.link]}
-                  onPress={onOpenAlbum}>
-                  Voir la fiche de l'album
-                </Text>
+                <Pressable
+                  onPress={onOpenAlbum}
+                  style={({pressed}) => [
+                    styles.sheetButton,
+                    {backgroundColor: theme.activeBg},
+                    pressed && {opacity: 0.7},
+                  ]}>
+                  <Text style={[styles.sheetButtonText, {color: theme.accent}]}>
+                    Voir la fiche
+                  </Text>
+                  <Icon name="chevron-right" size={18} color={theme.accent} />
+                </Pressable>
               </View>
             </View>
+          </MenuCard>
+          <MenuSectionTitle title="Ma collection" />
+          <MenuCard style={styles.sheetMarkersCard}>
             <AlbumMarkers
               item={item}
-              style={styles.sheetMarkers}
               reduceMode={false}
               retractableButtons={false}
               showExpandButton={false}
@@ -175,22 +182,30 @@ export function AlbumGridItem({
               }
               refreshCallback={onSheetChange}
             />
-          </View>
-        </BottomSheet>
+          </MenuCard>
+        </MenuSheet>
       ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {flex: 0, paddingTop: 10, paddingBottom: 30, marginBottom: -10},
-  sheetHeader: {
+  sheetCard: {marginTop: 12, padding: 12},
+  sheetHeader: {flexDirection: 'row', alignItems: 'center'},
+  sheetCover: {borderRadius: 6},
+  sheetInfo: {flex: 1, marginLeft: 14, justifyContent: 'center'},
+  sheetDate: {flexDirection: 'row', alignItems: 'center'},
+  sheetDateText: {fontSize: 14, marginLeft: 6},
+  sheetButton: {
     flexDirection: 'row',
-    alignSelf: 'stretch',
-    paddingHorizontal: 10,
-    marginTop: 10,
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    paddingVertical: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
+    borderRadius: 12,
   },
-  sheetInfo: {flex: 1, marginLeft: 5},
-  link: {marginTop: 10},
-  sheetMarkers: {alignSelf: 'stretch', marginTop: 10},
+  sheetButtonText: {fontSize: 14, fontWeight: '600', marginRight: 2},
+  sheetMarkersCard: {paddingVertical: 10},
 });
