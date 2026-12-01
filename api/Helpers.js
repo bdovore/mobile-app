@@ -126,7 +126,7 @@ export function setAsyncStorageBoolValue(name, value) {
 }
 
 export function getLoggedUserid() {
-  return parseInt(global.token.replace(/([0-9]+).*/, '$1')) * 1209 + 951;
+  return global.currentUser?.public_id ?? (global.collectionOwnerId ? global.collectionOwnerId * 1209 + 951 : null);
 }
 
 export function checkConnection() {
@@ -140,12 +140,15 @@ export function checkConnection() {
 }
 
 export function getUserid() {
-  return parseInt(global.token.replace(/([0-9]+).*/, '$1')) * 1209 + 951;
+  return global.currentUser?.public_id ?? (global.collectionOwnerId ? global.collectionOwnerId * 1209 + 951 : null);
 }
 
+// Called once the local collection is in sync with the server
 export function saveTimestamp() {
   setAndSaveGlobal('localTimestamp', global.serverTimestamp);
+  setAndSaveGlobal('lastSyncDate', new Date().toISOString());
 }
+
 
 export function sortByDate(data, field = 'DATE_AJOUT') {
   data.sort(function (item1, item2) {

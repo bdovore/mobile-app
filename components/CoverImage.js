@@ -27,7 +27,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+
 import { Image } from 'react-native-elements';
 import SettingsManager from '../api/SettingsManager';
 
@@ -41,8 +42,11 @@ export function CoverImage({ item, category, style, noResize, largeMode }) {
   const [width, setWidth] = useState(AlbumImageWidth);
   const [height, setHeight] = useState(AlbumImageHeight);
   const [source, setSource] = useState(null);
+  // The image could not be loaded from the cache (no download allowed)
+  const [notCached, setNotCached] = useState(false);
 
   useEffect(() => {
+    setNotCached(false);
     switch (parseInt(category)) {
       case 0:
         setSource(APIManager.getSerieCoverURL(item));
@@ -68,9 +72,11 @@ export function CoverImage({ item, category, style, noResize, largeMode }) {
     }
   }, [item]);
 
+  // When images cannot be downloaded, the cached ones are still shown (the
+  // placeholder is only shown for the images which are not in the cache).
   const nodownload = !global.isConnected || (global.imageOnWifi && !SettingsManager.isWifiConnected());
 
-  return (nodownload && Platform.OS == 'android' ?
+  return (nodownload && notCached ?
     <View style={[{ width, height, backgroundColor: 'lightgrey' }, style]}>
       <Text style={[CommonStyles.defaultText, CommonStyles.evenSmallerText, { textAlign: 'center', height: '100%', textAlignVertical: 'center' }]}>
         <Icon name='MaterialIcons/image-not-supported' size={20} />{'\n'}
@@ -80,8 +86,10 @@ export function CoverImage({ item, category, style, noResize, largeMode }) {
     <Image
       source={{
         uri: source,
-        cache: nodownload && Platform.OS == 'ios' ? 'only-if-cached' : 'default',
+        cache: nodownload ? 'only-if-cached' : 'default',
       }}
+      onError={() => { if (nodownload) { setNotCached(true); } }}
+
       style={[CommonStyles.albumImageStyle, noResize ? { resizeMode: 'cover', } : { height, width }, style]}
       //PlaceholderContent={nodownload ? null : <ActivityIndicator size='small' color={bdovored} />}
     />

@@ -1,8 +1,8 @@
 /**
  * Tests for the connection error handling in APIManager:
  * - connection error toasts are not stacked,
- * - only one relogin request is sent at a time,
- * - a failed relogin is not retried immediately (cooldown),
+ * - without a valid session, the callers are notified and sent to the login
+ *   screen (no relogin with stored credentials anymore),
  * - HTTP errors (401, 5xx) are reported to the caller instead of being
  *   silently swallowed by the JSON parser.
  */
@@ -21,16 +21,31 @@ jest.mock('../api/SettingsManager', () => ({
     getConnectionStatus: jest.fn(callback => callback()),
   },
 }));
+jest.mock('../api/AuthManager', () => ({
+  initialize: jest.fn(async () => {}),
+  getToken: jest.fn(),
+  hasSession: jest.fn(),
+  clearSession: jest.fn(),
+  AccountError: class extends Error {
+    constructor(message, code) {
+      super(message);
+      this.code = code;
+    }
+  },
+}));
 
 const VALID_TOKEN = '123-abcdef';
 const AUTH_ERROR = 'Session expirée, reconnexion nécessaire.';
 const CONNECTION_ERROR = 'Erreur de connexion au serveur.';
+const SERVER_ERROR = 'Le serveur est temporairement indisponible.';
 
 let APIManager;
 let Helpers;
+let AuthManager;
 let now;
+let token;
 
-// Fake server: the login response and the data responses are configurable.
+// Fake server: the data responses are configurable.
 let server;
 
 const jsonResponse = (body, status = 200) => ({
@@ -41,23 +56,6 @@ const jsonResponse = (body, status = 200) => ({
 
 function installFetchMock() {
   global.fetch = jest.fn(url => {
-    if (url.includes('/auth/gettoken')) {
-      server.loginCalls++;
-      return new Promise(resolve => {
-        server.pendingLogins.push(() =>
-          resolve(jsonResponse(server.loginResponse)),
-        );
-        if (!server.holdLogin) {
-          server.pendingLogins.shift()();
-        }
-      });
-    }
-    if (url.includes('data=Userpref')) {
-      return Promise.resolve(jsonResponse({OpenCollec: 1, ExplicitContent: 0}));
-    }
-    if (url.includes('/sponsors')) {
-      return Promise.resolve(jsonResponse([]));
-    }
     server.dataCalls.push(url);
     const response =
       server.dataResponses.length > 1
@@ -83,10 +81,6 @@ beforeEach(() => {
   jest.spyOn(console, 'log').mockImplementation(() => {});
 
   server = {
-    loginCalls: 0,
-    loginResponse: {Error: '', Token: VALID_TOKEN, Timestamp: 42},
-    holdLogin: false,
-    pendingLogins: [],
     dataCalls: [],
     dataResponses: [jsonResponse({ok: true})],
   };
@@ -96,12 +90,17 @@ beforeEach(() => {
   global.isConnected = true;
   global.forceOffline = false;
   global.verbose = false;
-  global.login = 'user';
-  global.passwd = 'secret';
-  global.token = VALID_TOKEN;
+  global.collectionOwnerLogin = null;
+  token = VALID_TOKEN;
 
   APIManager = require('../api/APIManager');
   Helpers = require('../api/Helpers');
+  AuthManager = require('../api/AuthManager');
+  AuthManager.getToken.mockImplementation(() => token);
+  AuthManager.hasSession.mockImplementation(() => !!token);
+  AuthManager.clearSession.mockImplementation(async () => {
+    token = null;
+  });
 });
 
 afterEach(() => {
@@ -138,145 +137,82 @@ describe('showConnectionError', () => {
 });
 
 describe('reloginBDovore', () => {
-  it('sends a single login request for concurrent relogins', async () => {
-    server.holdLogin = true;
-    const cb1 = jest.fn();
-    const cb2 = jest.fn();
-    const cb3 = jest.fn();
-
-    APIManager.reloginBDovore(null, cb1);
-    APIManager.reloginBDovore(null, cb2);
-    APIManager.reloginBDovore(null, cb3);
-    await flush();
-    expect(server.loginCalls).toBe(1);
-
-    server.pendingLogins.shift()();
-    await flush();
-
-    expect(cb1).toHaveBeenCalledTimes(1);
-    expect(cb2).toHaveBeenCalledTimes(1);
-    expect(cb3).toHaveBeenCalledTimes(1);
-    expect(global.token).toBe(VALID_TOKEN);
-
-    // Once done, a new relogin sends a new request
-    server.holdLogin = false;
-    APIManager.reloginBDovore(null, jest.fn());
-    await flush();
-    expect(server.loginCalls).toBe(2);
-  });
-
-  it('notifies all waiters, the user and the login screen on failure', async () => {
-    server.holdLogin = true;
-    server.loginResponse = {Error: 'Mot de passe incorrect', Token: ''};
-    const navigation = {navigate: jest.fn(), canGoBack: () => false};
-    const ok1 = jest.fn();
-    const ok2 = jest.fn();
-    const fail1 = jest.fn();
-    const fail2 = jest.fn();
-
-    APIManager.reloginBDovore(navigation, ok1, fail1);
-    APIManager.reloginBDovore(null, ok2, fail2);
-    await flush();
-    server.pendingLogins.shift()();
-    await flush();
-
-    expect(server.loginCalls).toBe(1);
-    expect(ok1).not.toHaveBeenCalled();
-    expect(ok2).not.toHaveBeenCalled();
-    expect(fail1).toHaveBeenCalledWith('Mot de passe incorrect');
-    expect(fail2).toHaveBeenCalledWith('Mot de passe incorrect');
-    expect(Helpers.showToast).toHaveBeenCalledWith(
-      true,
-      'Impossible de se reconnecter au serveur.',
-      'Mot de passe incorrect',
-      5000,
-    );
-    expect(navigation.navigate).toHaveBeenCalledWith('Login', {
-      error: 'Impossible de se reconnecter au serveur : Mot de passe incorrect',
-    });
-  });
-
-  it('does not retry a failed relogin during the cooldown', async () => {
-    server.loginResponse = {Error: 'Trop de tentatives', Token: ''};
-    APIManager.reloginBDovore(null, jest.fn(), jest.fn());
-    await flush();
-    expect(server.loginCalls).toBe(1);
-
-    now += 29000;
-    const fail = jest.fn();
+  it('calls the callback when a session is available', async () => {
     const ok = jest.fn();
-    await APIManager.reloginBDovore(null, ok, fail);
-    await flush();
-    expect(server.loginCalls).toBe(1);
-    expect(fail).toHaveBeenCalledWith('Trop de tentatives');
-    expect(ok).not.toHaveBeenCalled();
-
-    // After the cooldown, a new attempt is made, and a success resets it
-    now += 2000;
-    server.loginResponse = {Error: '', Token: VALID_TOKEN, Timestamp: 42};
-    const ok2 = jest.fn();
-    APIManager.reloginBDovore(null, ok2);
-    await flush();
-    expect(server.loginCalls).toBe(2);
-    expect(ok2).toHaveBeenCalledTimes(1);
-
-    APIManager.reloginBDovore(null, jest.fn());
-    await flush();
-    expect(server.loginCalls).toBe(3);
-  });
-
-  it('fails with a connection error when offline', async () => {
-    global.isConnected = false;
     const fail = jest.fn();
-    await APIManager.reloginBDovore(null, jest.fn(), fail);
-    expect(fail).toHaveBeenCalledWith(CONNECTION_ERROR);
-    expect(server.loginCalls).toBe(0);
-
-    // The relogin lock must be released
-    global.isConnected = true;
-    APIManager.reloginBDovore(null, jest.fn());
-    await flush();
-    expect(server.loginCalls).toBe(1);
+    await expect(APIManager.reloginBDovore(null, ok, fail)).resolves.toBe(true);
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(fail).not.toHaveBeenCalled();
   });
 
-  it('fails with an auth error and goes to login without credentials', async () => {
-    global.passwd = '';
+  it('fails with an auth error and goes to login without session', async () => {
+    token = null;
     const navigation = {navigate: jest.fn()};
+    const ok = jest.fn();
     const fail = jest.fn();
-    await APIManager.reloginBDovore(navigation, jest.fn(), fail);
+    await expect(APIManager.reloginBDovore(navigation, ok, fail)).resolves.toBe(
+      false,
+    );
+    expect(ok).not.toHaveBeenCalled();
     expect(fail).toHaveBeenCalledWith(AUTH_ERROR);
     expect(navigation.navigate).toHaveBeenCalledWith('Login');
-    expect(server.loginCalls).toBe(0);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 
 describe('checkForToken', () => {
-  it('forwards the relogin failure callback', async () => {
-    global.token = null;
-    server.loginResponse = {Error: 'Compte inconnu', Token: ''};
+  it('calls the callback when a session is available', () => {
+    const ok = jest.fn();
+    APIManager.checkForToken(null, ok);
+    expect(ok).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls the callback in offline mode with a local collection', () => {
+    token = null;
+    global.forceOffline = true;
+    global.collectionOwnerLogin = 'user';
     const ok = jest.fn();
     const fail = jest.fn();
     APIManager.checkForToken(null, ok, 0, fail);
-    await flush();
-    expect(ok).not.toHaveBeenCalled();
-    expect(fail).toHaveBeenCalledWith('Compte inconnu');
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(fail).not.toHaveBeenCalled();
   });
 
-  it('forwards the relogin failure callback while settings are loading', async () => {
+  it('forwards the failure callback without session', () => {
+    token = null;
+    const navigation = {navigate: jest.fn()};
+    const ok = jest.fn();
+    const fail = jest.fn();
+    APIManager.checkForToken(navigation, ok, 0, fail);
+    expect(ok).not.toHaveBeenCalled();
+    expect(fail).toHaveBeenCalledWith(AUTH_ERROR);
+    expect(navigation.navigate).toHaveBeenCalledWith('Login');
+  });
+
+  it('forwards the failure callback while settings are loading', () => {
     global.settingsLoaded = false;
-    global.token = null;
-    server.loginResponse = {Error: 'Compte inconnu', Token: ''};
+    token = null;
     const fail = jest.fn();
     APIManager.checkForToken(null, jest.fn(), 0, fail);
+    expect(fail).not.toHaveBeenCalled();
     global.settingsLoaded = true;
     jest.advanceTimersByTime(100);
-    await flush();
-    expect(fail).toHaveBeenCalledWith('Compte inconnu');
+    expect(fail).toHaveBeenCalledWith(AUTH_ERROR);
+  });
+
+  it('gives up if the settings never finish loading', () => {
+    global.settingsLoaded = false;
+    const ok = jest.fn();
+    const fail = jest.fn();
+    APIManager.checkForToken(null, ok, 0, fail);
+    jest.advanceTimersByTime(100 * 60);
+    expect(ok).not.toHaveBeenCalled();
+    expect(fail).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('fetchJSON', () => {
-  it('returns the data on success', async () => {
+  it('returns the data on success, with the session token', async () => {
     server.dataResponses = [jsonResponse({value: 1})];
     const callback = jest.fn();
     APIManager.fetchJSON('Album', null, callback);
@@ -288,6 +224,8 @@ describe('fetchJSON', () => {
         done: true,
       }),
     );
+    const headers = global.fetch.mock.calls[0][1].headers;
+    expect(headers.get('Authorization')).toBe('Bearer ' + VALID_TOKEN);
     expect(Helpers.showToast).not.toHaveBeenCalled();
   });
 
@@ -309,68 +247,75 @@ describe('fetchJSON', () => {
     expect(callback).toHaveBeenCalledWith(
       expect.objectContaining({
         items: [],
-        error: 'Erreur du serveur (HTTP 500).',
+        error: SERVER_ERROR,
         done: true,
       }),
     );
     expect(Helpers.showToast).toHaveBeenCalledWith(
       true,
       CONNECTION_ERROR,
-      'Erreur du serveur (HTTP 500).',
+      SERVER_ERROR,
       5000,
     );
   });
 
-  it('clears the token on HTTP 401 and refetches after relogin', async () => {
-    server.dataResponses = [jsonResponse(null, 401), jsonResponse({value: 2})];
+  it('clears the session on HTTP 401, goes to login and does not retry', async () => {
+    server.dataResponses = [jsonResponse(null, 401)];
+    const navigate = jest.fn();
+    const callback = jest.fn();
+    APIManager.fetchJSON('Album', {navigation: {navigate}}, callback);
+    await flush();
+    jest.advanceTimersByTime(10000);
+    await flush();
+
+    expect(AuthManager.clearSession).toHaveBeenCalledWith(VALID_TOKEN);
+    expect(navigate).toHaveBeenCalledWith('Login');
+    expect(server.dataCalls).toHaveLength(1);
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith(
+      expect.objectContaining({items: [], done: true}),
+    );
+    expect(callback.mock.calls[0][0].error).toMatch(/session a expiré/);
+  });
+
+  it('retries a failed request while the session is valid', async () => {
+    server.dataResponses = [jsonResponse(null, 503), jsonResponse({value: 2})];
     const callback = jest.fn();
     APIManager.fetchJSON('Album', null, callback);
     await flush();
-
-    expect(Helpers.setAndSaveGlobal).toHaveBeenCalledWith('token', null);
     expect(callback).not.toHaveBeenCalled();
 
     jest.advanceTimersByTime(1000);
     await flush();
 
-    expect(server.loginCalls).toBe(1);
     expect(server.dataCalls).toHaveLength(2);
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: {value: 2},
-        error: '',
-      }),
+      expect.objectContaining({items: {value: 2}, error: ''}),
     );
   });
 
-  it('stops retrying and reports the error when relogin fails', async () => {
-    server.dataResponses = [jsonResponse(null, 401)];
-    server.loginResponse = {Error: 'Trop de tentatives', Token: ''};
+  it('stops retrying and reports the error when the session is lost', async () => {
+    server.dataResponses = [jsonResponse(null, 503)];
     const callback = jest.fn();
     APIManager.fetchJSON('Album', null, callback);
     await flush();
+    token = null; // e.g. logout from another screen
     jest.advanceTimersByTime(1000);
     await flush();
     // Let any further retry timers run: none should be scheduled
     jest.advanceTimersByTime(10000);
     await flush();
 
-    expect(server.loginCalls).toBe(1);
     expect(server.dataCalls).toHaveLength(1);
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: [],
-        error: 'Trop de tentatives',
-        done: true,
-      }),
+      expect.objectContaining({items: [], error: AUTH_ERROR, done: true}),
     );
   });
 
-  it('reports the error when no valid token can be obtained', async () => {
-    global.token = null;
-    server.loginResponse = {Error: 'Compte inconnu', Token: ''};
+  it('reports the error when no valid session is available', async () => {
+    token = null;
     const callback = jest.fn();
     APIManager.fetchJSON('Album', null, callback);
     await flush();
@@ -379,7 +324,7 @@ describe('fetchJSON', () => {
     expect(callback).toHaveBeenCalledWith({
       nbItems: 0,
       items: [],
-      error: 'Compte inconnu',
+      error: AUTH_ERROR,
       done: true,
       totalItems: 0,
     });
@@ -419,7 +364,7 @@ describe('fetchJSON', () => {
     expect(Helpers.showToast).toHaveBeenCalledWith(
       true,
       CONNECTION_ERROR,
-      'Erreur du serveur (HTTP 503).',
+      SERVER_ERROR,
       5000,
     );
   });
@@ -431,7 +376,8 @@ describe('updateCollection', () => {
     const callback = jest.fn();
     APIManager.updateCollection('majcollection', callback, {id_tome: 1});
     await flush();
-    expect(callback).toHaveBeenCalledWith({error: 'Error: ' + AUTH_ERROR});
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0][0].error).toMatch(/session a expiré/);
   });
 
   it('saves the server timestamp on success', async () => {

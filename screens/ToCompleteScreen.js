@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 import * as Progress from 'react-native-progress';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
@@ -36,14 +36,17 @@ import { PresentationToggle } from '../components/PresentationToggle';
 import { IconButton } from '../components/IconButton';
 import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { OfflineMessage } from '../components/OfflineMessage';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
+import { useConnectivity } from '../hooks/useConnectivity';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
+
 import { SerieItem } from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import SettingsManager from '../api/SettingsManager';
 
 
 let loadedAlbums = 0;
@@ -70,6 +73,9 @@ function ToCompleteScreen({ route, navigation }) {
   useEffect(() => { setScrollPos([0, 0]); }, [listKey]);
 
   let [cachedToken, setCachedToken] = useState('');
+
+  const { isConnected } = useConnectivity();
+  const wasConnected = useRef(isConnected);
 
   collectionGenre = route.params.collectionGenre;
 
@@ -123,6 +129,14 @@ function ToCompleteScreen({ route, navigation }) {
       if (timeout) clearTimeout(timeout);
     };
   }, []);
+
+  // Fetch the missing albums as soon as the connection is back
+  useEffect(() => {
+    if (isConnected && !wasConnected.current) {
+      fetchData();
+    }
+    wasConnected.current = isConnected;
+  }, [isConnected]);
 
   const fetchData = () => {
     if (global.isConnected) {
@@ -245,8 +259,8 @@ function ToCompleteScreen({ route, navigation }) {
           onPress={onPressCollectionType}
           selectedIndex={collectionType}
           segments={[
-            Helpers.pluralWord(global.isConnected ? filteredSeries.length : 0, 'série'),
-            Helpers.pluralWord(global.isConnected ? filteredAlbums.length : 0, 'album')]}
+            Helpers.pluralWord(isConnected ? filteredSeries.length : 0, 'série'),
+            Helpers.pluralWord(isConnected ? filteredAlbums.length : 0, 'album')]}
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {(!global.autoSync && (!global.collectionManquantsUpdated || albums.length == 0)) ?
@@ -262,7 +276,7 @@ function ToCompleteScreen({ route, navigation }) {
           </View>
         ) : null}
       </View>
-      {global.isConnected ?
+      {isConnected ?
         (!loading && CollectionManager.isCollectionEmpty() ?
           <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
             <View style={{ flex: 1 }}></View>
@@ -304,15 +318,10 @@ function ToCompleteScreen({ route, navigation }) {
             }
           />)
         :
-        <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-          <View style={{ flex: 1 }}></View>
-          <Text style={CommonStyles.defaultText}>Informations indisponibles en mode non-connecté.{'\n'}</Text>
-          <Text style={CommonStyles.defaultText}>Rafraichissez cette page une fois connecté.</Text>
-          <TouchableOpacity style={{ flexDirection: 'column', marginTop: 20 }} onPress={fetchData}>
-            <Icon name='refresh' size={50} color={CommonStyles.markIconDisabled.color} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}></View>
-        </View>}
+        <OfflineMessage
+          title='Indisponible hors connexion'
+          navigation={navigation}
+          onRetry={() => SettingsManager.getConnectionStatus()} />}
     </View>);
 }
 

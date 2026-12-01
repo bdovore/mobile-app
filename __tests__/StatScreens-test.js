@@ -31,11 +31,15 @@ jest.mock('../api/APIManager', () => ({
   fetchMyCollection: jest.fn(),
   fetchCollectionStat: jest.fn(),
   fetchAlbum: jest.fn(),
+  fetchAlbumComments: jest.fn(() => Promise.resolve()),
+  getAlbumCoverURL: () => 'cover',
 }));
 
 const APIManager = require('../api/APIManager');
 const DashboardScreen = require('../screens/DashboardScreen').default;
 const CollectionStatScreen = require('../screens/CollectionStatScreen').default;
+const CommentsScreen = require('../screens/CommentsScreen').default;
+const SettingsManager = require('../api/SettingsManager').default;
 
 const navigation = { addListener: jest.fn(() => jest.fn()), push: jest.fn() };
 const route = { params: {} };
@@ -131,5 +135,27 @@ describe('CollectionStatScreen', () => {
     expect(labels.length).toBe(10);
     expect(labels).toContain('Note 5 : 1');
     expect(labels).toContain('Note 2 : 0');
+  });
+});
+
+describe('offline', () => {
+  afterEach(() => {
+    global.forceOffline = false;
+  });
+
+  it.each([
+    ['DashboardScreen', DashboardScreen, 'Tableau de bord indisponible hors connexion', 'fetchMyCollection'],
+    ['CollectionStatScreen', CollectionStatScreen, 'Statistiques indisponibles hors connexion', 'fetchCollectionStat'],
+    ['CommentsScreen', CommentsScreen, 'Critiques indisponibles hors connexion', 'fetchAlbumComments'],
+  ])('%s shows the offline message, then fetches once connected', (_name, Screen, title, request) => {
+    global.isConnected = false;
+    const tree = render(Screen);
+    expect(texts(tree)).toContain(title);
+    expect(texts(tree)).toContain('Réessayer');
+    expect(APIManager[request]).not.toHaveBeenCalled();
+
+    act(() => { SettingsManager.connectionCallback({ type: 'wifi', isConnected: true }); });
+    expect(texts(tree)).not.toContain(title);
+    expect(APIManager[request]).toHaveBeenCalled();
   });
 });

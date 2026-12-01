@@ -49,6 +49,10 @@ export function getMenuTheme() {
     switchOff: dark ? '#4a4a4a' : '#d6d6d6',
     success: dark ? '#5fd068' : '#2e8b3e',
     successBg: dark ? 'rgba(95,208,104,0.16)' : 'rgba(46,139,62,0.12)',
+    // Information to notice, without being an error (e.g. offline mode)
+    warning: dark ? '#ffcc80' : '#8a5300',
+    warningBg: dark ? 'rgba(255,183,77,0.14)' : '#fff3df',
+
   };
 }
 

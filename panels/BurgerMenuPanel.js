@@ -34,6 +34,7 @@ import { useNavigation, useRoute, getFocusedRouteNameFromRoute } from '@react-na
 
 import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
 import { Icon } from '../components/Icon';
+import { useConnectivity } from '../hooks/useConnectivity';
 import AboutPanel from './AboutPanel';
 import SettingsPanel from './SettingsPanel';
 
@@ -52,6 +53,8 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
   const accent = theme.accent;
 
   const isLogged = typeof global.login == 'string' && global.login.trim().length > 0;
+  const { forceOffline, isConnected } = useConnectivity();
+  const offline = forceOffline || !isConnected;
 
   const close = () => visibleSetter(false);
 
@@ -116,13 +119,19 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
             {isLogged
               ? <Text style={styles.avatarText}>{global.login.trim().charAt(0).toUpperCase()}</Text>
               : <Icon name='account-outline' size={22} color='white' />}
+            {offline ?
+              <View style={[styles.offlineBadge, { backgroundColor: theme.card, borderColor: theme.card }]}>
+
+                <Icon name='cloud-off-outline' size={12} color={theme.warning} />
+              </View> : null}
           </View>
           <View style={styles.itemTextContainer}>
             <Text style={[styles.accountName, { color: theme.text }]} numberOfLines={1}>
               {isLogged ? global.login : 'Se connecter'}
             </Text>
-            <Text style={[styles.itemSubtitle, { color: theme.muted }]} numberOfLines={1}>
-              {isLogged ? 'Gérer mon compte' : 'Synchronisez votre collection'}
+            <Text style={[styles.itemSubtitle, { color: offline ? theme.warning : theme.muted }]} numberOfLines={1}>
+              {offline ? (forceOffline ? 'Mode hors ligne' : 'Pas de connexion internet')
+                : isLogged ? 'Gérer mon compte' : 'Synchronisez votre collection'}
             </Text>
           </View>
           <Icon name='chevron-right' size={18} color={theme.muted} />
@@ -187,7 +196,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  offlineBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatarText: {
+
     color: 'white',
     fontSize: 18,
     fontWeight: '700',
