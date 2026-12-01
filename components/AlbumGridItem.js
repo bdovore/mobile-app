@@ -57,6 +57,9 @@ export function AlbumGridItem({
   const sheetChanged = useRef(false);
 
   const editionDate = item.DATE_PARUTION_EDITION ?? item.DTE_PARUTION;
+  // Les albums à paraître ont leur date en rouge, comme en mode liste
+  const isUpcoming =
+    !!editionDate && editionDate > Helpers.getNowDateString().substring(0, 10);
 
   const onPress = () =>
     navigation.push('Album', {item: Helpers.toDict(item), dontShowSerieScreen});
@@ -112,17 +115,13 @@ export function AlbumGridItem({
           {item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : ''}
         </CoverGridDetail>
         {showEditionDate ? (
-          <CoverGridDetail>
+          <CoverGridDetail style={isUpcoming ? {color: theme.accent, fontWeight: '600'} : null}>
             {editionDate ? (
               <>
                 <Icon
-                  name={
-                    editionDate > Helpers.getNowDateString().substring(0, 10)
-                      ? 'calendar-clock'
-                      : 'calendar-check'
-                  }
+                  name={isUpcoming ? 'calendar-clock' : 'calendar-check'}
                   size={14}
-                  style={CommonStyles.itemText}
+                  color={isUpcoming ? theme.accent : theme.muted}
                 />{' '}
                 {Helpers.convertDate(editionDate)}
               </>
@@ -147,8 +146,19 @@ export function AlbumGridItem({
               <View style={styles.sheetInfo}>
                 {editionDate ? (
                   <View style={styles.sheetDate}>
-                    <Icon name="calendar-blank-outline" size={16} color={theme.muted} />
-                    <Text style={[styles.sheetDateText, {color: theme.muted}]}>
+                    <Icon
+                      name={isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'}
+                      size={16}
+                      color={isUpcoming ? theme.accent : theme.muted}
+                    />
+                    <Text
+                      style={[
+                        styles.sheetDateText,
+                        isUpcoming
+                          ? {color: theme.accent, fontWeight: '600'}
+                          : {color: theme.muted},
+                      ]}>
+                      {isUpcoming ? 'Parution le ' : ''}
                       {Helpers.convertDate(editionDate)}
                     </Text>
                   </View>

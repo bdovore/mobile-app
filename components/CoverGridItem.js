@@ -98,11 +98,11 @@ export function CoverGridItem({
   );
 }
 
-export function CoverGridDetail({children}) {
+export function CoverGridDetail({children, style}) {
   const {fontScale} = useWindowDimensions();
   return (
     <Text
-      style={[CommonStyles.itemText, styles.detail, {height: GridDetailHeight * fontScale}]}
+      style={[CommonStyles.itemText, styles.detail, {height: GridDetailHeight * fontScale}, style]}
       numberOfLines={1}>
       {children}
     </Text>
