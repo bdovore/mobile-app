@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { Dimensions, Platform, StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import EStyleSheet from 'react-native-extended-stylesheet';
 
 import SettingsManager from '../api/SettingsManager';
@@ -47,48 +47,28 @@ export let AlbumImageWidth = Math.min(windowWidth, windowHeight) / (SettingsMana
 export let AlbumImageHeight = AlbumImageWidth * (FullAlbumImageHeight / FullAlbumImageWidth);
 export let AlbumItemHeight = AlbumImageHeight + 1;
 
-// TODO - Event Listener for orientation changes
-/*Dimensions.addEventListener('change', () => {
-  rebuildSheet();
-});*/
 export function rebuildSheet() {
   EStyleSheet.build({
-    $theme: global.isDarkMode ? 'light' : 'dark',
+    // System variable of EStyleSheet, used as the key of its cache: it must
+    // change with the theme for the styles to be computed again
+    $theme: global.isDarkMode ? 'dark' : 'light',
     $rem: Dimensions.get('window').width > 340 ? 16 : 14,
     $bg: global.isDarkMode ? bdovordarkgray : 'white',
-    $blue: global.isDarkMode ? 'lightblue' : 'blue',
     $textcolor: global.isDarkMode ? 'white' : 'black',
-    $mutedcolor: global.isDarkMode ? bdovorgray : '#6e6e6e',
-    $sectioncolor: global.isDarkMode ? bdovorlightred : bdovored, //global.isDarkMode ? '#333' : '#ddd',
     $red: global.isDarkMode ? bdovorlightred : bdovored,
     $buttongroupcolor: global.isDarkMode ? '#333' : '#eee',
-    $buttongroupselectcolor: global.isDarkMode ? '#777' : 'white',
-    $bw: global.isDarkMode ? StyleSheet.hairlineWidth * 2 : 0,
   });
   console.debug('Rebuild sheet');
 }
 
 export let CommonStyles = EStyleSheet.create({
 
-  red: {
-    color: '$red'
-  },
 
   screenStyle: {
     backgroundColor: '$bg',
     flex: 1,
   },
 
-  modalViewStyle: {
-    backgroundColor: '$bg',
-    flex: 1,
-    alignItems: 'center',
-    marginHorizontal: 0,
-    marginTop: 40,
-    borderRadius: 10,
-    borderWidth: '$bw',
-    borderColor: 'lightgray',
-  },
 
   // *************
   // Image styles
@@ -99,24 +79,10 @@ export let CommonStyles = EStyleSheet.create({
     width: AlbumImageWidth,
     height: AlbumImageHeight, // respect the aspect ratio
   },
-  auteurImageStyle: {
-    margin: 5,
-    resizeMode: 'cover',
-    width: AlbumImageWidth,
-    height: AlbumImageHeight, // respect the aspect ratio
-  },
-  auteurImageStyle: {
-    width: 90,
-    height: 122,
-  },
   fullAlbumImageStyle: {
     resizeMode: 'contain',
     width: windowWidth*0.8,
     height: FullAlbumImageHeight,
-  },
-  serieImageStyle: {
-    width: 90,
-    height: 122,
   },
   sponsorIcon: {
     height: 33,
@@ -128,41 +94,18 @@ export let CommonStyles = EStyleSheet.create({
   iconStyle: {
     color: '$textcolor', // #222
   },
-  iconEnabledStyle: {
-    color: 'dodgerblue',
-  },
 
   // ************
   // Text styles
 
-  itemTextWidth: {
-    width: (windowWidth / 4) * 3 - 15,
-  },
-  itemTextContent: {
-    margin: 5,
-    flexDirection: "column",
-    flex: 1
-  },
   defaultText: {
-    color: '$textcolor',
-  },
-  itemTitleText: {
     color: '$textcolor',
   },
   itemText: {
     color: bdovorgray,
   },
-  italic: {
-    fontStyle: 'italic'
-  },
-  bold: {
-    fontWeight: 'bold'
-  },
   center: {
     textAlign: 'center'
-  },
-  largerText: {
-    fontSize: '1.0rem'
   },
   smallerText: {
     fontSize: '0.7rem'
@@ -175,14 +118,6 @@ export let CommonStyles = EStyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
   },
-  albumEditionButtonStyle: {
-    backgroundColor: 'lightgrey',
-    borderColor: '$textcolor',
-    color: '$textcolor',
-    borderWidth: 0.5,
-    borderRadius: 5,
-    paddingLeft: 5,
-  },
   linkText: {
     color: '$red', //'dodgerblue',
     //textDecorationLine: 'underline',
@@ -191,19 +126,6 @@ export let CommonStyles = EStyleSheet.create({
   //****************
   // Markers styles
 
-  markersViewStyle: {
-    position: 'absolute',
-    bottom: -10,
-    right: 0,
-    backgroundColor: '$bg',
-    zIndex: 1,
-  },
-  markersSerieViewStyle: {
-    position: 'absolute',
-    width: 55,
-    bottom: -6,
-    right: -8,
-  },
   markerStyle: {
     alignItems: 'center',
     alignContent: 'center',
@@ -250,57 +172,7 @@ export let CommonStyles = EStyleSheet.create({
     color: '$textcolor',
   },
 
-  //**************
-  // Login styles
-  loginConnectionTextStyle: {
-    color: '$bg',
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  loginConnectionButtonStyle: {
-    backgroundColor: bdovorlightred,
-    borderWidth: 0,
-    color: '$bg',
-    borderColor: '$red',
-    height: 40,
-    alignItems: 'center',
-    borderRadius: 30,
-    marginLeft: 35,
-    marginRight: 35,
-    marginTop: 20,
-    marginBottom: 25,
-  },
-  loginInputTextStyle: {
-    margin: 12,
-    color: '$textcolor',
-    paddingLeft: 15,
-    paddingRight: 15,
-    borderWidth: 1,
-    borderRadius: 30,
-    borderColor: bdovorgray,
-  },
-  loginRegisterTextStyle: {
-    alignSelf: 'center',
-    fontSize: 14,
-    padding: 10,
-    textAlign: 'center',
-  },
 
-  //*****************
-  // Comments styles
-  commentsTextStyle: {
-    color: bdovorgray,
-    position: 'absolute',
-    right: 10,
-  },
-  commentsTextInputStyle: {
-    color: 'black',
-    backgroundColor: 'lightgrey',
-    marginTop: 10,
-    textAlignVertical: 'top',
-    width: '100%',
-    borderRadius: 5,
-  },
   attributeTextInputStyle: {
     color: 'black',
     backgroundColor: 'lightgrey',
@@ -313,15 +185,6 @@ export let CommonStyles = EStyleSheet.create({
   // Bottom sheets styles
   bottomSheetContainerStyle: {
     backgroundColor: 'rgba(0.5, 0.25, 0, 0.2)',
-  },
-  bottomSheetNotchStyle: {
-    backgroundColor: 'lightgrey',
-    borderBottomColor: 'lightgrey',
-    borderBottomWidth: 5,
-    borderRadius: 5,
-    height: 5,
-    marginVertical: 8,
-    width: 40,
   },
 
   //***************
@@ -341,38 +204,8 @@ export let CommonStyles = EStyleSheet.create({
     backgroundColor: '$bg',
   },
 
-  //***************
-  // Search styles
-  searchContainerStyle: {
-    backgroundColor: '$buttongroupcolor',
-  },
 
-  //***************
-  // Switch styles
-  switchStyle: {
-    color: 'white', // thumb color
-    backgroundColor: 'forestgreen', //rgba(0, 1, 0, 0.4)', // enabled track color
-    borderColor: 'lightgrey', // disabled track color
-  },
 
-  //**********************
-  // Bouton groups styles
-  buttonGroupContainerStyle: {
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: '$buttongroupcolor',
-  },
-  buttonGroupButtonStyle: {
-    borderRadius: 8,
-    margin: 2,
-    backgroundColor: '$buttongroupcolor',
-  },
-  buttonGroupSelectedButtonStyle: {
-    backgroundColor: '$buttongroupselectcolor',
-  },
-  buttonGroupInnerBorderStyle: {
-    width: 0,
-  },
 
   //*********************
   // Rating stars styles
@@ -394,10 +227,6 @@ export let CommonStyles = EStyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
 
-  verticalSeparatorStyle: {
-    borderRightColor: '$buttongroupcolor',
-    borderRightWidth: StyleSheet.hairlineWidth * 2,
-  }
 
 });
 
