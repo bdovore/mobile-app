@@ -1003,7 +1003,7 @@ class CCollectionManager {
       }
     }
     ret = this.getAlbums().filtered('ID_TOME == $0 && TITRE_TOME == $1', parseInt(album.ID_TOME), album.TITRE_TOME);
-    return ret.length > 0 ? ret[0] : 0;
+    return ret.length > 0 ? ret[0] : null;
   }
 
   getAlbumInWishlist(album) {

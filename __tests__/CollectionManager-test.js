@@ -156,6 +156,17 @@ describe('collection synchronization', () => {
   });
 });
 
+describe('collection lookups', () => {
+  it('does not find an album without edition that is not in the collection', () => {
+    addLocal('Albums', [album(1, 10, 100)]);
+    const other = { ID_TOME: 2, ID_SERIE: 100, TITRE_TOME: 'Album 2' };
+
+    expect(CollectionManager.getAlbumInCollection(other)).toBeNull();
+    expect(CollectionManager.isAlbumInCollection(other)).toBe(false);
+    expect(CollectionManager.isAlbumInCollection({ ID_TOME: 1, ID_SERIE: 100 })).toBe(true);
+  });
+});
+
 describe('album updates', () => {
   const serverAnswers = (error) => {
     APIManager.updateAlbumInCollection.mockImplementation((id_tome, callback) => {
