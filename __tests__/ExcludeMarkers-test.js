@@ -28,7 +28,6 @@ jest.mock('../api/Helpers', () => ({
   checkConnection: () => true,
   getNowDateString: () => '2026-01-01',
   convertDate: d => d,
-  renderAnchor: () => null,
   showToast: jest.fn(),
 }));
 jest.mock('../api/CollectionManager', () => ({

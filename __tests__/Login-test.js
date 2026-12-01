@@ -1,4 +1,4 @@
-/* Tests of the login and of the server requests when the connection or the
+/* Tests of the server requests when the connection or the
  * session fails: the requests must not loop, and the request callbacks must
  * always be called (otherwise the screens keep loading forever).
  */
@@ -17,7 +17,6 @@ jest.mock('../api/AuthManager', () => ({
   getToken: jest.fn(),
   hasSession: jest.fn(),
   clearSession: jest.fn(),
-  login: jest.fn(),
   AccountError: class extends Error {
     constructor(message, code) {
       super(message);
@@ -73,33 +72,6 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
-});
-
-describe('login', () => {
-  it('reports the new session', async () => {
-    AuthManager.login.mockResolvedValue({ token: 'abc', collection_timestamp: '2026-11-30 12:00:00' });
-    const callback = jest.fn();
-
-    APIManager.loginBDovore('jean', 'secret', callback);
-    await flush();
-
-    expect(AuthManager.login).toHaveBeenCalledWith('jean', 'secret');
-    expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0]).toEqual({
-      connected: true, token: 'abc', error: '', timestamp: '2026-11-30 12:00:00',
-    });
-  });
-
-  it('reports a wrong password', async () => {
-    AuthManager.login.mockRejectedValue(new Error('Mot de passe incorrect'));
-    const callback = jest.fn();
-
-    APIManager.loginBDovore('jean', 'wrong', callback);
-    await flush();
-
-    expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0]).toMatchObject({ connected: false, token: null, error: 'Mot de passe incorrect' });
-  });
 });
 
 describe('request callbacks', () => {

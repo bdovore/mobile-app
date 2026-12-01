@@ -19,7 +19,6 @@ jest.mock('../api/Helpers', () => ({
   checkConnection: () => true,
   getNowDateString: () => '2026-01-01',
   convertDate: d => d,
-  renderAnchor: () => null,
 }));
 jest.mock('../api/CollectionManager', () => ({
   isAlbumInCollection: jest.fn(() => false),

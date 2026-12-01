@@ -177,11 +177,6 @@ const ResetAlbumValues = {
 
 class CCollectionManager {
 
-  CollectionTypes = {
-    0: 'série',
-    1: 'album',
-  };
-
   CollectionGenres = {
     0: ['Tout', '', ' albums', ' séries'],
     1: ['BD', ' BD', ' BD', ' séries BD'],
@@ -940,11 +935,6 @@ class CCollectionManager {
     return this.getAlbumInCollection(album) != null;
   }
 
-  isAlbumTomeInCollection(album) {
-    const albums = this.getAlbums().filtered('ID_SERIE == $0 && ID_TOME == $1', parseInt(album.ID_SERIE), parseInt(album.ID_TOME));
-    return albums.length > 0;
-  }
-
   isAlbumInWishlist(album) {
     return this.getAlbumInWishlist(album) != null;
   }
@@ -1039,14 +1029,6 @@ class CCollectionManager {
   isSerieComplete(id_serie) {
     const cs = this.getSerieInCollection(id_serie);
     return cs ? cs.NB_USER_ALBUM == cs.NB_ALBUM : false;
-  }
-
-  selectOwnAlbum(albumsArray) {
-    for (let i = 0; i < albumsArray.length; i++) {
-      let album = albumsArray[i];
-      albumsArray[i] = this.getFirstAlbumEditionOfSerieInCollection(album);
-    }
-    return albumsArray;
   }
 
   refreshAlbumSeries(albumsArray) {

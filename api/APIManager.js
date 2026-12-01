@@ -113,10 +113,6 @@ const fetchZIP = async (url, signal) => {
   return response;
 };
 
-export function isValidToken() {
-  return AuthManager.hasSession();
-}
-
 // Call the callback once a valid token is available (relogin if needed).
 // failCallback(error) is called if no token can be obtained.
 export function checkForToken(navigation = null, callback = null, loadingRetry = 0, failCallback = null) {
@@ -145,24 +141,6 @@ export function checkForToken(navigation = null, callback = null, loadingRetry =
   return null;
 }
 
-export function fetchUserPrefs(navigation = null, callback = null) {
-  try {
-    // Note: no retry/relogin on failure, as the preferences are fetched by the
-    // login itself (a relogin would fetch them again, endlessly)
-    fetchJSON('Userpref', null, (result) => {
-      if (result.error == '') {
-        Helpers.setAndSaveGlobal('openCollection', result.items.OpenCollec);
-        Helpers.setAndSaveGlobal('explicitContent', result.items.ExplicitContent);
-        if (callback) {
-          callback(result);
-        }
-      }
-    }, {}, false, false, 'nbTotal', 1000, 0);
-  } catch (error) {
-    console.debug(error);
-  }
-}
-
 export async function reloginBDovore(navigation, callback = null, failCallback = null) {
   if (AuthManager.hasSession()) { if (callback) { callback(); } return true; }
   if (failCallback) {
@@ -174,12 +152,6 @@ export async function reloginBDovore(navigation, callback = null, failCallback =
   }
   if (navigation) { navigation.navigate('Login'); }
   return false;
-}
-
-export function loginBDovore(pseudo, passwd, callback) {
-  return AuthManager.login(pseudo, passwd)
-    .then(result => callback({ connected: true, token: result.token, error: '', timestamp: result.collection_timestamp }))
-    .catch(error => callback({ connected: false, token: null, error: error.message }));
 }
 
 export async function onConnected(navigation, successCb = () => { }, failCb = () => { }, reloginFailCb = null) {
@@ -365,16 +337,6 @@ export async function catalogueRequest(data, params, signal) {
   return response.json();
 }
 
-export async function fetchSerieByTerm(term, callback, params = {}) {
-
-  fetchJSON('Serie', null, callback, {
-    ...{
-      term,
-      mode: 2,
-    }, ...params
-  });
-}
-
 export async function fetchSerieAlbums(id_serie, callback, params = {}) {
 
   fetchJSON('Album', null, callback, {
@@ -544,15 +506,6 @@ export async function fetchAuteur(id_auteur, callback, params = {}) {
   });
 }
 
-export async function fetchAuteurByTerm(term, callback, params = {}) {
-  fetchJSON('Auteur', null, callback, {
-    ...{
-      term,
-      mode: 2
-    }, ...params
-  });
-}
-
 export async function fetchSponsors(callback, params = {}) {
   const url = bdovoreBaseURL + '/sponsors';
 
@@ -689,11 +642,10 @@ export function getAuteurCoverURL(item) {
 }
 export async function addProposition(keywords) {
   if (global.isConnected) {
-    // navigation.push('PropositionWebView', { keyword: keywords });
     try {
       const url = await AuthManager.openWeb({ type: 'album', keyword: keywords || '' });
       if (await InAppBrowser.isAvailable()) {
-              const result = await InAppBrowser.open(url, {
+              await InAppBrowser.open(url, {
                 // iOS Properties
                 dismissButtonStyle: 'Cancel',
                 preferredBarTintColor: '#FFFFFF',

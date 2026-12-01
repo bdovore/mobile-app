@@ -27,24 +27,12 @@
  */
 
 import React from 'react';
-import { Alert, Dimensions, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { CommonStyles } from '../styles/CommonStyles';
 
-
-// Returns true if the screen is in portrait mode
-export function isPortrait() {
-  const dim = Dimensions.get('screen');
-  return dim.height >= dim.width;
-}
-
-// Returns true of the screen is in landscape mode
-export function isLandscape() {
-  const dim = Dimensions.get('screen');
-  return dim.width >= dim.height;
-}
 
 export function toDict(item) {
   if (!item) { return item; }
@@ -61,18 +49,9 @@ export function toDict(item) {
   return object;
 }
 
-export function isNumeric(value) {
-  return /^\d+$/.test(value);
-}
-
 export function isValid(item) {
   if (!item) { return false };
   return (typeof item.isValid === 'function') ? item.isValid() : true;
-}
-
-export function isDBOject(item) {
-  if (!item) { return false };
-  return (typeof item.isValid === 'function') ? true : false;
 }
 
 String.prototype.replaceAt = function (index, replacement) {
@@ -85,14 +64,6 @@ export function lowerCaseNoAccentuatedChars(str) {
 
 export function renderSeparator(style = null) {
   return <View style={[CommonStyles.separatorStyle, style]} />
-}
-
-export function renderVerticalSeparator() {
-  return <View style={CommonStyles.verticalSeparatorStyle} />
-}
-
-export function renderAnchor() {
-  return <View style={CommonStyles.bottomSheetNotchStyle} />;
 }
 
 export function plural(nb) {
@@ -119,10 +90,6 @@ export function setAndSaveGlobal(name, value) {
   } else {
     AsyncStorage.setItem(name, String(value)).catch((error) => { });
   }
-}
-
-export function setAsyncStorageBoolValue(name, value) {
-  AsyncStorage.setItem(name, value ? '1' : '0').catch((error) => { });
 }
 
 export function getLoggedUserid() {
@@ -214,23 +181,6 @@ export function sortByAscendingValue(data, field = 'NUM_TOME') {
   });
   return data;
 }
-export function sliceSortByAscendingValue(data, field = 'NUM_TOME') {
-  return sortByAscendingValue(data.slice(), field);
-}
-
-export function sortByDesendingValue(data, field = 'NUM_TOME') {
-  data.sort(function (item1, item2) {
-    return item2[field] - item1[field];
-  });
-  return data;
-}
-export function sliceSortByDescendingValue(data, field = 'NUM_TOME') {
-  return sortByDesendingValue(data.slice(), field);
-}
-
-export function stripEmptySections(data) {
-  return data.filter(item => (item.data.length > 0));
-}
 
 export function stripNewsByOrigin(data, origine) {
   return data.filter(item => (item.ORIGINE == origine));
@@ -244,82 +194,6 @@ export function getAlbumUID(album) {
 export function makeAlbumUID(album) {
   // 009633-062007: ID_TOME*1000000 + ID_EDITION
   return album ? (parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION)) : 0;
-}
-
-const censoredWords = [
-  'Hentai',
-  'Yaoi',
-  'Ecchi',
-  'Erotique'
-];
-
-export function isCensorable(genre) {
-  return (!global.explicitContent && genre) ? censoredWords.some((element) => genre.includes(element)) : false;
-};
-
-export function createDictFromArray(array, dict, hashFun) {
-  for (let i = 0; i < array.length; i++) {
-    const idx = hashFun(array[i]);
-    dict[idx] = i;
-  }
-  return dict;
-}
-
-export function createAlbumDict(array, dict) {
-  return createDictFromArray(array, dict, (item) => getAlbumUID(item));
-}
-
-export function createSeriesDict(array, dict) {
-  return createDictFromArray(array, dict, (item) => item.ID_SERIE);
-}
-
-export function getAlbumIdxInArray(album, dict) {
-  return dict ? dict[getAlbumUID(album)] : null;
-}
-
-export function getSerieIdxInArray(id_serie, dict) {
-  return dict ? dict[id_serie.toString()] : null;
-}
-
-export function addAlbumToArrayAndDict(album, array, dict) {
-  const idx = array.push(album) - 1;
-  dict[getAlbumUID(album)] = idx;
-  return idx;
-}
-
-export function addSerieToArrayAndDict(serie, array, dict) {
-  const idx = array.push(serie) - 1;
-  dict[serie.ID_SERIE] = idx;
-  return idx;
-}
-
-export function removeAlbumFromArrayAndDict(album, array, dict) {
-  const idx = getAlbumIdxInArray(album, dict);
-  if (idx >= 0) {
-    const uid = getAlbumUID(album);
-    delete dict[uid];
-    array = array.splice(idx, 1);
-    // Refresh dictionary according the new array order once the entry has been removed
-    for (const [key, value] of Object.entries(dict)) {
-      if (value > idx) {
-        dict[key] = value - 1;
-      }
-    }
-  }
-}
-
-export function removeSerieFromArrayAndDict(id_serie, array, dict) {
-  const idx = getSerieIdxInArray(id_serie, dict);
-  if (idx >= 0) {
-    delete dict[id_serie];
-    array = array.splice(idx, 1);
-    // Refresh dictionary according the new array order once the entry has been removed
-    for (const [key, value] of Object.entries(dict)) {
-      if (value > idx) {
-        dict[key] = value - 1;
-      }
-    }
-  }
 }
 
 export function removeHTMLTags(text) {
@@ -344,10 +218,6 @@ export function removeHTMLTags(text) {
     text = text.replace(/\n /gi, '\n'); // remove space after carriage return
   }
   return text;
-}
-
-export function getNumberOfAuthors(albums) {
-  return getAuthors(albums).length;
 }
 
 export function getAuthors(albums) {
@@ -415,22 +285,6 @@ export function isPlaceholderAuthor(name) {
   return !name || name == 'Collectif' || name.startsWith('Indéterminé');
 }
 
-export function getAuthorJobs(author) {
-  let jobs = [];
-  if (author.FLG_SCENAR == 1) { jobs.push('Scénariste'); }
-  if (author.FLG_DESSIN == 1) { jobs.push('Dessinateur'); }
-  if (author.FLG_COLOR == 1) { jobs.push('Coloriste'); }
-  return jobs.join(', ');
-}
-
-export function getNbAuthorJobs(author) {
-  let nbJobs = 0;
-  if (author.FLG_SCENAR == 1) { nbJobs++; }
-  if (author.FLG_DESSIN == 1) { nbJobs++; }
-  if (author.FLG_COLOR == 1)  { nbJobs++; }
-  return nbJobs;
-}
-
 export function noteToString(rate) {
   if (rate <= 1.0) { return 'Très mauvais'; }
   if (rate <= 2.0) { return 'Mauvais'; }
@@ -467,10 +321,6 @@ export function capitalizedWords(str) {
 
 export function isAlbumBW(album) {
   return album.copseudo == '<n&b>';
-}
-
-export function makeSection(title = '', data = []) {
-  return { title, data };
 }
 
 export function convertDate(date) {
