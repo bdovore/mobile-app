@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, create } from 'react-test-renderer';
-import { TextInput } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 import SearchScreen from '../screens/SearchScreen';
 import * as API from '../api/APIManager';
 
@@ -46,6 +46,81 @@ it('explore une série à la demande, ouvre un tome et retrouve la série après
     expect(API.catalogueRequest).toHaveBeenLastCalledWith('Catalogue', { q: 'Blacksad', scope: 'all', offset: 0 }, expect.anything());
     await change('');
     expect(tree.root.findAll(node => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function').some(node => node.props.accessibilityState?.expanded)).toBe(true);
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+  }
+});
+
+it.each([
+  ['all', 'Tout'],
+  ['aut', 'Auteurs'],
+  ['alb', 'Albums'],
+  ['ser', 'Séries'],
+])('conserve le type %s après avoir effacé puis retapé une recherche', async (scope, label) => {
+  jest.useFakeTimers();
+  global.isConnected = true;
+  API.catalogueRequest.mockReset();
+  API.catalogueRequest.mockResolvedValue({ groups: {}, genres: [] });
+  let tree;
+  try {
+    await act(async () => { tree = create(<SearchScreen navigation={{ push: jest.fn() }} />); });
+    const change = async text => act(async () => tree.root.findByType(TextInput).props.onChangeText(text));
+    await change('Trondheim');
+    await act(async () => jest.advanceTimersByTime(300));
+    await act(async () => tree.root.findAll(node =>
+      node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function'
+    ).find(node => node.findAllByProps({ children: label }).length > 0).props.onPress());
+    await change('');
+    await change('Trondheim');
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith('Catalogue',
+      { q: 'Trondheim', scope, offset: 0 }, expect.anything());
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+  }
+});
+
+it('affiche les types seulement pendant la recherche avec Tout sélectionné par défaut', async () => {
+  jest.useFakeTimers();
+  global.isConnected = true;
+  API.catalogueRequest.mockReset();
+  API.catalogueRequest.mockResolvedValue({ groups: {}, genres: [] });
+  let tree;
+  try {
+    await act(async () => { tree = create(<SearchScreen navigation={{ push: jest.fn() }} />); });
+    const typeButton = label => tree.root.findAll(node =>
+      node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function')
+      .find(node => node.findAllByProps({ children: label }).length > 0);
+    const expectVisible = node => {
+      for (let parent = node; parent; parent = parent.parent) {
+        expect(StyleSheet.flatten(parent.props.style)?.display).not.toBe('none');
+      }
+    };
+    for (const name of ['Tout', 'Séries', 'Albums', 'Auteurs']) expect(typeButton(name)).toBeUndefined();
+    await act(async () => tree.root.findByType(TextInput).props.onChangeText('   '));
+    for (const name of ['Tout', 'Séries', 'Albums', 'Auteurs']) expect(typeButton(name)).toBeUndefined();
+    await act(async () => jest.advanceTimersByTime(0));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith('Catalogue',
+      { scope: 'ser', offset: 0 }, expect.anything());
+    await act(async () => tree.root.findByType(TextInput).props.onChangeText('Trondheim'));
+    expect(typeButton('Tout').props.accessibilityState.selected).toBe(true);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith('Catalogue',
+      { q: 'Trondheim', scope: 'all', offset: 0 }, expect.anything());
+
+    for (const [scope, label] of [['aut', 'Auteurs'], ['alb', 'Albums'], ['ser', 'Séries'], ['all', 'Tout']]) {
+      for (const name of ['Tout', 'Séries', 'Albums', 'Auteurs']) expectVisible(typeButton(name));
+      await act(async () => typeButton(label).props.onPress());
+      expect(tree.root.findByType(TextInput).props.value).toBe('Trondheim');
+      expect(typeButton(label).props.accessibilityState.selected).toBe(true);
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(API.catalogueRequest).toHaveBeenLastCalledWith('Catalogue',
+        { q: 'Trondheim', scope, offset: 0 }, expect.anything());
+    }
+    await act(async () => tree.root.findByType(TextInput).props.onChangeText(''));
+    for (const name of ['Tout', 'Séries', 'Albums', 'Auteurs']) expect(typeButton(name)).toBeUndefined();
   } finally {
     await act(async () => tree?.unmount());
     jest.useRealTimers();

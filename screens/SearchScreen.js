@@ -27,7 +27,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Keyboard, Modal, Pressable,
+import { ActivityIndicator, Alert, FlatList, Image, Keyboard, Pressable,
   SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Icon } from '../components/Icon';
@@ -42,12 +42,10 @@ const names = { ser: 'Séries', alb: 'Albums', aut: 'Auteurs' };
 const details = {
   ser: ['Serie', 'id_serie', 1], alb: ['Album', 'id_tome', 2], aut: ['Auteur', 'id_auteur', 2],
 };
-const rayons = ['', 'BD', 'Mangas', 'Comics'];
 
-function Button({ label, onPress, selected, disabled, image }) {
+function Button({ label, onPress, selected, disabled }) {
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
     accessibilityState={{ selected, disabled }} style={[styles.button, selected && styles.selected]}>
-    {!!image && <Image source={{ uri: image }} style={styles.rayon} />}
     <Text style={[CommonStyles.defaultText, selected && styles.white]}>{label}</Text>
   </Pressable>;
 }
@@ -76,16 +74,17 @@ function SeriePreview({ serie, open }) {
   </View>;
 }
 
-function CatalogueList({ params, open, onGenres }) {
+function CatalogueList({ params, open }) {
   const { page, busy, error, load } = useCatalogue(params);
   const [expanded, setExpanded] = useState(null);
-  useEffect(() => { if (page?.genres) onGenres?.(page.genres); }, [page?.genres, onGenres]);
   const sections = Object.entries(page?.groups || {}).filter(([, group]) => group.rows.length)
     .map(([kind, group]) => ({ kind, data: group.rows, more: group.more, key: kind }));
 
   return <SectionList sections={sections} keyboardShouldPersistTaps="handled" stickySectionHeadersEnabled={false}
     keyExtractor={item => String(item.id)} extraData={expanded}
-    ListHeaderComponent={page?.approximate ? <Text style={CommonStyles.defaultText}>Résultats proches de votre recherche</Text> : null}
+    ListHeaderComponent={page?.sort === 'trending' && !params.q ?
+      <Text accessibilityRole="header" style={[CommonStyles.defaultText, styles.heading]}>Séries qui font l’actu</Text> :
+      page?.approximate ? <Text style={CommonStyles.defaultText}>Résultats proches de votre recherche</Text> : null}
     renderSectionHeader={({ section }) => params.scope === 'all' ?
       <Text style={[CommonStyles.defaultText, styles.heading]}>{names[section.kind]}</Text> : null}
     renderItem={({ item, section: { kind } }) => {
@@ -122,17 +121,15 @@ function CatalogueList({ params, open, onGenres }) {
 
 export default function SearchScreen({ navigation }) {
   const [text, setText] = useState('');
-  const [scope, setScope] = useState('ser');
-  const [rayon, setRayon] = useState('');
-  const [genre, setGenre] = useState(null);
-  const [genres, setGenres] = useState([]);
-  const [picker, setPicker] = useState(false);
+  const [scope, setScope] = useState('all');
   const [online, setOnline] = useState(global.isConnected);
   const focused = useIsFocused();
   const opening = useRef(null);
   const query = text.trim();
-  const browse = useMemo(() => ({ scope, rayon, genre: genre?.id || 0, facets: 1 }), [scope, rayon, genre]);
-  const search = useMemo(() => ({ scope: 'all', q: query }), [query]);
+  // Discovery requires a specific type when there is no search query.
+  const browseScope = scope === 'all' ? 'ser' : scope;
+  const browse = useMemo(() => ({ scope: browseScope }), [browseScope]);
+  const search = useMemo(() => ({ scope, q: query }), [scope, query]);
   const refresh = () => SettingsManager.getConnectionStatus(() => setOnline(global.isConnected && !global.forceOffline));
   useEffect(() => {
     if (focused) refresh();
@@ -172,43 +169,29 @@ export default function SearchScreen({ navigation }) {
       <Pressable style={styles.button} accessibilityLabel="Scanner un code-barres" accessibilityRole="button"
         onPress={() => navigation.push('BarcodeScanner')}><Icon name="barcode-scan" size={30} color={CommonStyles.iconStyle.color} /></Pressable>
     </View>
-    <View style={[styles.flex, !!query && styles.hidden]}>
-      <View style={[styles.toolbar, styles.rayonBar]}>{rayons.map(value =>
-        <Button key={value} label={value || 'Tous'} selected={rayon === value}
-          image={value && API.bdovoreBaseURL + '/style/guide/guide-rayon-' + value.toLowerCase() + '.png'}
-          onPress={() => { setRayon(value); setGenre(null); }} />)}</View>
-      <Button label={(genre?.label || 'Tous les genres') + '  ▾'} onPress={() => setPicker(true)} />
-      <View style={styles.toolbar}>{Object.entries(names).map(([key, name]) =>
-        <Button key={key} label={name} selected={scope === key} onPress={() => setScope(key)} />)}</View>
-      <CatalogueList key={JSON.stringify(browse)} params={browse} open={open} onGenres={setGenres} />
+    {!!query && <View style={[styles.toolbar, styles.typeBar]}>
+      <Button label="Tout" selected={scope === 'all'} onPress={() => setScope('all')} />
+      {Object.entries(names).map(([key, name]) =>
+        <Button key={key} label={name} selected={scope === key} onPress={() => setScope(key)} />)}
+    </View>}
+    <View style={[styles.flex, styles.discovery, !!query && styles.hidden]}>
+      <CatalogueList key={JSON.stringify(browse)} params={browse} open={open} />
     </View>
-    {!!query && <CatalogueList key={query} params={search} open={open} />}
-    <Modal visible={picker} transparent animationType="slide" onRequestClose={() => setPicker(false)}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.flex} accessibilityRole="button" accessibilityLabel="Fermer" onPress={() => setPicker(false)} />
-        <View style={[styles.sheet, { backgroundColor: CommonStyles.screenStyle.backgroundColor }]}>
-          <Button label="Tous les genres" onPress={() => { setGenre(null); setPicker(false); }} />
-          <FlatList data={genres.filter(item => !rayon || item.rayon === rayon)} keyExtractor={item => String(item.id)}
-            renderItem={({ item }) => <Button label={item.label} selected={genre?.id === item.id}
-              onPress={() => { setGenre(item); setPicker(false); }} />} />
-        </View>
-      </View>
-    </Modal>
+    {!!query && <CatalogueList key={JSON.stringify(search)} params={search} open={open} />}
   </View>;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 }, hidden: { display: 'none' },
-  rayonBar: { marginTop: 8 },
+  typeBar: { paddingVertical: 8 }, discovery: { paddingTop: 8 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
   input: { flex: 1, minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: '#ad9f97', borderRadius: 8 },
   button: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 6 },
-  rayon: { width: 28, height: 28 }, selected: { backgroundColor: bdovored }, white: { color: 'white' },
+  selected: { backgroundColor: bdovored }, white: { color: 'white' },
   heading: { padding: 10, fontWeight: '700' }, title: { fontWeight: '600' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#b7aaa1' },
   cover: { width: 36, height: 48 }, largeCover: { width: 88, height: 118 },
   preview: { padding: 8, backgroundColor: '#faf5ef' }, darkPreview: { backgroundColor: '#312b26' },
-  tile: { width: 96, marginRight: 8 }, overlay: { flex: 1, backgroundColor: '#0007', justifyContent: 'flex-end' },
-  sheet: { maxHeight: '70%', paddingBottom: 20, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  tile: { width: 96, marginRight: 8 },
 });
