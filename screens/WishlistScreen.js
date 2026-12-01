@@ -49,7 +49,6 @@ function WishlistScreen({ route, navigation }) {
   const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
-  const [collectionType, setCollectionType] = useState(0);
   const [filterByDate, setFilterByDate] = useState(true);
   const [filteredData, setFilteredData] = useState(null);
   const [keywords, setKeywords] = useState('');

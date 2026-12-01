@@ -49,7 +49,6 @@ import { LoadingIndicator } from '../components/LoadingIndicator';
 function CommentsScreen({ route, navigation }) {
 
   const [comments, setComments] = useState([]);
-  const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
   const flatList = useRef();
 
@@ -95,7 +94,6 @@ function CommentsScreen({ route, navigation }) {
         Helpers.showToast(false, 'Téléchargement des commentaires...');
       }
       setLoading(true);
-      setErrortext('');
       fetchComments();
     } else if (comments.length == 0) {
       if (global.verbose) {
@@ -118,7 +116,6 @@ function CommentsScreen({ route, navigation }) {
     }
     setComments(result.items);
     setLoading(false);
-    setErrortext(result.error);
   }
 
   const onAlbumPress = (item) => {

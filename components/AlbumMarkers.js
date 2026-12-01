@@ -27,7 +27,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { LayoutAnimation, Alert, ScrollView, Text, TouchableOpacity, UIManager, View } from 'react-native';
+import { LayoutAnimation, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 import { CommonStyles } from '../styles/CommonStyles';
 import * as APIManager from '../api/APIManager'
@@ -37,19 +37,6 @@ import { Icon } from '../components/Icon';
 import { MarkerButton } from './MarkerButton';
 import { GridColors, GridMarkerButton, GridMarkerPill, GridMoreButton, gridPillWidth } from './GridMarkers';
 
-
-const CustomLayoutSpring = {
-  duration: 300,
-  create: {
-    type: LayoutAnimation.Types.spring,
-    property: LayoutAnimation.Properties.scaleXY,
-    springDamping: 0.9,
-  },
-  update: {
-    type: LayoutAnimation.Types.spring,
-    springDamping: 0.9,
-  },
-};
 
 const pBits = {
   'own': 1,
@@ -67,19 +54,9 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
 
   const [album, setAlbum] = useState(item);
   const [initAlbum, setInitAlbum] = useState({});
-  const [isDedicace, setIsDedicace] = useState(false);
-  const [isExcluded, setIsExcluded] = useState(false);
-  const [isGift, setIsGift] = useState(false);
-  const [isHeadPrint, setIsHeadPrint] = useState(false);
-  const [isLoan, setIsLoan] = useState(false);
-  const [isNum, setIsNum] = useState(false);
-  const [isOwn, setIsOwn] = useState(false);
-  const [isRead, setIsRead] = useState(false);
-  const [isWanted, setIsWanted] = useState(false);
   const [processingState, setProcessingState] = useState(0);
   const [showAllMarks, setShowAllMarks] = useState(false);
   const [showMore, setShowMore] = useState(false);
-  const [touchX, setTouchX] = useState(0);
 
   const isAlbumInCollection = CollectionManager.isAlbumInCollection(album);
 
@@ -102,20 +79,17 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     alb = CollectionManager.getAlbumInWishlist(item);
     if (alb) {
       setShowAllMarks(false);
-      setIsOwn(false);
       //console.debug('Album ' + alb.ID_TOME + ' série ' + alb.ID_SERIE + ' edition ' + alb.ID_EDITION + ' found in wishlist with flag: ' + alb.FLG_ACHAT);
     } else {
       alb = CollectionManager.getAlbumInCollection(item);
       if (alb) {
         setShowAllMarks(!reduceMode);
-        setIsOwn(true);
         //console.debug('Album ' + alb.ID_TOME + ' série ' + alb.ID_SERIE + ' edition ' + alb.ID_EDITION + ' found in collection');
       }
     }
     if (!alb) {
       alb = item;
       setShowAllMarks(false);
-      setIsOwn(false);
       //console.debug('Album ' + alb.ID_TOME + ' série ' + alb.ID_SERIE + ' edition ' + alb.ID_EDITION + ' not found in collection or wishlist');
       CollectionManager.resetAlbumFlags(alb);
     }
@@ -128,18 +102,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     refresh();
   }, [item]);
 
-  useEffect(() => {
-    //console.log('album ' + album.ID_TOME + 'refresh');
-    setIsDedicace(album.FLG_DEDICACE && album.FLG_DEDICACE == 'O');
-    setIsExcluded(CollectionManager.isAlbumExcluded(album));
-    setIsGift(album.FLG_CADEAU && album.FLG_CADEAU == 'O');
-    setIsHeadPrint(album.FLG_TETE && album.FLG_TETE == 'O');
-    setIsLoan(album.FLG_PRET && album.FLG_PRET == 'O');
-    setIsNum(album.FLG_NUM && album.FLG_NUM == 'O');
-    setIsRead(album.FLG_LU && album.FLG_LU == 'O');
-    setIsWanted(album.FLG_ACHAT && album.FLG_ACHAT == 'O');
-  }, [album]);
-
   const onGotIt = async () => {
     if (!Helpers.checkConnection()) { return; }
 
@@ -150,8 +112,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
         if (!result.error) {
           // If album was not collection and has been added
           CollectionManager.setAlbumExcludedFlag(album, false);
-          setIsOwn(true);
-          setIsWanted(false);
           setShowAllMarks(reduceMode ? false : true);
           refreshCallback();
         }
@@ -166,8 +126,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
         if (!result.error) {
           CollectionManager.setAlbumExcludedFlag(album, false);
           // Album was in collection and has been removed
-          setIsOwn(false);
-          setIsWanted(false);
           setShowAllMarks(false);
           refreshCallback();
         }
@@ -204,7 +162,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
       CollectionManager.addAlbumToWishlist(album, (result) => {
         if (!result.error) {
           CollectionManager.setAlbumExcludedFlag(album, false);
-          setIsWanted(wantIt);
           refreshCallback();
         }
         setProcessingBit('wish', false);
@@ -214,7 +171,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
       CollectionManager.removeAlbumFromWishlist(album, (result) => {
         if (!result.error) {
           CollectionManager.setAlbumExcludedFlag(album, false);
-          setIsWanted(wantIt);
           refreshCallback();
         }
         setProcessingBit('wish', false);
@@ -229,7 +185,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setProcessingBit('read', true);
     CollectionManager.setAlbumReadFlag(album, readIt, (result) => {
       if (!result.error) {
-        setIsRead(readIt);
         refreshCallback();
       }
       setProcessingBit('read', false);
@@ -243,7 +198,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setProcessingBit('loan', true);
     CollectionManager.setAlbumLendFlag(album, lendIt, (result) => {
       if (!result.error) {
-        setIsLoan(lendIt);
         refreshCallback();
       }
       setProcessingBit('loan', false);
@@ -257,7 +211,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setProcessingBit('num', true);
     CollectionManager.setAlbumNumEdFlag(album, numEd, (result) => {
       if (!result.error) {
-        setIsNum(numEd);
         refreshCallback();
       }
       setProcessingBit('num', false);
@@ -271,7 +224,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setProcessingBit('gift', true);
     CollectionManager.setAlbumGiftFlag(album, gift, (result) => {
       if (!result.error) {
-        setIsGift(gift);
         refreshCallback();
       }
       setProcessingBit('gift', false);
@@ -285,7 +237,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setProcessingBit('dedicace', true);
     CollectionManager.setAlbumDedicaceFlag(album, dedicace, (result) => {
       if (!result.error) {
-        setIsDedicace(dedicace);
         refreshCallback();
       }
       setProcessingBit('dedicace', false);
@@ -299,7 +250,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     setProcessingBit('head', true);
     CollectionManager.setAlbumHeadPrintFlag(album, head, (result) => {
       if (!result.error) {
-        setIsHeadPrint(head);
         refreshCallback();
       }
       setProcessingBit('head', false);
@@ -323,7 +273,6 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
         album.IS_EXCLU = exclude ? 1 : 0;
       });
       CollectionManager.setAlbumExcludedFlag(album, exclude);
-      setIsExcluded(exclude);
       refreshCallback();
     };
     if (exclude) {

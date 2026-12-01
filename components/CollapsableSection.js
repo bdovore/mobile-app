@@ -27,7 +27,7 @@
  */
 
 import React, { useState } from 'react';
-import { LayoutAnimation, UIManager, View } from 'react-native';
+import { LayoutAnimation, View } from 'react-native';
 
 import { SectionHeader } from './SectionHeader';
 

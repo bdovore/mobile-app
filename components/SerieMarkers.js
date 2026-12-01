@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { GridColors, GridMarkerButton, GridMarkerPill } from './GridMarkers';
@@ -42,9 +42,8 @@ const pBits = {
 
 export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode = false, refreshCallback = () => { } }) {
 
-  const [isExcluded, setIsExcluded] = useState(false);
   const [processingState, setProcessingState] = useState(0);
-  const [serie, setSerie] = useState(item);
+  const [serie] = useState(item);
 
   const setProcessingBit = (flag, value) => {
     if (value) {
@@ -57,18 +56,6 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
   const isProcessing = (flag) => {
     return processingState & pBits[flag];
   }
-
-  const refresh = () => {
-    setIsExcluded(CollectionManager.isSerieExcluded(serie));
-  }
-
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [serieAlbums]);
 
   const addEverything = () => {
     if (!Helpers.checkConnection()) { return; }
@@ -127,7 +114,6 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
         serie.IS_EXCLU = exclude ? 1 : 0;
       });
       CollectionManager.setSerieExcludeFlag(serie, exclude);
-      setIsExcluded(exclude == 1);
       refreshCallback();
     };
     if (exclude) {

@@ -34,8 +34,6 @@ import { CommonStyles, AlbumImageHeight, AlbumImageWidth } from '../styles/Commo
 import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from './CoverImage';
 import { Icon } from './Icon';
-import CollectionManager from '../api/CollectionManager';
-import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 
 

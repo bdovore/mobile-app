@@ -58,7 +58,7 @@ function SerieScreen({ route, navigation }) {
 
   const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
-  const [serie, setSerie] = useState(route.params.item);
+  const [serie] = useState(route.params.item);
   const [serieAlbums, setSerieAlbums] = useState([]);
   const [showAllAuthors, setShowAllAuthors] = useState(false);
   const [showExcludedAlbums, setShowExcludedAlbums] = useState(global.showExcludedAlbums);

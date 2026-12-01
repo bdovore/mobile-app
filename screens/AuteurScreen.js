@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, SectionList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { AlbumItem } from '../components/AlbumItem';
@@ -64,7 +64,7 @@ function AuteurScreen({ route, navigation }) {
   const [auteurAlbumsByDate, setAuteurAlbumsByDate] = useState([]);
   const [displayMode, setDisplayMode] = useState('date');
   const [descendingDateSort, setDescendingDateSort] = useState(true);
-  const [author, setAuthor] = useState(route.params.author);
+  const [author] = useState(route.params.author);
   const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
   const [nbAlbums, setNbAlbums] = useState(-1);

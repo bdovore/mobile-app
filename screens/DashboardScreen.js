@@ -67,8 +67,6 @@ function StatTile({ icon, value, caption, detail, theme }) {
 function DashboardScreen({ route, navigation }) {
 
   const [errortext, setErrortext] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [userId, setUserId] = useState(route.params.userid);
   const [data, setData] = useState(null);
 
   useEffect(() => {
@@ -99,7 +97,6 @@ function DashboardScreen({ route, navigation }) {
       if (global.verbose) {
         Helpers.showToast(false, 'Téléchargement des informations utilisateur...');
       }
-      setLoading(true);
       setErrortext('');
       fetchInfo();
     } else if (!data || data.length == 0) {
@@ -119,7 +116,6 @@ function DashboardScreen({ route, navigation }) {
     const isValid = !result.error && result.items && result.items.a_carre && result.items.stat;
     setData(isValid ? result.items : null);
     setErrortext(isValid ? '' : (result.error || 'Informations reçues invalides.'));
-    setLoading(false);
   }
 
   const onAlbumPress = (item) => {

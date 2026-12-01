@@ -199,8 +199,6 @@ export default function SearchScreen({ navigation }) {
     }
   }
 
-  const theme = getMenuTheme();
-
   if (!online) return <OfflineMessage title="Recherche indisponible hors connexion"
     navigation={navigation} onRetry={refresh} />;
   return <View style={[styles.flex, CommonStyles.screenStyle]}>

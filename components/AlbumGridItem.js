@@ -32,7 +32,6 @@ import {AlbumMarkers} from './AlbumMarkers';
 import {CoverImage} from './CoverImage';
 import {Icon} from './Icon';
 import {MenuCard, MenuSectionTitle, MenuSheet} from './MenuSheet';
-import {CommonStyles} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
 import {
   CoverGridBadge,

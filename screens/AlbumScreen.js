@@ -85,12 +85,10 @@ function AlbumScreen({ route, navigation }) {
   const [comments, setComments] = useState([]);
   const [purchaseDate, setPurchaseDate] = useState('');
   const [price, setPrice] = useState('');
-  const [dontShowSerieScreen, setDontShowSerieScreen] = useState(route.params.dontShowSerieScreen);
+  const [dontShowSerieScreen] = useState(route.params.dontShowSerieScreen);
   const [editionIndex, setEditionIndex] = useState(0);
   const [editionsLoaded, setEditionsLoaded] = useState(false);
-  const [errortext, setErrortext] = useState('');
   const [isAlbumInCollection, setIsAlbumInCollection] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [showComment, setShowComment] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showEditionsChooser, setShowEditionsChooser] = useState(false);
@@ -125,7 +123,6 @@ function AlbumScreen({ route, navigation }) {
 
   const getAlbumEditions = () => {
     if (!editionsLoaded && global.isConnected) {
-      setLoading(true);
       setEditionsLoaded(true);
       setSimilAlbums([]);
       if (global.verbose) {
@@ -152,8 +149,6 @@ function AlbumScreen({ route, navigation }) {
 
   const onAlbumEditionsFetched = (result) => {
     setAlbumEditionsData(result.items);
-    setErrortext(result.error);
-    setLoading(false);
 
     // Initialize the edition index with the current album edition
     for (let i = 0; i < result.items.length; i++) {
@@ -166,8 +161,6 @@ function AlbumScreen({ route, navigation }) {
 
   const onSimilFetched = (result) => {
     setSimilAlbums(result.items);
-    setErrortext(result.error);
-    setLoading(false);
   }
 
   const filteredComments = () => {
@@ -177,8 +170,6 @@ function AlbumScreen({ route, navigation }) {
 
   const onCommentsFetched = (result) => {
     setComments(result.items);
-    setErrortext(result.error);
-    setLoading(false);
   }
 
   const onShowEditionsChooser = () => {
@@ -197,9 +188,7 @@ function AlbumScreen({ route, navigation }) {
 
   const onShowSerieScreen = () => {
     if (global.isConnected) {
-      setLoading(true);
       APIManager.fetchSerie(album.ID_SERIE, (result) => {
-        setLoading(false);
         Helpers.openFetchedItem(navigation, 'Serie', result);
       });
     } else {

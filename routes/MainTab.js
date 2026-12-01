@@ -34,7 +34,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import SplashScreen from 'react-native-splash-screen';
 
-import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
+import { bdovored, bdovorlightred } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
 import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
@@ -211,7 +211,6 @@ function CollectionScreens({ route, navigation }) {
 
   const [collectionGenre, setCollectionGenre] = useState(0);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
-  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const onDashboardScreenPress = (userid) => {
     navigation.push('Dashboard', { userid });
@@ -572,10 +571,6 @@ function CoreTab() {
   const onToggleBurgerMenuPanel = () => {
     setShowBurgerMenuPanel(prevState => !prevState); // Inverse l'état actuel
   };
-  const onShowBurgerMenuPanel = () => {
-    setShowBurgerMenuPanel(true);
-  }
-
   const theme = getMenuTheme();
   const insets = useSafeAreaInsets();
 
