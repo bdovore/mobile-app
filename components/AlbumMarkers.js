@@ -408,7 +408,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     <View style={[{ flexDirection: 'column' }, style]}>
       {(showExpandButton && !reduceMode && isAlbumInCollection) ?
         <TouchableOpacity onLongPress={switchExpandMarkers} onPress={switchExpandMarkers} title='...'
-          style={[{ paddingVertical: 8, paddingLeft: 0, width: 25, position: 'absolute', right: retractableButtons ? 0 : null, left: !retractableButtons ? -10 : null }]} >
+          style={[{ paddingVertical: 8, paddingLeft: 0, width: 25, position: 'absolute', right: retractableButtons ? 0 : 4, zIndex: 3 }]} >
           <Icon name='MaterialIcons/more-vert' size={25}
             color={showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color}
             style={[CommonStyles.markerIconStyle, {
@@ -471,8 +471,9 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
             <Text style={[CommonStyles.markerTextStyle, CommonStyles.markIconDisabled]}>{' '}</Text>
           </TouchableOpacity>
           :
-          <View style={{ width: 25 }}/>}
-        <View style={{ width: 2 }}></View>
+          // Réserve la place du bouton "..." des listes ; inutile en mode complet, où les marqueurs sont centrés.
+          (reduceMode ? <View style={{ width: 25 }}/> : null)}
+        {reduceMode ? <View style={{ width: 2 }}></View> : null}
       </ScrollView>
     </View>);
 }

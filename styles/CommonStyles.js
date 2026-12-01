@@ -311,7 +311,7 @@ export let CommonStyles = EStyleSheet.create({
     alignItems: 'center',
     alignContent: 'center',
     minWidth: 44,
-    marginLeft: 4,
+    marginHorizontal: 2,
     paddingVertical: 8,
     zIndex: 2,
   },
