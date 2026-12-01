@@ -165,8 +165,7 @@ describe('SerieScreen', () => {
     expect(rowAlbums(rows[0])).toEqual(rows[0].map(a => a.ID_TOME));
     // The section header still counts albums, not rows
     const header = list().props.renderSectionHeader({section: sections()[0]});
-    const title = React.Children.toArray(header.props.children)[0];
-    expect(title.props.children).toContain(String(albums.length));
+    expect(header.props.count).toBe(albums.length);
   });
 
   it('does not leave holes in the grid for hidden excluded albums', () => {

@@ -27,10 +27,9 @@
  */
 
 import React, { useState } from 'react';
-import { LayoutAnimation, Text, TouchableOpacity, UIManager, View } from 'react-native';
+import { LayoutAnimation, UIManager, View } from 'react-native';
 
-import { CommonStyles } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
+import { SectionHeader } from './SectionHeader';
 
 
 export function CollapsableSection({ props, sectionName, isCollapsed = false, style = null, collapsable = true, children, onCollapse = (v) =>{}, noAnimation = false }) {
@@ -51,15 +50,10 @@ export function CollapsableSection({ props, sectionName, isCollapsed = false, st
 
   return (
     <View style={[{ marginTop: 10, marginHorizontal: 1 }, style]}>
-      <TouchableOpacity onPress={onCollapsePress}>
-        <View style={[CommonStyles.sectionAlbumStyle, { flexDirection: 'row', alignItems: 'center', }]}>
-          <Text style={[CommonStyles.sectionTextStyle]}>{sectionName}</Text>
-          {collapsable &&
-          <Text style={[{ position: 'absolute', right: 10 }, CommonStyles.sectionTextStyle]}>
-            <Icon name={collasped ? 'menu-down' : 'menu-up'} size={16} color={CommonStyles.markerIconStyle} />
-          </Text>}
-        </View>
-      </TouchableOpacity>
+      <SectionHeader
+        title={sectionName}
+        onPress={collapsable ? onCollapsePress : undefined}
+        collapsed={collapsable ? collasped : undefined} />
       {!collasped ? <View style={{ marginVertical: 5, marginHorizontal: 10 }}>{children}</View> : null}
     </View>);
 }

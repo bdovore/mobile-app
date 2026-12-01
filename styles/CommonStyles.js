@@ -177,31 +177,6 @@ export let CommonStyles = EStyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
   },
-  sectionStyle: {
-    backgroundColor: '$sectioncolor',
-    color: '$textcolor',
-    width: '100%',
-    textAlignVertical: 'center',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-  },
-  sectionTextStyle: {
-    paddingLeft: 10,
-    textAlignVertical: 'center',
-    color: 'white', //$textcolor',
-    fontSize: '1.0rem',
-    textShadowRadius: 0.5,
-    textShadowOffset: { width: 0.5, height: 0.5 },
-    ...Platform.select({
-      ios: { fontWeight: '300' }, android: { fontFamily: 'sans-serif-light' }, default: {}})
-  },
-  sectionAlbumStyle: {
-    backgroundColor: '$sectioncolor',
-    color: '$textcolor',
-    width: '100%',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-  },
   albumEditionButtonStyle: {
     backgroundColor: 'lightgrey',
     borderColor: '$textcolor',

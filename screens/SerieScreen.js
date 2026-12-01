@@ -46,6 +46,7 @@ import { getMenuTheme } from '../styles/MenuTheme';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { RatingStars } from '../components/RatingStars';
 import { SerieMarkers } from '../components/SerieMarkers';
+import { SectionHeader, SectionHeaderColors, SectionHeaderHeight } from '../components/SectionHeader';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -261,7 +262,7 @@ function SerieScreen({ route, navigation }) {
     getItemHeight: (rowData, sectionIndex, rowIndex) => AlbumItemHeight,
     // These four properties are optional
     getSeparatorHeight: () => 1, // The height of your separators
-    getSectionHeaderHeight: () => 15, // The height of your section headers
+    getSectionHeaderHeight: () => SectionHeaderHeight, // The height of your section headers
     getSectionFooterHeight: () => 0, // The height of your section footers
     listHeaderHeight: 0, // The height of your list header
   });
@@ -297,13 +298,14 @@ function SerieScreen({ route, navigation }) {
 
   const ignoredSwitch = () => {
     return (
-      <View style={{ flex: 1, alignItems: 'center', flexDirection: 'row', position: 'absolute', right: 5 }}>
-        <Text style={CommonStyles.sectionTextStyle}>Voir ignorés</Text>
+      <View style={styles.ignoredSwitch}>
+        <Text style={[styles.ignoredSwitchText, { color: SectionHeaderColors.text }]}>Voir ignorés</Text>
         <Switch value={showExcludedAlbums} onValueChange={onToggleShowExcludedAlbums}
-          thumbColor={CommonStyles.switchStyle.color}
-          trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }}
-          style={{ marginTop: 2, transform: [{ scaleX: .7 }, { scaleY: .7 }] }} />
-      </View >);
+          thumbColor='white'
+          ios_backgroundColor={SectionHeaderColors.switchOff}
+          trackColor={{ false: SectionHeaderColors.switchOff, true: SectionHeaderColors.switchOn }}
+          style={{ transform: [{ scaleX: .8 }, { scaleY: .8 }] }} />
+      </View>);
   }
 
   const theme = getMenuTheme();
@@ -386,24 +388,10 @@ function SerieScreen({ route, navigation }) {
           keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
           renderItem={gridMode ? renderGridAlbum : renderAlbum}
           renderSectionHeader={({ section: { title, count, index } }) => (
-            <View style={[CommonStyles.sectionStyle, { alignItems: 'center', flex: 1, flexDirection: 'row', backgroundColor: CommonStyles.sectionStyle.backgroundColor }]}>
-              <Text style={[CommonStyles.sectionStyle, CommonStyles.sectionTextStyle]}
-              >{Helpers.pluralWord(count, title)}</Text>
-              {/*<Text style={[{ position: 'absolute', right: 10 }, CommonStyles.sectionTextStyle]}>
-                <Icon name='menu-down' size={16} color={CommonStyles.markerIconStyle} onPress={() => {
-                  console.log(index + ' ... ' + (index + 1) % 4);
-                  try {
-                    sectionListRef.current.scrollToLocation({
-                      animated: false,
-                      itemIndex: -1,
-                      sectionIndex: (index + 1) % 4,
-                      viewPosition: 0
-                    });
-                  } catch (error) { }
-                }}/>
-              </Text>*/}
-              {index == 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null}
-            </View>)}
+            <SectionHeader
+              title={Helpers.pluralize(count, title)}
+              count={count}
+              right={index == 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null} />)}
           extraData={toggleElement}
           stickySectionHeadersEnabled={true}
           ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
@@ -415,6 +403,13 @@ function SerieScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  ignoredSwitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  ignoredSwitchText: {
+    fontSize: 13,
+  },
   infoRow: {
     flexDirection: 'row',
     marginLeft: -10,

@@ -36,6 +36,7 @@ export function getMenuTheme() {
     dark,
     accent: dark ? bdovorlightred : bdovored,
     sheet: dark ? '#1c1c1c' : '#f2f2f7',
+    screen: dark ? '#1c1c1c' : '#ffffff',
     card: dark ? '#242424' : '#ffffff',
     border: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
     separator: dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',

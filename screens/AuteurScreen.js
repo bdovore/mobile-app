@@ -36,6 +36,7 @@ import { albumGridDetailCount } from '../components/GridLayout';
 import { chunkSections, sectionItems, useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { OptionSheet } from '../components/MenuSheet';
 import { CollapsableSection } from '../components/CollapsableSection';
+import { SectionHeader } from '../components/SectionHeader';
 import { CommonStyles } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
 import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
@@ -344,11 +345,9 @@ function AuteurScreen({ route, navigation }) {
         keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
         renderItem={gridMode ? renderGridAlbum : renderAlbum}
         renderSectionHeader={({ section }) => (displayMode == 'series' ?
-          <Text style={[CommonStyles.sectionStyle, CommonStyles.sectionTextStyle]} numberOfLines={1} textBreakStrategy='balanced'
-            onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }}>{section.title}</Text> :
-          <Text style={[CommonStyles.sectionStyle, CommonStyles.sectionTextStyle]} numberOfLines={1} textBreakStrategy='balanced'>
-            {section.title}
-          </Text>)}
+          <SectionHeader title={section.title} count={sectionItems(section).length} navigable
+            onPress={() => { onPressSerie(sectionItems(section)[0].ID_SERIE) }} /> :
+          <SectionHeader title={section.title} />)}
         stickySectionHeadersEnabled={true}
         ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
         extraData={toggleElement}
