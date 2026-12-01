@@ -31,9 +31,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import SettingsManager from '../api/SettingsManager';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { BottomSheet } from '../components/BottomSheet';
-import { Icon } from '../components/Icon';
-import { CommonStyles } from '../styles/CommonStyles';
+import { MenuCard, MenuRow, MenuSectionTitle, MenuSheet } from '../components/MenuSheet';
 import { getMenuTheme } from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
 
@@ -44,7 +42,7 @@ const GridSizeLabels = ['Petites', 'Moyennes', 'Grandes'];
 // Réglages booléens, regroupés par section. 'key' est le nom de la variable globale sauvegardée.
 const Sections = [
   {
-    title: 'AFFICHAGE',
+    title: 'Affichage',
     withGridSize: true,
     items: [
       { key: 'retractableButtons', icon: 'gesture-tap-button', title: 'Boutons albums rétractables', subtitle: 'Masque les actions secondaires' },
@@ -52,7 +50,7 @@ const Sections = [
     ],
   },
   {
-    title: 'COLLECTION & DONNÉES',
+    title: 'Collection & données',
     items: [
       { key: 'autoSync', icon: 'sync', title: 'Synchronisation automatique', subtitle: 'Met à jour la collection à l\'ouverture' },
       { key: 'imageOnWifi', icon: 'wifi', title: 'Images uniquement en Wi-Fi', subtitle: 'Économise les données mobiles' },
@@ -60,7 +58,7 @@ const Sections = [
     ],
   },
   {
-    title: 'AVANCÉ',
+    title: 'Avancé',
     items: [
       { key: 'showConnectionMessages', icon: 'lan-connect', title: 'Messages de connexion', subtitle: 'Signale les changements de réseau' },
       { key: 'verbose', icon: 'bug-outline', title: 'Informations de débogage', subtitle: 'Affiche des messages techniques' },
@@ -91,28 +89,6 @@ function SettingsPanel({ isVisible, visibleSetter }) {
     Helpers.setAndSaveGlobal(key, value);
   };
 
-  const SettingRow = ({ item, isLast }) =>
-    <Pressable
-      onPress={() => onToggle(item.key, !values[item.key])}
-      android_ripple={{ color: theme.pressed }}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.pressed }]}>
-      <View style={[styles.iconChip, { backgroundColor: theme.chip }]}>
-        <Icon name={item.icon} size={20} color={values[item.key] ? theme.accent : theme.text} />
-      </View>
-      <View style={[styles.rowContent, !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.separator }]}>
-        <View style={styles.rowText}>
-          <Text style={[styles.rowTitle, { color: theme.text }]}>{item.title}</Text>
-          <Text style={[styles.rowSubtitle, { color: theme.muted }]}>{item.subtitle}</Text>
-        </View>
-        <Switch
-          value={values[item.key]}
-          onValueChange={value => onToggle(item.key, value)}
-          thumbColor='white'
-          ios_backgroundColor={theme.switchOff}
-          trackColor={{ false: theme.switchOff, true: theme.accent }} />
-      </View>
-    </Pressable>;
-
   const SegmentedControl = () =>
     <View style={[styles.segmented, { backgroundColor: theme.chip }]}>
       {GridSizeLabels.map((label, index) => {
@@ -129,132 +105,44 @@ function SettingsPanel({ isVisible, visibleSetter }) {
     </View>;
 
   return (
-    <BottomSheet isVisible={isVisible} visibleSetter={visibleSetter} containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[styles.sheet, { backgroundColor: theme.sheet }]}>
-
-        <View style={[styles.notch, { backgroundColor: theme.separator }]} />
-
-        <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Paramètres</Text>
-          <Pressable onPress={() => visibleSetter(false)} hitSlop={10}
-            style={({ pressed }) => [styles.closeButton, { backgroundColor: theme.chip }, pressed && { opacity: 0.6 }]}>
-            <Icon name='close' size={18} color={theme.text} />
-          </Pressable>
+    <MenuSheet isVisible={isVisible} visibleSetter={visibleSetter} title='Paramètres'>
+      {Sections.map(section =>
+        <View key={section.title}>
+          <MenuSectionTitle title={section.title} />
+          <MenuCard>
+            {section.withGridSize ?
+              <View>
+                <MenuRow icon='view-grid-outline' title='Taille des vignettes en grille' isLast />
+                <SegmentedControl />
+                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.separator, marginLeft: 58 }} />
+              </View> : null}
+            {section.items.map((item, index) =>
+              <MenuRow key={item.key}
+                icon={item.icon}
+                iconActive={values[item.key]}
+                title={item.title}
+                subtitle={item.subtitle}
+                isLast={index === section.items.length - 1}
+                onPress={() => onToggle(item.key, !values[item.key])}
+                right={
+                  <Switch
+                    value={values[item.key]}
+                    onValueChange={value => onToggle(item.key, value)}
+                    thumbColor='white'
+                    ios_backgroundColor={theme.switchOff}
+                    trackColor={{ false: theme.switchOff, true: theme.accent }} />} />)}
+          </MenuCard>
         </View>
-
-        {Sections.map(section =>
-          <View key={section.title}>
-            <Text style={[styles.sectionTitle, { color: theme.muted }]}>{section.title}</Text>
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              {section.withGridSize ?
-                <View>
-                  <View style={styles.gridSizeRow}>
-                    <View style={[styles.iconChip, { backgroundColor: theme.chip }]}>
-                      <Icon name='view-grid-outline' size={20} color={theme.text} />
-                    </View>
-                    <Text style={[styles.rowTitle, styles.rowText, { color: theme.text, marginLeft: 12 }]}>Taille des vignettes en grille</Text>
-                  </View>
-                  <SegmentedControl />
-                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.separator, marginLeft: 58 }} />
-                </View> : null}
-              {section.items.map((item, index) =>
-                <SettingRow key={item.key} item={item} isLast={index === section.items.length - 1} />)}
-            </View>
-          </View>
-        )}
-
-      </View>
-    </BottomSheet>
+      )}
+    </MenuSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 16,
-    paddingBottom: 28,
-  },
-  notch: {
-    alignSelf: 'center',
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    marginTop: 8,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    marginBottom: 4,
-    paddingHorizontal: 4,
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-    marginLeft: 12,
-    marginTop: 16,
-    marginBottom: 6,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 12,
-  },
-  iconChip: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 12,
-    paddingVertical: 10,
-    paddingRight: 8,
-  },
-  rowText: {
-    flex: 1,
-    marginRight: 8,
-  },
-  rowTitle: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  rowSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  gridSizeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingTop: 12,
-  },
   segmented: {
     flexDirection: 'row',
-    margin: 12,
+    marginHorizontal: 12,
+    marginBottom: 12,
     padding: 3,
     borderRadius: 12,
   },

@@ -28,14 +28,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, SectionList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { ListItem } from 'react-native-elements';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { AlbumItem } from '../components/AlbumItem';
 import { GridRow } from '../components/CoverGridItem';
 import { albumGridDetailCount } from '../components/GridLayout';
 import { chunkSections, sectionItems, useAlbumPresentation } from '../hooks/useAlbumPresentation';
-import { BottomSheet } from '../components/BottomSheet';
+import { OptionSheet } from '../components/MenuSheet';
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
@@ -269,20 +268,7 @@ function AuteurScreen({ route, navigation }) {
       baseSections;
   }, [displayMode, descendingDateSort, auteurAlbumsBySeries, auteurAlbumsByDate, gridMode, numColumns]);
 
-  const renderPresentationModeItem = (label, mode, isSelected) => {
-    return (
-      <ListItem
-        key={mode}
-        containerStyle={isSelected ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle}
-        onPress={() => onPresentationModeSelected(mode)}>
-        <ListItem.Content>
-          <ListItem.Title style={isSelected ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle}>
-            {label}
-          </ListItem.Title>
-        </ListItem.Content>
-      </ListItem>
-    );
-  }
+  const selectedPresentationMode = displayMode == 'series' ? 'series' : (descendingDateSort ? 'latest' : 'oldest');
 
   return (
     <View style={CommonStyles.screenStyle}>
@@ -368,24 +354,17 @@ function AuteurScreen({ route, navigation }) {
         extraData={toggleElement}
       />
 
-      <BottomSheet
+      <OptionSheet
         isVisible={showPresentationModePanel}
-        containerStyle={CommonStyles.bottomSheetContainerStyle}
-        visibleSetter={setShowPresentationModePanel}>
-        <View style={[CommonStyles.modalViewStyle, { height: '45%', paddingTop: 10, paddingBottom: 10, marginBottom: -10 }]}>
-          {Helpers.renderAnchor()}
-
-          <ListItem containerStyle={CommonStyles.bottomSheetTitleStyle}>
-            <ListItem.Content>
-              <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Tri des albums</ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-
-          {renderPresentationModeItem('Par date (récent d\'abord)', 'latest', displayMode == 'date' && descendingDateSort)}
-          {renderPresentationModeItem('Par date (ancien d\'abord)', 'oldest', displayMode == 'date' && !descendingDateSort)}
-          {renderPresentationModeItem('Par série (A-Z)', 'series', displayMode == 'series')}
-        </View>
-      </BottomSheet>
+        visibleSetter={setShowPresentationModePanel}
+        title='Tri des albums'
+        options={[
+          { key: 'latest', label: 'Par date (récent d\'abord)', icon: 'sort-calendar-descending' },
+          { key: 'oldest', label: 'Par date (ancien d\'abord)', icon: 'sort-calendar-ascending' },
+          { key: 'series', label: 'Par série (A-Z)', icon: 'sort-alphabetical-ascending' },
+        ]}
+        selectedKey={selectedPresentationMode}
+        onSelect={onPresentationModeSelected} />
     </View>
   );
 }

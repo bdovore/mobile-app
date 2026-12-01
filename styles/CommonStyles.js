@@ -408,33 +408,6 @@ export let CommonStyles = EStyleSheet.create({
   bottomSheetContainerStyle: {
     backgroundColor: 'rgba(0.5, 0.25, 0, 0.2)',
   },
-  bottomSheetTitleStyle: {
-    backgroundColor: '$bg',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-    color: '$textcolor',
-    alignSelf: 'center',
-  },
-  bottomSheetItemContainerStyle: {
-    backgroundColor: '$bg',
-    alignSelf: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: '$buttongroupcolor',
-  },
-  bottomSheetSelectedItemContainerStyle: {
-    backgroundColor: '$red',
-    alignSelf: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: '$buttongroupcolor',
-  },
-  bottomSheetItemTextStyle: {
-    color: '$red',
-    alignSelf: 'center',
-  },
-  bottomSheetSelectedItemTextStyle: {
-    color: '$bg',
-    alignSelf: 'center',
-  },
   bottomSheetNotchStyle: {
     backgroundColor: 'lightgrey',
     borderBottomColor: 'lightgrey',

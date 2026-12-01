@@ -29,11 +29,10 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import { ActivityIndicator, FlatList, Linking, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { ListItem } from 'react-native-elements';
 
 import { AchatSponsorIcon } from '../components/AchatSponsorIcon';
 import { AlbumMarkers } from '../components/AlbumMarkers';
-import { BottomSheet } from '../components/BottomSheet';
+import { OptionSheet } from '../components/MenuSheet';
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
@@ -682,29 +681,17 @@ function AlbumScreen({ route, navigation }) {
           </CollapsableSection> : null}
 
         {/* Editions chooser */}
-        <BottomSheet
-          isVisible={showEditionsChooser}>
-          <ListItem key='0' containerStyle={CommonStyles.bottomSheetTitleStyle}>
-            <ListItem.Content>
-              <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Editions</ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-          {albumEditionsData.map((item, index) => (
-            <ListItem key={index + 1}
-              containerStyle={
-                (index == editionIndex ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle)}
-              onPress={() => {
-                onChooseEdition(index);
-              }}>
-              <ListItem.Content>
-                <ListItem.Title style={
-                  (index == editionIndex ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle)}>
-                  {item.NOM_EDITION}
-                </ListItem.Title>
-              </ListItem.Content>
-            </ListItem>
-          ))}
-        </BottomSheet>
+        <OptionSheet
+          isVisible={showEditionsChooser}
+          visibleSetter={setShowEditionsChooser}
+          title='Éditions'
+          options={albumEditionsData.map((item, index) => ({
+            key: index,
+            label: item.NOM_EDITION,
+            subtitle: [Helpers.getDateParutionAlbum(item), item.COMMENT_EDITION].filter(Boolean).join(' · ') || null,
+          }))}
+          selectedKey={editionIndex}
+          onSelect={onChooseEdition} />
 
       </ScrollView>
 

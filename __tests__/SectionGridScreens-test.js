@@ -36,6 +36,7 @@ jest.mock('../components/SmallLoadingIndicator', () => ({
 jest.mock('../components/RatingStars', () => ({RatingStars: 'RatingStars'}));
 jest.mock('../components/SerieMarkers', () => ({SerieMarkers: 'SerieMarkers'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
+jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('react-native-elements', () => {
   const Item = props => require('react').createElement('ListItem', props, props.children);
@@ -235,8 +236,8 @@ describe('AuteurScreen', () => {
   };
 
   const selectPresentation = index => {
-    const items = tree.root.findAll(node => node.type === 'ListItem' && node.props.onPress);
-    act(() => items[index].props.onPress());
+    const sheet = tree.root.findByType('OptionSheet');
+    act(() => sheet.props.onSelect(sheet.props.options[index].key));
   };
 
   beforeEach(() => {

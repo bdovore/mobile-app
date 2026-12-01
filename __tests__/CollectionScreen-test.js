@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Dimensions, FlatList} from 'react-native';
-import {ButtonGroup, ListItem, SearchBar} from 'react-native-elements';
+import {ButtonGroup, SearchBar} from 'react-native-elements';
 import CollectionScreen from '../screens/CollectionScreen';
 import NewsScreen from '../screens/NewsScreen';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
@@ -35,6 +35,7 @@ jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
+jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {iconStyle: {}, iconEnabledStyle: {}, progressBarStyle: {}, switchStyle: {}, markIconDisabled: {}},
@@ -137,11 +138,8 @@ const data = () => screen.root.findByType(FlatList).props.data;
 const columns = size => getGridColumns(Dimensions.get('window').width, size);
 const fontScale = () => Dimensions.get('window').fontScale;
 const selectFilter = (menu, mode) => {
-  const sheets = screen.root.findAllByType('BottomSheet');
-  const choices = sheets[menu]
-    .findAllByType(ListItem)
-    .filter(item => item.props.onPress);
-  act(() => choices[mode].props.onPress());
+  const sheet = screen.root.findAllByType('OptionSheet')[menu];
+  act(() => sheet.props.onSelect(sheet.props.options[mode].key));
 };
 const showAlbums = () =>
   act(() => screen.root.findByType(ButtonGroup).props.onPress(1));
