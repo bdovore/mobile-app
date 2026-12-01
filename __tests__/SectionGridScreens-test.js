@@ -286,6 +286,35 @@ describe('AuteurScreen', () => {
     expect(refreshed.flatMap(section => section.data)).toHaveLength(albums.length);
   });
 
+  it('refreshes the loaded albums when the screen gets the focus again', () => {
+    let onFocus;
+    const focusNavigation = {
+      ...navigation,
+      addListener: (event, callback) => {
+        onFocus = callback;
+        return () => {};
+      },
+    };
+    APIManager.fetchAlbum.mockImplementation(callback =>
+      callback({items: albums, totalItems: albums.length, error: ''}),
+    );
+    act(() => {
+      tree = renderer.create(
+        <AuteurScreen
+          route={{params: {author: {ID_AUTEUR: 9, PSEUDO: 'Auteur'}}}}
+          navigation={focusNavigation}
+        />,
+      );
+    });
+    CollectionManager.refreshAlbumSeries.mockClear();
+
+    act(() => onFocus());
+
+    // The listener was created at the first render, before the albums were loaded
+    const refreshed = CollectionManager.refreshAlbumSeries.mock.calls[0][0];
+    expect(refreshed.flatMap(section => section.data)).toHaveLength(albums.length);
+  });
+
   it('does not rebuild the grid rows on unrelated updates', () => {
     setGridMode(true);
     renderAuthor();

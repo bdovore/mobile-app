@@ -127,7 +127,7 @@ function AuteurScreen({ route, navigation }) {
     refreshDataIfNeeded();
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
-      toggle();
+      toggleRef.current();
     });
     return willFocusSubscription;
   }, []);
@@ -224,8 +224,15 @@ function AuteurScreen({ route, navigation }) {
     setLoading(false);
   }
 
+  // Show the edition owned of each album (e.g. after an edition was added in
+  // the album screen). Made from the current state: also called by the focus
+  // listener, created at the first render.
   const refreshData = () => {
-    CollectionManager.refreshAlbumSeries(auteurAlbumsBySeries);
+    setAuteurAlbumsBySeries(sections => {
+      const refreshed = sections.map(section => ({ ...section, data: section.data.slice() }));
+      CollectionManager.refreshAlbumSeries(refreshed);
+      return refreshed;
+    });
     setNbUserAlbums(CollectionManager.getNbOfUserAlbumsByAuthor(author.ID_AUTEUR));
   }
 
