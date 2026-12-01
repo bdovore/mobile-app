@@ -89,7 +89,7 @@ const GETHeaders = new Headers({
   'Content-Type': 'application/json',
 });
 
-const fetchZIP = async (url) => {
+const fetchZIP = async (url, signal) => {
   if (url.includes('TOKEN=offline')) {
     const msg = 'Won\'t perform fetch with offline token: ' + url;
     console.debug(msg);
@@ -101,6 +101,7 @@ const fetchZIP = async (url) => {
     method: 'GET',
     compress: true,
     headers: GETHeaders,
+    ...(signal ? { signal } : {}),
   });
 };
 
@@ -537,6 +538,12 @@ export async function fetchSerie(id_serie, callback, params = {}) {
       mode: 1,
     }, ...params
   });
+}
+
+// The catalogue returns compact rows. Fetch the full record only when opening a sheet.
+export async function catalogueRequest(data, params, signal) {
+  const response = await fetchZIP(concatParamsToURL(getBaseURL(data), params), signal);
+  return response.json();
 }
 
 export async function fetchSerieByTerm(term, callback, params = {}) {
