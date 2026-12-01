@@ -205,28 +205,27 @@ export function AccountPage({
         </View>
       </ScrollView>
       {onClose ? (
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel="Fermer"
-        accessibilityState={{disabled: busy}}
-        onPress={onClose}
-        disabled={busy}
-        hitSlop={12}
-        style={[
-          styles.close,
-          {
-            top: insets.top + 12,
-            backgroundColor: showLogo
-              ? 'rgba(0,0,0,0.06)'
-              : c.dark
-              ? '#2c2c2c'
-              : '#e6e2de',
-          },
-        ]}>
-        <Ionicons name="close" size={22} color={showLogo ? '#333' : c.text} />
-      </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Fermer"
+          accessibilityState={{disabled: busy}}
+          onPress={onClose}
+          disabled={busy}
+          hitSlop={12}
+          style={[
+            styles.close,
+            {
+              top: insets.top + 12,
+              backgroundColor: showLogo
+                ? 'rgba(0,0,0,0.06)'
+                : c.dark
+                ? '#2c2c2c'
+                : '#e6e2de',
+            },
+          ]}>
+          <Ionicons name="close" size={22} color={showLogo ? '#333' : c.text} />
+        </TouchableOpacity>
       ) : null}
-
     </KeyboardAvoidingView>
   );
 }

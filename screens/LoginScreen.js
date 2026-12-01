@@ -216,7 +216,6 @@ function LoginScreen({navigation}) {
       }
       await SettingsManager.setForceOffline(true);
       close();
-
     });
   if (connected && AuthManager.hasSession()) {
     return (
@@ -256,7 +255,6 @@ function LoginScreen({navigation}) {
       error={error}
       busy={busy || !ready}
       onClose={canClose ? close : undefined}>
-
       {['login', 'register', 'forgot'].includes(mode) ? (
         <AccountField
           label={mode === 'login' ? 'Pseudo ou e-mail' : 'Pseudo'}

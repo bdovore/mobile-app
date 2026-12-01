@@ -26,10 +26,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useMemo } from 'react';
-import { FlatList, Image, Linking, TouchableOpacity } from 'react-native';
+import React, {useMemo} from 'react';
+import {FlatList, Image, Linking, TouchableOpacity} from 'react-native';
 
-import { CommonStyles } from '../styles/CommonStyles';
+import {CommonStyles} from '../styles/CommonStyles';
 
 const defaultSponsors = [
   {
@@ -69,16 +69,19 @@ function parseSponsorsList(json) {
   return defaultSponsors;
 }
 
-export function AchatSponsorIcon({ album, style }) {
+export function AchatSponsorIcon({album, style}) {
   // Note: hooks must be called unconditionally, before any early return
   const sponsorsListJson = global.sponsorsList;
-  const sponsorsList = useMemo(() => parseSponsorsList(sponsorsListJson), [sponsorsListJson]);
+  const sponsorsList = useMemo(
+    () => parseSponsorsList(sponsorsListJson),
+    [sponsorsListJson],
+  );
 
   // The sponsors are shuffled once per album (not on each render)
   const sponsorsWithLinks = useMemo(() => {
     const shuffled = [...sponsorsList].sort(() => 0.5 - Math.random());
     return shuffled
-      .map((sponsor) => {
+      .map(sponsor => {
         const patterns = sponsor && sponsor.patterns;
         if (!patterns) {
           return null;
@@ -94,7 +97,7 @@ export function AchatSponsorIcon({ album, style }) {
             encodeURIComponent(album.TITRE_TOME),
           );
         }
-        return url ? { ...sponsor, url } : null;
+        return url ? {...sponsor, url} : null;
       })
       .filter(Boolean);
   }, [album, sponsorsList]);
@@ -108,26 +111,23 @@ export function AchatSponsorIcon({ album, style }) {
     return null;
   }
 
-  const renderItem = ({ item }) => (
+  const renderItem = ({item}) => (
     <TouchableOpacity
       onPress={() => Linking.openURL(item.url)}
       title={item.title}
-      style={{ marginRight: 16 }}>
-      <Image
-        source={{ uri: item.logo }}
-        style={CommonStyles.sponsorIcon}
-      />
+      style={{marginRight: 16}}>
+      <Image source={{uri: item.logo}} style={CommonStyles.sponsorIcon} />
     </TouchableOpacity>
   );
 
   return (
     <FlatList
-      style={[{ marginTop: 10 }, style]}
+      style={[{marginTop: 10}, style]}
       data={sponsorsWithLinks}
       horizontal
-      keyExtractor={(item) => item.label}
+      keyExtractor={item => item.label}
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ alignItems: 'center' }}
+      contentContainerStyle={{alignItems: 'center'}}
       renderItem={renderItem}
     />
   );

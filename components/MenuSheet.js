@@ -27,59 +27,107 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 
-import { BottomSheet } from './BottomSheet';
-import { Icon } from './Icon';
-import { CommonStyles } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-
+import {BottomSheet} from './BottomSheet';
+import {Icon} from './Icon';
+import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Feuille de menu : poignée, titre (et sous-titre) avec bouton de fermeture, puis le contenu.
-export function MenuSheet({ isVisible, visibleSetter, title, subtitle, style, modalProps, children }) {
+export function MenuSheet({
+  isVisible,
+  visibleSetter,
+  title,
+  subtitle,
+  style,
+  modalProps,
+  children,
+}) {
   const theme = getMenuTheme();
   const close = () => visibleSetter?.(false);
 
   return (
-    <BottomSheet isVisible={isVisible} visibleSetter={close} modalProps={modalProps}
+    <BottomSheet
+      isVisible={isVisible}
+      visibleSetter={close}
+      modalProps={modalProps}
       containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[styles.sheet, { backgroundColor: theme.sheet }, style]}>
+      <View style={[styles.sheet, {backgroundColor: theme.sheet}, style]}>
+        <View style={[styles.notch, {backgroundColor: theme.separator}]} />
 
-        <View style={[styles.notch, { backgroundColor: theme.separator }]} />
-
-        {title ?
+        {title ? (
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-              {subtitle ? <Text style={[styles.headerSubtitle, { color: theme.muted }]} numberOfLines={2}>{subtitle}</Text> : null}
+              <Text
+                style={[styles.headerTitle, {color: theme.text}]}
+                numberOfLines={1}>
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text
+                  style={[styles.headerSubtitle, {color: theme.muted}]}
+                  numberOfLines={2}>
+                  {subtitle}
+                </Text>
+              ) : null}
             </View>
-            <Pressable onPress={close} hitSlop={10}
-              style={({ pressed }) => [styles.closeButton, { backgroundColor: theme.chip }, pressed && { opacity: 0.6 }]}>
-              <Icon name='close' size={18} color={theme.text} />
+            <Pressable
+              onPress={close}
+              hitSlop={10}
+              style={({pressed}) => [
+                styles.closeButton,
+                {backgroundColor: theme.chip},
+                pressed && {opacity: 0.6},
+              ]}>
+              <Icon name="close" size={18} color={theme.text} />
             </Pressable>
-          </View> : null}
+          </View>
+        ) : null}
 
         {children}
-
       </View>
-    </BottomSheet>);
+    </BottomSheet>
+  );
 }
 
 // Titre de section en petites capitales, au-dessus d'une MenuCard.
-export function MenuSectionTitle({ title }) {
+export function MenuSectionTitle({title}) {
   const theme = getMenuTheme();
-  return <Text style={[styles.sectionTitle, { color: theme.muted }]}>{title.toUpperCase()}</Text>;
+  return (
+    <Text style={[styles.sectionTitle, {color: theme.muted}]}>
+      {title.toUpperCase()}
+    </Text>
+  );
 }
 
 // Carte arrondie regroupant des lignes de menu.
-export function MenuCard({ style, children }) {
+export function MenuCard({style, children}) {
   const theme = getMenuTheme();
-  return <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }, style]}>{children}</View>;
+  return (
+    <View
+      style={[
+        styles.card,
+        {backgroundColor: theme.card, borderColor: theme.border},
+        style,
+      ]}>
+      {children}
+    </View>
+  );
 }
 
 // Ligne de menu : pastille d'icône optionnelle, titre, sous-titre optionnel et élément à droite.
 // 'iconActive' colore seulement l'icône (ex. réglage activé), 'selected' surligne toute la ligne.
-export function MenuRow({ icon, iconActive = false, title, subtitle, selected = false, onPress, right, isLast = false }) {
+export function MenuRow({
+  icon,
+  iconActive = false,
+  title,
+  subtitle,
+  selected = false,
+  onPress,
+  right,
+  isLast = false,
+}) {
   const theme = getMenuTheme();
   const color = selected ? theme.accent : theme.text;
 
@@ -87,45 +135,96 @@ export function MenuRow({ icon, iconActive = false, title, subtitle, selected = 
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      android_ripple={{ color: theme.pressed }}
-      style={({ pressed }) => [styles.row, { paddingLeft: icon ? 12 : 4 },
-        selected && { backgroundColor: theme.activeBg },
-        pressed && !selected && { backgroundColor: theme.pressed }]}>
-      {icon ?
-        <View style={[styles.iconChip, { backgroundColor: selected ? theme.activeChip : theme.chip }]}>
-          <Icon name={icon} size={20} color={selected || iconActive ? theme.accent : theme.text} />
-        </View> : null}
-      <View style={[styles.rowContent, !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.separator }]}>
+      android_ripple={{color: theme.pressed}}
+      style={({pressed}) => [
+        styles.row,
+        {paddingLeft: icon ? 12 : 4},
+        selected && {backgroundColor: theme.activeBg},
+        pressed && !selected && {backgroundColor: theme.pressed},
+      ]}>
+      {icon ? (
+        <View
+          style={[
+            styles.iconChip,
+            {backgroundColor: selected ? theme.activeChip : theme.chip},
+          ]}>
+          <Icon
+            name={icon}
+            size={20}
+            color={selected || iconActive ? theme.accent : theme.text}
+          />
+        </View>
+      ) : null}
+      <View
+        style={[
+          styles.rowContent,
+          !isLast && {
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: theme.separator,
+          },
+        ]}>
         <View style={styles.rowText}>
-          <Text style={[styles.rowTitle, { color }, selected && styles.rowTitleSelected]}>{title}</Text>
-          {subtitle ? <Text style={[styles.rowSubtitle, { color: theme.muted }]}>{subtitle}</Text> : null}
+          <Text
+            style={[
+              styles.rowTitle,
+              {color},
+              selected && styles.rowTitleSelected,
+            ]}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={[styles.rowSubtitle, {color: theme.muted}]}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         {right}
       </View>
-    </Pressable>);
+    </Pressable>
+  );
 }
 
 // Menu de choix unique : options [{ key, label, icon?, subtitle? }], l'option 'selectedKey' est cochée.
-export function OptionSheet({ isVisible, visibleSetter, title, options, selectedKey, onSelect, modalProps }) {
+export function OptionSheet({
+  isVisible,
+  visibleSetter,
+  title,
+  options,
+  selectedKey,
+  onSelect,
+  modalProps,
+}) {
   const theme = getMenuTheme();
 
   return (
-    <MenuSheet isVisible={isVisible} visibleSetter={visibleSetter} title={title} modalProps={modalProps}>
+    <MenuSheet
+      isVisible={isVisible}
+      visibleSetter={visibleSetter}
+      title={title}
+      modalProps={modalProps}>
       <MenuCard style={styles.optionCard}>
         {options.map((option, index) => {
           const selected = String(option.key) === String(selectedKey);
           return (
-            <MenuRow key={option.key}
+            <MenuRow
+              key={option.key}
               icon={option.icon}
               title={option.label}
               subtitle={option.subtitle}
               selected={selected}
               isLast={index === options.length - 1}
               onPress={() => onSelect(option.key)}
-              right={selected ? <Icon name='check' size={20} color={theme.accent} /> : null} />);
+              right={
+                selected ? (
+                  <Icon name="check" size={20} color={theme.accent} />
+                ) : null
+              }
+            />
+          );
         })}
       </MenuCard>
-    </MenuSheet>);
+    </MenuSheet>
+  );
 }
 
 const styles = StyleSheet.create({

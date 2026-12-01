@@ -15,7 +15,11 @@ jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
 jest.mock('../styles/CommonStyles', () => ({
-  CommonStyles: {markIconEnabled: {}, markIconDisabled: {}, markWishIconEnabled: {}},
+  CommonStyles: {
+    markIconEnabled: {},
+    markIconDisabled: {},
+    markWishIconEnabled: {},
+  },
   bdovored: 'red',
   bdovorlightred: 'red',
 }));
@@ -44,7 +48,10 @@ jest.mock('../api/CollectionManager', () => ({
   setSerieExcludeFlag: jest.fn(),
 }));
 
-const serverFails = (api) => api.mockImplementation((item, callback) => callback({error: 'Erreur réseau'}));
+const serverFails = api =>
+  api.mockImplementation((item, callback) =>
+    callback({error: 'Erreur réseau'}),
+  );
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,24 +78,39 @@ const render = element => {
 it('stops the album "Ignorer" button and reports the error when the server fails', async () => {
   serverFails(APIManager.excludeAlbum);
   const tree = render(
-    <AlbumMarkers item={{ID_TOME: 1, ID_EDITION: 1, FLG_ACHAT: 'N'}} gridMode showExclude availableWidth={500} />,
+    <AlbumMarkers
+      item={{ID_TOME: 1, ID_EDITION: 1, FLG_ACHAT: 'N'}}
+      gridMode
+      showExclude
+      availableWidth={500}
+    />,
   );
-  const button = () => tree.root.findAllByType(GridMarkerButton).find(b => b.props.label === 'Ignorer');
+  const button = () =>
+    tree.root
+      .findAllByType(GridMarkerButton)
+      .find(b => b.props.label === 'Ignorer');
 
   await act(async () => {
     await button().props.onPress();
   });
 
   expect(button().props.processing).toBe(false);
-  expect(Helpers.showToast).toHaveBeenCalledWith(true, expect.any(String), 'Erreur réseau');
+  expect(Helpers.showToast).toHaveBeenCalledWith(
+    true,
+    expect.any(String),
+    'Erreur réseau',
+  );
   expect(CollectionManager.setAlbumExcludedFlag).not.toHaveBeenCalled();
 });
 
 it('stops the serie "Ignorer" button and keeps the serie unchanged when the server fails', async () => {
   serverFails(APIManager.excludeSerie);
   const serie = {ID_SERIE: 1, IS_EXCLU: 0};
-  const tree = render(<SerieMarkers item={serie} serieAlbums={[]} showExclude />);
-  const button = () => tree.root.findAllByType(MarkerButton).find(b => b.props.text === 'Ignorer');
+  const tree = render(
+    <SerieMarkers item={serie} serieAlbums={[]} showExclude />,
+  );
+  const button = () =>
+    tree.root.findAllByType(MarkerButton).find(b => b.props.text === 'Ignorer');
 
   await act(async () => {
     await button().props.onPress();
@@ -97,5 +119,9 @@ it('stops the serie "Ignorer" button and keeps the serie unchanged when the serv
   expect(button().props.processing).toBe(false);
   expect(button().props.checked).toBe(false);
   expect(CollectionManager.setSerieExcludeFlag).not.toHaveBeenCalled();
-  expect(Helpers.showToast).toHaveBeenCalledWith(true, expect.any(String), 'Erreur réseau');
+  expect(Helpers.showToast).toHaveBeenCalledWith(
+    true,
+    expect.any(String),
+    'Erreur réseau',
+  );
 });

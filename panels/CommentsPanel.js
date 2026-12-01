@@ -27,37 +27,42 @@
  */
 
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import {ScrollView, StyleSheet, Text, View} from 'react-native';
 
-import { MenuSheet } from '../components/MenuSheet';
-import { ReviewCard } from '../components/ReviewCard';
-import { Icon } from '../components/Icon';
-import { windowHeight } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
+import {MenuSheet} from '../components/MenuSheet';
+import {ReviewCard} from '../components/ReviewCard';
+import {Icon} from '../components/Icon';
+import {windowHeight} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 
-
-function CommentsPanel({ comments, isVisible, visibleSetter }) {
-
+function CommentsPanel({comments, isVisible, visibleSetter}) {
   const theme = getMenuTheme();
 
   const ratedComments = comments.filter(comment => comment.NOTE > 0);
 
-  const renderComment = (item, index) =>
-    <ReviewCard key={index} review={item} onSheet style={styles.comment} />;
+  const renderComment = (item, index) => (
+    <ReviewCard key={index} review={item} onSheet style={styles.comment} />
+  );
 
   return (
     <MenuSheet
       isVisible={isVisible}
       visibleSetter={visibleSetter}
-      title='Avis des lecteurs'
+      title="Avis des lecteurs"
       subtitle={ratedComments.length + ' avis'}>
-      <ScrollView style={{ maxHeight: windowHeight * 0.75 }} contentContainerStyle={styles.list}>
-        {ratedComments.length > 0 ?
-          ratedComments.map(renderComment) :
+      <ScrollView
+        style={{maxHeight: windowHeight * 0.75}}
+        contentContainerStyle={styles.list}>
+        {ratedComments.length > 0 ? (
+          ratedComments.map(renderComment)
+        ) : (
           <View style={styles.empty}>
-            <Icon name='comment-text-outline' size={40} color={theme.muted} />
-            <Text style={[styles.emptyText, { color: theme.muted }]}>Aucun avis pour cet album</Text>
-          </View>}
+            <Icon name="comment-text-outline" size={40} color={theme.muted} />
+            <Text style={[styles.emptyText, {color: theme.muted}]}>
+              Aucun avis pour cet album
+            </Text>
+          </View>
+        )}
       </ScrollView>
     </MenuSheet>
   );

@@ -26,35 +26,34 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { Dimensions, Platform } from 'react-native';
+import {Dimensions, Platform} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Helpers from '../api/Helpers';
-import NetInfo from "@react-native-community/netinfo";
+import NetInfo from '@react-native-community/netinfo';
 import * as AuthManager from './AuthManager';
-
 
 // Defined global parameters that are saved/restored
 let globs = [
-  ['autoSync',               true],
-  ['collectionFetched',      false],
-  ['confirmDeletion',        true],
-  ['explicitContent',        false],
-  ['forceOffline',           false],
-  ['albumGridMode',          false],
-  ['albumGridSize',          'medium'],
-  ['hideSponsoredLinks',     false],
-  ['imageOnWifi',            false],
-  ['lastSyncDate',           null],
-  ['localTimestamp',         null],
-  ['login',                  null],
-  ['openCollection',         false],
-  ['retractableButtons',     false],
-  ['showBDovoreIds',         false],
+  ['autoSync', true],
+  ['collectionFetched', false],
+  ['confirmDeletion', true],
+  ['explicitContent', false],
+  ['forceOffline', false],
+  ['albumGridMode', false],
+  ['albumGridSize', 'medium'],
+  ['hideSponsoredLinks', false],
+  ['imageOnWifi', false],
+  ['lastSyncDate', null],
+  ['localTimestamp', null],
+  ['login', null],
+  ['openCollection', false],
+  ['retractableButtons', false],
+  ['showBDovoreIds', false],
   ['showConnectionMessages', false],
-  ['showExcludedAlbums',     true],
-  ['statGraphMode',          false],
-  ['sponsorsList',           null],
-  ['verbose',                false],
+  ['showExcludedAlbums', true],
+  ['statGraphMode', false],
+  ['sponsorsList', null],
+  ['verbose', false],
 ];
 
 // Target width (in dp) of a grid cell for each cover size setting.
@@ -65,7 +64,6 @@ export const GridSizes = {
 };
 
 class CSettingsManager {
-
   gridModeListeners = new Set();
 
   gridSizeListeners = new Set();
@@ -117,7 +115,9 @@ class CSettingsManager {
   }
 
   notifyGridMode() {
-    this.gridModeListeners.forEach(listener => listener(this.getAlbumGridMode()));
+    this.gridModeListeners.forEach(listener =>
+      listener(this.getAlbumGridMode()),
+    );
   }
 
   toggleAlbumGridMode() {
@@ -128,7 +128,12 @@ class CSettingsManager {
   // Grid cover size: the number of columns is derived from the available width,
   // so that phones, tablets and landscape orientation all get a sensible layout.
   getAlbumGridSize() {
-    return Object.prototype.hasOwnProperty.call(GridSizes, global.albumGridSize ?? '') ? global.albumGridSize : 'medium';
+    return Object.prototype.hasOwnProperty.call(
+      GridSizes,
+      global.albumGridSize ?? '',
+    )
+      ? global.albumGridSize
+      : 'medium';
   }
 
   subscribeToGridSize(listener) {
@@ -138,25 +143,37 @@ class CSettingsManager {
   }
 
   notifyGridSize() {
-    this.gridSizeListeners.forEach(listener => listener(this.getAlbumGridSize()));
+    this.gridSizeListeners.forEach(listener =>
+      listener(this.getAlbumGridSize()),
+    );
   }
 
   setAlbumGridSize(size) {
-    if (!Object.prototype.hasOwnProperty.call(GridSizes, size) || size === this.getAlbumGridSize()) { return; }
+    if (
+      !Object.prototype.hasOwnProperty.call(GridSizes, size) ||
+      size === this.getAlbumGridSize()
+    ) {
+      return;
+    }
     Helpers.setAndSaveGlobal('albumGridSize', size);
     this.notifyGridSize();
   }
 
   constructor() {
     // Resolved once the saved settings and the session are loaded
-    this.loaded = new Promise(resolve => { this.resolveLoaded = resolve; });
+    this.loaded = new Promise(resolve => {
+      this.resolveLoaded = resolve;
+    });
     this.initialize();
-    console.debug("Settings Manager initialized");
+    console.debug('Settings Manager initialized');
   }
 
   initialize() {
-
-    NetInfo.fetch().then(state => this.connectionCallback(state)).catch(error => { console.debug(error)});
+    NetInfo.fetch()
+      .then(state => this.connectionCallback(state))
+      .catch(error => {
+        console.debug(error);
+      });
 
     // Subscribe to network change events
     NetInfo.addEventListener(this.connectionCallback);
@@ -167,48 +184,50 @@ class CSettingsManager {
     global.settingsLoaded = false;
 
     // Set defined parameters in global array
-    globs.forEach(v => global[v[0]] = v[1]);
+    globs.forEach(v => (global[v[0]] = v[1]));
 
-    global['retractableButtons'] = this.isTablet() ? false : true;
+    global.retractableButtons = this.isTablet() ? false : true;
 
     // Remember the initial values to detect changes made while loading
     const initialValues = {};
-    globs.forEach(v => initialValues[v[0]] = global[v[0]]);
+    globs.forEach(v => (initialValues[v[0]] = global[v[0]]));
 
     // Fetched saved values for each global variable
-    AsyncStorage.multiGet(globs.map(v => v[0])).then(async response => {
-      const setKey = (name, value) => {
-        // A value set while settings were loading (e.g. collectionFetched reset
-        // after a database reset) is more recent than the stored one: keep it.
-        if (global[name] !== initialValues[name]) {
-          return;
-        }
-        if (value !== null && value !== undefined) {
-          if (value === '0' || value === '1') {
-            global[name] = (value != '0');  // treat value as boolean
-          } else {
-            global[name] = value;
+    AsyncStorage.multiGet(globs.map(v => v[0]))
+      .then(async response => {
+        const setKey = (name, value) => {
+          // A value set while settings were loading (e.g. collectionFetched reset
+          // after a database reset) is more recent than the stored one: keep it.
+          if (global[name] !== initialValues[name]) {
+            return;
           }
+          if (value !== null && value !== undefined) {
+            if (value === '0' || value === '1') {
+              global[name] = value != '0'; // treat value as boolean
+            } else {
+              global[name] = value;
+            }
+          }
+        };
+        response.forEach(v => {
+          setKey(v[0], v[1]);
+        });
+        this.notifyGridSize();
+        this.notifyGridMode();
+        if (global.forceOffline) {
+          // The connection state may have been set before the offline mode was
+          // loaded
+          global.isConnected = false;
         }
-      };
-      response.forEach((v) => {
-        setKey(v[0], v[1]);
+        this.notifyConnectivity();
+        await AuthManager.initialize();
+        global.settingsLoaded = true;
+        this.resolveLoaded();
+      })
+      .catch(() => {
+        global.settingsLoaded = true;
+        this.resolveLoaded();
       });
-      this.notifyGridSize();
-      this.notifyGridMode();
-      if (global.forceOffline) {
-        // The connection state may have been set before the offline mode was
-        // loaded
-        global.isConnected = false;
-      }
-      this.notifyConnectivity();
-      await AuthManager.initialize();
-      global.settingsLoaded = true;
-      this.resolveLoaded();
-    }).catch(() => {
-      global.settingsLoaded = true;
-      this.resolveLoaded();
-    });
   }
 
   // Wait for the saved settings and the session to be loaded
@@ -216,31 +235,45 @@ class CSettingsManager {
     return this.loaded;
   }
 
-
   // Arrow function: also used as NetInfo listener
-  connectionCallback = (state) => {
+  connectionCallback = state => {
     if (!global.forceOffline) {
       global.connectionType = state.type;
-      global.isConnected = state.isConnected != null ? state.isConnected : state.isInternetReachable;
+      global.isConnected =
+        state.isConnected != null
+          ? state.isConnected
+          : state.isInternetReachable;
       if (global.showConnectionMessages) {
-        Helpers.showToast(false, 'Connexion ' + state.type + (state.isConnected ? ' activée' : ' désactivée'));
+        Helpers.showToast(
+          false,
+          'Connexion ' +
+            state.type +
+            (state.isConnected ? ' activée' : ' désactivée'),
+        );
       }
     }
     this.notifyConnectivity();
-  }
-
+  };
 
   getConnectionStatus(callback = () => {}) {
-    NetInfo.fetch().then(state => {
-      this.connectionCallback(state);
-      if (callback) {
-        callback();
-      }
-    }).catch(error => { console.debug(error) });
+    NetInfo.fetch()
+      .then(state => {
+        this.connectionCallback(state);
+        if (callback) {
+          callback();
+        }
+      })
+      .catch(error => {
+        console.debug(error);
+      });
   }
 
   isWifiConnected() {
-    return !global.forceOffline && global.connectionType == 'wifi' && global.isConnected;
+    return (
+      !global.forceOffline &&
+      global.connectionType == 'wifi' &&
+      global.isConnected
+    );
   }
 
   // Returns true if device is detected as a tablet (empirical guess for Android!)
@@ -250,13 +283,13 @@ class CSettingsManager {
     }
 
     // Roughly evaluate the diagonal dimension (in inches)
-    const { height, width } = Dimensions.get('screen');
+    const {height, width} = Dimensions.get('screen');
     // Note that returned screen dimensions in pixels are divided by dpi
     const widthLen = width / 160;
     const heightLen = height / 160;
     const diagLen = Math.sqrt(widthLen * widthLen + heightLen * heightLen);
     // We consider a tablet larger than 7inch
-    return (diagLen >= 7);
+    return diagLen >= 7;
     /*const pixelDensity = PixelRatio.get();
     const adjustedWidth = width * pixelDensity;
     const adjustedHeight = height * pixelDensity;
@@ -265,8 +298,7 @@ class CSettingsManager {
     }
     return pixelDensity === 2 && (adjustedWidth >= 1920 || adjustedHeight >= 1920);*/
   }
-
-};
+}
 
 const SettingsManager = new CSettingsManager();
 

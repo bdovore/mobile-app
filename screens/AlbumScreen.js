@@ -26,58 +26,84 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useState, useEffect } from 'react';
-import { ActivityIndicator, FlatList, Image, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import React, {useCallback, useState, useEffect} from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from '@react-native-community/datetimepicker';
 
-import { AchatSponsorIcon } from '../components/AchatSponsorIcon';
-import { AlbumMarkers } from '../components/AlbumMarkers';
-import { OptionSheet } from '../components/MenuSheet';
-import { CollapsableSection } from '../components/CollapsableSection';
-import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
-import { CoverImage } from '../components/CoverImage';
-import { Icon } from '../components/Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
+import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
+import {AlbumMarkers} from '../components/AlbumMarkers';
+import {OptionSheet} from '../components/MenuSheet';
+import {CollapsableSection} from '../components/CollapsableSection';
+import {CommonStyles, bdovored, bdovorlightred} from '../styles/CommonStyles';
+import {CoverImage} from '../components/CoverImage';
+import {Icon} from '../components/Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
-import { openAuthor } from '../api/OpenScreens';
+import {openAuthor} from '../api/OpenScreens';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
 import UserCommentPanel from '../panels/UserCommentPanel';
 
-
 const sBits = {
-  'borrower': 1,
-  'borrowerEmail': 2,
-  'comment' : 4,
-  'purchaseDate' : 8,
-  'price' : 16,
+  borrower: 1,
+  borrowerEmail: 2,
+  comment: 4,
+  purchaseDate: 8,
+  price: 16,
 };
 
 // Icons of the author role badges of the "Infos Album" section
 const AUTHOR_ROLE_ICONS = {
-  'scenario': 'notebook-edit-outline',
-  'dessin': 'draw',
-  'couleurs': 'palette-outline',
+  scenario: 'notebook-edit-outline',
+  dessin: 'draw',
+  couleurs: 'palette-outline',
 };
 
 // Tile of the "Infos Album" section: icon, value in bold and caption below
-function DetailTile({ icon, caption, children, theme, accent = false }) {
+function DetailTile({icon, caption, children, theme, accent = false}) {
   const color = accent ? theme.accent : theme.text;
   return (
-    <View style={[styles.tile, { backgroundColor: accent ? theme.activeBg : theme.chip }]}>
+    <View
+      style={[
+        styles.tile,
+        {backgroundColor: accent ? theme.activeBg : theme.chip},
+      ]}>
       <Icon name={icon} size={18} color={accent ? theme.accent : theme.muted} />
       <View style={styles.tileText}>
-        <Text style={[styles.tileValue, { color }]} numberOfLines={2}>{children}</Text>
-        <Text style={[styles.tileCaption, { color: accent ? theme.accent : theme.muted }]} numberOfLines={1}>{caption}</Text>
+        <Text style={[styles.tileValue, {color}]} numberOfLines={2}>
+          {children}
+        </Text>
+        <Text
+          style={[
+            styles.tileCaption,
+            {color: accent ? theme.accent : theme.muted},
+          ]}
+          numberOfLines={1}>
+          {caption}
+        </Text>
       </View>
-    </View>);
+    </View>
+  );
 }
 
-function AlbumScreen({ route, navigation }) {
-
+function AlbumScreen({route, navigation}) {
   const [album, setAlbum] = useState(route.params.item);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
   const [borrower, setBorrower] = useState('');
@@ -108,11 +134,11 @@ function AlbumScreen({ route, navigation }) {
     } else {
       setSavingBits(savingBits => savingBits & ~sBits[flag]);
     }
-  }
+  };
 
-  const isSavingBit = (flag) => {
+  const isSavingBit = flag => {
     return savingBits & sBits[flag];
-  }
+  };
 
   useEffect(() => {
     setIsAlbumInCollection(CollectionManager.isAlbumInCollection(album));
@@ -127,28 +153,34 @@ function AlbumScreen({ route, navigation }) {
       setEditionsLoaded(true);
       setSimilAlbums([]);
       if (global.verbose) {
-        Helpers.showToast(false, 'Téléchargement de l\'album...');
+        Helpers.showToast(false, "Téléchargement de l'album...");
       }
       CollectionManager.fetchAlbumEditions(album, onAlbumEditionsFetched);
       APIManager.fetchSimilAlbums(album.ID_TOME, onSimilFetched);
       APIManager.fetchAlbumComments(album.ID_TOME, onCommentsFetched, 1);
     }
     if (!global.isConnected) {
-      onAlbumEditionsFetched({ items: CollectionManager.getAlbumEditionsInCollection(album.ID_TOME, album.ID_SERIE), error: '' });
+      onAlbumEditionsFetched({
+        items: CollectionManager.getAlbumEditionsInCollection(
+          album.ID_TOME,
+          album.ID_SERIE,
+        ),
+        error: '',
+      });
     }
-  }
+  };
 
   const getAlbumIsExclude = () => {
     if (album.IS_EXCLU == undefined && global.isConnected) {
-      APIManager.fetchIsAlbumExcluded(album, (result) => {
+      APIManager.fetchIsAlbumExcluded(album, result => {
         if (!result.error) {
-          CollectionManager.setAlbumExcludedFlag(album, (result.items != 0));
+          CollectionManager.setAlbumExcludedFlag(album, result.items != 0);
         }
       });
     }
-  }
+  };
 
-  const onAlbumEditionsFetched = (result) => {
+  const onAlbumEditionsFetched = result => {
     setAlbumEditionsData(result.items);
 
     // Initialize the edition index with the current album edition
@@ -158,105 +190,116 @@ function AlbumScreen({ route, navigation }) {
         break;
       }
     }
-  }
+  };
 
-  const onSimilFetched = (result) => {
+  const onSimilFetched = result => {
     setSimilAlbums(result.items);
-  }
+  };
 
   const filteredComments = () => {
     // strip empty comments
-    return comments.filter((comment) => comment.NOTE != null && comment.COMMENT);
-  }
+    return comments.filter(comment => comment.NOTE != null && comment.COMMENT);
+  };
 
-  const onCommentsFetched = (result) => {
+  const onCommentsFetched = result => {
     setComments(result.items);
-  }
+  };
 
   const onShowEditionsChooser = () => {
     setShowEditionsChooser(albumEditionsData.length > 1);
-  }
+  };
 
-  const onChooseEdition = (index) => {
+  const onChooseEdition = index => {
     setShowEditionsChooser(false);
     setEditionIndex(index);
     setAlbum(Helpers.toDict(albumEditionsData[index]));
-  }
+  };
 
-  const onSimilPress = (item) => {
-    navigation.push('Album', { item });
-  }
+  const onSimilPress = item => {
+    navigation.push('Album', {item});
+  };
 
   const onShowSerieScreen = () => {
     if (global.isConnected) {
-      APIManager.fetchSerie(album.ID_SERIE, (result) => {
+      APIManager.fetchSerie(album.ID_SERIE, result => {
         Helpers.openFetchedItem(navigation, 'Serie', result);
       });
     } else {
       const serie = CollectionManager.getSerieInCollection(album.ID_SERIE);
       if (serie) {
-        navigation.push('Serie', { item: Helpers.toDict(serie) });
+        navigation.push('Serie', {item: Helpers.toDict(serie)});
       }
     }
-  }
+  };
 
-
-  const onPressAuteur = (auteur) => openAuthor(navigation, auteur);
+  const onPressAuteur = auteur => openAuthor(navigation, auteur);
 
   const onSaveBorrower = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (borrower != colAlb.NOM_PRET) {
-      if (!Helpers.checkConnection()) { return; }
+      if (!Helpers.checkConnection()) {
+        return;
+      }
       setSavingBit('borrower', true);
-      CollectionManager.setAlbumBorrower(album, borrower, (result) => {
+      CollectionManager.setAlbumBorrower(album, borrower, result => {
         setSavingBit('borrower', false);
       });
     }
-  }
+  };
 
   const onSaveBorrowerEmail = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (borrowerEmail != colAlb.EMAIL_PRET) {
-      if (!Helpers.checkConnection()) { return; }
+      if (!Helpers.checkConnection()) {
+        return;
+      }
       setSavingBit('borrowerEmail', true);
-      CollectionManager.setAlbumBorrowerEmail(album, borrowerEmail, (result) => {
+      CollectionManager.setAlbumBorrowerEmail(album, borrowerEmail, result => {
         setSavingBit('borrowerEmail', false);
       });
     }
-  }
+  };
 
   const onSaveComment = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (comment != colAlb.comment) {
-      if (!Helpers.checkConnection()) { return; }
+      if (!Helpers.checkConnection()) {
+        return;
+      }
       setSavingBit('comment', true);
-      CollectionManager.setAlbumComment(album, comment, (result) => {
+      CollectionManager.setAlbumComment(album, comment, result => {
         setSavingBit('comment', false);
       });
     }
-  }
+  };
 
   // date: Date object selected in the calendar
-  const onSavePurchaseDate = (date) => {
+  const onSavePurchaseDate = date => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
-    const prevDate = colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '';
+    const prevDate = colAlb.DATE_ACHAT
+      ? colAlb.DATE_ACHAT.substring(0, 10)
+      : '';
     const isoDate = Helpers.dateToISO(date);
     if (isoDate != prevDate) {
-      if (!Helpers.checkConnection()) { return; }
+      if (!Helpers.checkConnection()) {
+        return;
+      }
       setPurchaseDate(isoDate);
       setSavingBit('purchaseDate', true);
-      CollectionManager.setAlbumPurchaseDate(album, isoDate, (result) => {
+      CollectionManager.setAlbumPurchaseDate(album, isoDate, result => {
         setSavingBit('purchaseDate', false);
-        if (result.error) { setPurchaseDate(prevDate); }
+        if (result.error) {
+          setPurchaseDate(prevDate);
+        }
       });
     }
-  }
+  };
 
   const onPurchaseDateChange = (event, date) => {
     if (date) {
       onSavePurchaseDate(date);
     }
-  }
+  };
 
   // Android: open the native calendar dialog
   const onShowPurchaseDatePicker = () => {
@@ -266,11 +309,12 @@ function AlbumScreen({ route, navigation }) {
       maximumDate: new Date(),
       onValueChange: onPurchaseDateChange,
     });
-  }
+  };
 
   const onSavePrice = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
-    const prevPrice = Helpers.parsePrice(Helpers.priceToString(colAlb.cote)) ?? '';
+    const prevPrice =
+      Helpers.parsePrice(Helpers.priceToString(colAlb.cote)) ?? '';
     const newPrice = Helpers.parsePrice(price);
     if (newPrice == null) {
       Helpers.showToast(true, 'Prix invalide', 'Exemple : 12,50', 2000);
@@ -279,14 +323,18 @@ function AlbumScreen({ route, navigation }) {
     }
     setPrice(Helpers.priceToString(newPrice));
     if (newPrice != prevPrice) {
-      if (!Helpers.checkConnection()) { return; }
+      if (!Helpers.checkConnection()) {
+        return;
+      }
       setSavingBit('price', true);
-      CollectionManager.setAlbumPrice(album, newPrice, (result) => {
+      CollectionManager.setAlbumPrice(album, newPrice, result => {
         setSavingBit('price', false);
-        if (result.error) { setPrice(Helpers.priceToString(colAlb.cote)); }
+        if (result.error) {
+          setPrice(Helpers.priceToString(colAlb.cote));
+        }
       });
     }
-  }
+  };
 
   const getUserRating = () => {
     // Use the cached user rating for albums in collection
@@ -302,120 +350,218 @@ function AlbumScreen({ route, navigation }) {
       }
     });
     return rate > 0 ? rate : null;
-  }
+  };
 
   const BitLoadingIndicator = () => (
-    <ActivityIndicator size="small" color={global.isDarkMode ? bdovorlightred : bdovored} style={CommonStyles.markerIconStyle} />);
+    <ActivityIndicator
+      size="small"
+      color={global.isDarkMode ? bdovorlightred : bdovored}
+      style={CommonStyles.markerIconStyle}
+    />
+  );
 
-  const keyExtractor = useCallback((item, index) =>
-    Helpers.getAlbumUID(item), []);
+  const keyExtractor = useCallback(
+    (item, index) => Helpers.getAlbumUID(item),
+    [],
+  );
 
-  const renderSimil = useCallback(({ item, index }) => (
-    <TouchableOpacity key={index} onPress={() => onSimilPress(item)} title={item.TITRE_TOME}>
-      <View style={{ flexDirection: 'column', width: 110 }}>
-        <CoverImage item={item} category={1} />
-        <Text numberOfLines={1} textBreakStrategy='balanced' style={{ width: 110, fontSize: 12, paddingLeft: 4, paddingRight: 4 }}>{item.TITRE_TOME}</Text>
-      </View>
-    </TouchableOpacity>), []);
+  const renderSimil = useCallback(
+    ({item, index}) => (
+      <TouchableOpacity
+        key={index}
+        onPress={() => onSimilPress(item)}
+        title={item.TITRE_TOME}>
+        <View style={{flexDirection: 'column', width: 110}}>
+          <CoverImage item={item} category={1} />
+          <Text
+            numberOfLines={1}
+            textBreakStrategy="balanced"
+            style={{width: 110, fontSize: 12, paddingLeft: 4, paddingRight: 4}}>
+            {item.TITRE_TOME}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    ),
+    [],
+  );
 
   const renderAuthorRows = () => {
     const groups = Helpers.getAlbumAuthorsByRole(album);
-    if (groups.length == 0) { return null; }
+    if (groups.length == 0) {
+      return null;
+    }
     return (
       <View style={styles.authors}>
-        {groups.map(({ label, roles, authors }) => (
+        {groups.map(({label, roles, authors}) => (
           <View key={label} style={styles.authorRow}>
-            <Text style={[styles.authorNames, { color: theme.text }]}>
+            <Text style={[styles.authorNames, {color: theme.text}]}>
               {authors.map((auteur, index) => (
                 <Text key={index}>
                   {index > 0 ? ', ' : ''}
-                  {Helpers.isPlaceholderAuthor(auteur.name) ?
-                    <Text style={{ color: theme.muted, fontStyle: 'italic' }}>{auteur.name}</Text> :
-                    <Text onPress={() => onPressAuteur(auteur)}>{Helpers.reverseAuteurName(auteur.name)}</Text>}
-                </Text>))}
+                  {Helpers.isPlaceholderAuthor(auteur.name) ? (
+                    <Text style={{color: theme.muted, fontStyle: 'italic'}}>
+                      {auteur.name}
+                    </Text>
+                  ) : (
+                    <Text onPress={() => onPressAuteur(auteur)}>
+                      {Helpers.reverseAuteurName(auteur.name)}
+                    </Text>
+                  )}
+                </Text>
+              ))}
             </Text>
             <View style={styles.authorRole}>
-              {roles.map(role => <Icon key={role} name={AUTHOR_ROLE_ICONS[role]} size={13} color={theme.accent} />)}
-              <Text style={[styles.authorRoleText, { color: theme.muted }]}>{label}</Text>
+              {roles.map(role => (
+                <Icon
+                  key={role}
+                  name={AUTHOR_ROLE_ICONS[role]}
+                  size={13}
+                  color={theme.accent}
+                />
+              ))}
+              <Text style={[styles.authorRoleText, {color: theme.muted}]}>
+                {label}
+              </Text>
             </View>
-          </View>))}
-      </View>);
-  }
+          </View>
+        ))}
+      </View>
+    );
+  };
 
   const renderDetails = () => {
     const parution = Helpers.getDateParutionAlbum(album);
     const parutionIso = album.DTE_PARUTION ?? album.DATE_PARUTION_EDITION;
-    const isUpcoming = !!parutionIso && parutionIso > Helpers.getNowDateString().substring(0, 10);
-    const ean = album.EAN_EDITION ? 'EAN ' + album.EAN_EDITION : album.ISBN_EDITION ? 'ISBN ' + album.ISBN_EDITION : null;
-    const hasCollection = album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>';
+    const isUpcoming =
+      !!parutionIso &&
+      parutionIso > Helpers.getNowDateString().substring(0, 10);
+    const ean = album.EAN_EDITION
+      ? 'EAN ' + album.EAN_EDITION
+      : album.ISBN_EDITION
+      ? 'ISBN ' + album.ISBN_EDITION
+      : null;
+    const hasCollection =
+      album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>';
     return (
       <View style={styles.details}>
         <View style={styles.tiles}>
-          {album.NOM_EDITION ?
-            <DetailTile icon='domain' caption='Édition' theme={theme}>
+          {album.NOM_EDITION ? (
+            <DetailTile icon="domain" caption="Édition" theme={theme}>
               {album.NOM_EDITION}
-            </DetailTile> : null}
-          {parution ?
-            <DetailTile icon={isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'} caption={isUpcoming ? 'À paraître' : 'Parution'}
-              theme={theme} accent={isUpcoming}>
+            </DetailTile>
+          ) : null}
+          {parution ? (
+            <DetailTile
+              icon={isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'}
+              caption={isUpcoming ? 'À paraître' : 'Parution'}
+              theme={theme}
+              accent={isUpcoming}>
               {parution}
-            </DetailTile> : null}
-          {parseFloat(album.PRIX_BDNET) > 0 ?
-            <DetailTile icon='tag-outline' caption='Prix constaté' theme={theme}>
+            </DetailTile>
+          ) : null}
+          {parseFloat(album.PRIX_BDNET) > 0 ? (
+            <DetailTile
+              icon="tag-outline"
+              caption="Prix constaté"
+              theme={theme}>
               {Helpers.priceToString(album.PRIX_BDNET)} €
-            </DetailTile> : null}
-          {album.DATE_AJOUT ?
-            <DetailTile icon='calendar-plus' caption='Dans ma collection' theme={theme}>
+            </DetailTile>
+          ) : null}
+          {album.DATE_AJOUT ? (
+            <DetailTile
+              icon="calendar-plus"
+              caption="Dans ma collection"
+              theme={theme}>
               {Helpers.dateToString(album.DATE_AJOUT)}
-            </DetailTile> : null}
+            </DetailTile>
+          ) : null}
         </View>
 
-        {hasCollection || album.COMMENT_EDITION ?
+        {hasCollection || album.COMMENT_EDITION ? (
           <View style={styles.tags}>
-            {hasCollection ?
-              <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>Collection {album.NOM_COLLECTION}</Text> : null}
-            {album.COMMENT_EDITION ?
-              <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{album.COMMENT_EDITION}</Text> : null}
-          </View> : null}
+            {hasCollection ? (
+              <Text
+                style={[
+                  styles.tag,
+                  {backgroundColor: theme.chip, color: theme.text},
+                ]}>
+                Collection {album.NOM_COLLECTION}
+              </Text>
+            ) : null}
+            {album.COMMENT_EDITION ? (
+              <Text
+                style={[
+                  styles.tag,
+                  {backgroundColor: theme.chip, color: theme.text},
+                ]}>
+                {album.COMMENT_EDITION}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
-        {ean || global.showBDovoreIds ?
-          <Text selectable style={[styles.identifiers, { color: theme.muted }]}>
-            {[ean, global.showBDovoreIds ? 'ID-BDovore ' + album.ID_TOME + ' · série ' + album.ID_SERIE + ' · édition ' + album.ID_EDITION : null]
-              .filter(Boolean).join('   ·   ')}
-          </Text> : null}
-      </View>);
-  }
+        {ean || global.showBDovoreIds ? (
+          <Text selectable style={[styles.identifiers, {color: theme.muted}]}>
+            {[
+              ean,
+              global.showBDovoreIds
+                ? 'ID-BDovore ' +
+                  album.ID_TOME +
+                  ' · série ' +
+                  album.ID_SERIE +
+                  ' · édition ' +
+                  album.ID_EDITION
+                : null,
+            ]
+              .filter(Boolean)
+              .join('   ·   ')}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   const onShowAlbumImage = () => {
-    navigation.push('Image', { source: APIManager.getAlbumCoverURL(album), copyright: Helpers.getAlbumCopyright(album) });
-  }
+    navigation.push('Image', {
+      source: APIManager.getAlbumCoverURL(album),
+      copyright: Helpers.getAlbumCopyright(album),
+    });
+  };
 
   const onShowComments = () => {
     if (filteredComments().length > 0) {
       setShowComments(true);
     }
-  }
+  };
 
-  const openContribution = async (body) => {
-    if (!global.isConnected) { return; }
+  const openContribution = async body => {
+    if (!global.isConnected) {
+      return;
+    }
     try {
       const url = await AuthManager.openWeb(body);
       await Linking.openURL(url);
-    } catch (error) { Helpers.showToast(true, error.message); }
+    } catch (error) {
+      Helpers.showToast(true, error.message);
+    }
   };
 
-  const onSubmitChanges = () => openContribution({ type: 'correction', id_edition: album.ID_EDITION });
-  const onSubmitNewEdition = () => openContribution({ type: 'edition', id_tome: album.ID_TOME });
+  const onSubmitChanges = () =>
+    openContribution({type: 'correction', id_edition: album.ID_EDITION});
+  const onSubmitNewEdition = () =>
+    openContribution({type: 'edition', id_tome: album.ID_TOME});
 
   const theme = getMenuTheme();
   // The blurred cover background needs the cover to be downloadable
-  const canShowCoverBackground = global.isConnected && !(global.imageOnWifi && !SettingsManager.isWifiConnected());
+  const canShowCoverBackground =
+    global.isConnected &&
+    !(global.imageOnWifi && !SettingsManager.isWifiConnected());
 
   const getTomeLabel = () => {
     const serie = CollectionManager.getSerieInCollection(album.ID_SERIE);
-    const nbTomes = (serie && serie.NB_TOME) ? serie.NB_TOME : 0;
+    const nbTomes = serie && serie.NB_TOME ? serie.NB_TOME : 0;
     return 'Tome ' + album.NUM_TOME + (nbTomes ? ' / ' + nbTomes : '');
-  }
+  };
 
   const onRefresh = () => {
     const isInCollec = CollectionManager.isAlbumInCollection(album);
@@ -432,75 +578,143 @@ function AlbumScreen({ route, navigation }) {
       setBorrower(colAlb.NOM_PRET);
       setBorrowerEmail(colAlb.EMAIL_PRET);
       setComment(colAlb.comment);
-      setPurchaseDate(colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '');
+      setPurchaseDate(
+        colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '',
+      );
       setPrice(Helpers.priceToString(colAlb.cote));
     }
-  }
+  };
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <ScrollView style={{ margin: 0 }}>
-
+      <ScrollView style={{margin: 0}}>
         {/* Header: cover over a blurred copy of itself, title, ratings and comment actions */}
         <View style={styles.hero}>
-          {canShowCoverBackground ?
-            <Image source={{ uri: APIManager.getAlbumCoverURL(album) }} blurRadius={25} style={StyleSheet.absoluteFill} /> : null}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.screen, opacity: canShowCoverBackground ? 0.72 : 1 }]} />
+          {canShowCoverBackground ? (
+            <Image
+              source={{uri: APIManager.getAlbumCoverURL(album)}}
+              blurRadius={25}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: theme.screen,
+                opacity: canShowCoverBackground ? 0.72 : 1,
+              },
+            ]}
+          />
           <TouchableOpacity onPress={onShowAlbumImage} style={styles.heroCover}>
-            <CoverImage item={album} category={1} style={CommonStyles.fullAlbumImageStyle} />
+            <CoverImage
+              item={album}
+              category={1}
+              style={CommonStyles.fullAlbumImageStyle}
+            />
           </TouchableOpacity>
-          <Text style={[styles.heroTitle, { color: theme.text }]}>{tome}</Text>
+          <Text style={[styles.heroTitle, {color: theme.text}]}>{tome}</Text>
 
           {/* Rating, comments and own rating on a single line */}
           <View style={styles.heroPills}>
-            {album.MOYENNE_NOTE_TOME ?
-              <View style={[styles.heroPill, { backgroundColor: theme.chip }]}>
-                <Icon name='star' size={16} color={CommonStyles.ratingStarColor.color} />
-                <Text style={[styles.heroPillValue, { color: theme.text }]}>{(parseFloat(album.MOYENNE_NOTE_TOME) / 2).toFixed(1)}</Text>
-                {album.NB_NOTE_TOME > 0 ?
-                  <Text style={[styles.heroPillCaption, { color: theme.muted }]}>({album.NB_NOTE_TOME})</Text> : null}
-              </View> : null}
-            {filteredComments().length > 0 ?
-              <TouchableOpacity onPress={onShowComments} style={[styles.heroPill, { backgroundColor: theme.chip }]}>
-                <Icon name='comment-text-multiple-outline' size={16} color={theme.text} />
-                <Text style={[styles.heroPillValue, { color: theme.text }]}>{filteredComments().length} avis</Text>
-              </TouchableOpacity> : null}
-            {isAlbumInCollection && global.isConnected ?
-              <TouchableOpacity onPress={() => setShowUserComment(true)}
-                style={[styles.heroPill, { backgroundColor: getUserRating() != null ? theme.activeBg : theme.accent }]}>
-                {getUserRating() != null ?
+            {album.MOYENNE_NOTE_TOME ? (
+              <View style={[styles.heroPill, {backgroundColor: theme.chip}]}>
+                <Icon
+                  name="star"
+                  size={16}
+                  color={CommonStyles.ratingStarColor.color}
+                />
+                <Text style={[styles.heroPillValue, {color: theme.text}]}>
+                  {(parseFloat(album.MOYENNE_NOTE_TOME) / 2).toFixed(1)}
+                </Text>
+                {album.NB_NOTE_TOME > 0 ? (
+                  <Text style={[styles.heroPillCaption, {color: theme.muted}]}>
+                    ({album.NB_NOTE_TOME})
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {filteredComments().length > 0 ? (
+              <TouchableOpacity
+                onPress={onShowComments}
+                style={[styles.heroPill, {backgroundColor: theme.chip}]}>
+                <Icon
+                  name="comment-text-multiple-outline"
+                  size={16}
+                  color={theme.text}
+                />
+                <Text style={[styles.heroPillValue, {color: theme.text}]}>
+                  {filteredComments().length} avis
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {isAlbumInCollection && global.isConnected ? (
+              <TouchableOpacity
+                onPress={() => setShowUserComment(true)}
+                style={[
+                  styles.heroPill,
+                  {
+                    backgroundColor:
+                      getUserRating() != null ? theme.activeBg : theme.accent,
+                  },
+                ]}>
+                {getUserRating() != null ? (
                   <>
-                    <Icon name='star' size={16} color={theme.accent} />
-                    <Text style={[styles.heroPillValue, { color: theme.accent }]}>{(getUserRating() / 2).toFixed(1)}</Text>
-                    <Text style={[styles.heroPillCaption, { color: theme.accent }]}>ma note</Text>
-                    <Icon name='pencil-outline' size={14} color={theme.accent} style={{ marginLeft: 6 }} />
-                  </> :
+                    <Icon name="star" size={16} color={theme.accent} />
+                    <Text style={[styles.heroPillValue, {color: theme.accent}]}>
+                      {(getUserRating() / 2).toFixed(1)}
+                    </Text>
+                    <Text
+                      style={[styles.heroPillCaption, {color: theme.accent}]}>
+                      ma note
+                    </Text>
+                    <Icon
+                      name="pencil-outline"
+                      size={14}
+                      color={theme.accent}
+                      style={{marginLeft: 6}}
+                    />
+                  </>
+                ) : (
                   <>
-                    <Icon name='star-plus-outline' size={16} color='white' />
-                    <Text style={[styles.heroPillValue, { color: 'white' }]}>Noter</Text>
-                  </>}
-              </TouchableOpacity> : null}
+                    <Icon name="star-plus-outline" size={16} color="white" />
+                    <Text style={[styles.heroPillValue, {color: 'white'}]}>
+                      Noter
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
 
-        <CollapsableSection sectionName='Collection' icon='bookshelf'>
-          <View flexDirection='row' style={{ justifyContent: 'space-between', alignItems: 'center', flex: 1 }}>
-
-            <AlbumMarkers style={{ flex: 0, width: '100%', marginBottom: -10 }}
+        <CollapsableSection sectionName="Collection" icon="bookshelf">
+          <View
+            flexDirection="row"
+            style={{
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flex: 1,
+            }}>
+            <AlbumMarkers
+              style={{flex: 0, width: '100%', marginBottom: -10}}
               item={album}
               reduceMode={false}
               retractableButtons={false}
-              showExclude={(CollectionManager.getNbOfUserAlbumsInSerie(album.ID_SERIE) > 0)}
+              showExclude={
+                CollectionManager.getNbOfUserAlbumsInSerie(album.ID_SERIE) > 0
+              }
               refreshCallback={onRefresh}
-              expandCallback={(expanded) => {
+              expandCallback={expanded => {
                 if (CollectionManager.isAlbumInCollection(album)) {
                   if (!expanded) {
                     setShowBorrowerInfos(false);
                     setShowComment(false);
                   }
                   setShowMore(expanded);
-                }}
-            } />
+                }
+              }}
+            />
 
             {/*CollectionManager.isAlbumInCollection(album) ?
               <TouchableOpacity onLongPress={() => { }} onPress={() => {
@@ -521,128 +735,275 @@ function AlbumScreen({ route, navigation }) {
               </TouchableOpacity>
                   : null*/}
           </View>
-          {showMore ? <View style={{ marginTop: 5}}/> : null}
-          {showMore && (isBorrowed && (borrower || borrowerEmail || showBorrowerInfos))?
-            <View style={{ flexDirection: 'row', marginTop: 10 }}>
-              <Text style={[CommonStyles.defaultText, {  }]}>Emprunteur :</Text>
-              {isSavingBit('borrower') ?
-                <BitLoadingIndicator /> :
-                <TextInput multiline={false}
+          {showMore ? <View style={{marginTop: 5}} /> : null}
+          {showMore &&
+          isBorrowed &&
+          (borrower || borrowerEmail || showBorrowerInfos) ? (
+            <View style={{flexDirection: 'row', marginTop: 10}}>
+              <Text style={[CommonStyles.defaultText, {}]}>Emprunteur :</Text>
+              {isSavingBit('borrower') ? (
+                <BitLoadingIndicator />
+              ) : (
+                <TextInput
+                  multiline={false}
                   placeholder="Nom"
                   numberOfLines={1}
                   editable
-                  autoComplete='name'
-                  textContentType='none'
-                  autoCapitalize='sentences'
-                  style={[CommonStyles.attributeTextInputStyle, { flex: 1, marginLeft: 5, padding: 2, textAlignVertical: 'center', height: 20 }]}
-                  onChangeText={(name) => { setBorrower(name);  setShowBorrowerInfos(true); }}
+                  autoComplete="name"
+                  textContentType="none"
+                  autoCapitalize="sentences"
+                  style={[
+                    CommonStyles.attributeTextInputStyle,
+                    {
+                      flex: 1,
+                      marginLeft: 5,
+                      padding: 2,
+                      textAlignVertical: 'center',
+                      height: 20,
+                    },
+                  ]}
+                  onChangeText={name => {
+                    setBorrower(name);
+                    setShowBorrowerInfos(true);
+                  }}
                   onEndEditing={onSaveBorrower}
                   onSubmitEditing={onSaveBorrower}
                   value={borrower}
-                  autoFocus={false} />}
-              {isSavingBit('borrowerEmail') ?
-                <BitLoadingIndicator /> :
-                <TextInput multiline={false}
+                  autoFocus={false}
+                />
+              )}
+              {isSavingBit('borrowerEmail') ? (
+                <BitLoadingIndicator />
+              ) : (
+                <TextInput
+                  multiline={false}
                   placeholder="Email / Tel"
                   numberOfLines={1}
                   editable
-                  autoComplete='email'
-                  keyboardType='email-address'
-                  textContentType='emailAddress'
-                  autoCapitalize='none'
-                  style={[CommonStyles.attributeTextInputStyle, { flex: 1, marginLeft: 5, padding: 2, textAlignVertical: 'center', height: 20 }]}
-                  onChangeText={(email) => { setBorrowerEmail(email); setShowBorrowerInfos(true); }}
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  autoCapitalize="none"
+                  style={[
+                    CommonStyles.attributeTextInputStyle,
+                    {
+                      flex: 1,
+                      marginLeft: 5,
+                      padding: 2,
+                      textAlignVertical: 'center',
+                      height: 20,
+                    },
+                  ]}
+                  onChangeText={email => {
+                    setBorrowerEmail(email);
+                    setShowBorrowerInfos(true);
+                  }}
                   onEndEditing={onSaveBorrowerEmail}
                   onSubmitEditing={onSaveBorrowerEmail}
                   value={borrowerEmail}
-                autoFocus={false} />}
-            </View> : null }
-          {showMore && (isBorrowed && (!borrower && !borrowerEmail && !showBorrowerInfos)) ?
-            <Text style={[CommonStyles.linkText, { marginTop: 10 }]}
-              onPress={() => setShowBorrowerInfos(true)}>Ajouter les infos emprunteur</Text>
-            : null}
-          {showMore ?
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+                  autoFocus={false}
+                />
+              )}
+            </View>
+          ) : null}
+          {showMore &&
+          isBorrowed &&
+          !borrower &&
+          !borrowerEmail &&
+          !showBorrowerInfos ? (
+            <Text
+              style={[CommonStyles.linkText, {marginTop: 10}]}
+              onPress={() => setShowBorrowerInfos(true)}>
+              Ajouter les infos emprunteur
+            </Text>
+          ) : null}
+          {showMore ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 10,
+              }}>
               <Text style={CommonStyles.defaultText}>Acheté le :</Text>
-              {isSavingBit('purchaseDate') ?
-                <BitLoadingIndicator /> :
-                (Platform.OS == 'ios' ?
-                  <DateTimePicker
-                    value={Helpers.isoToDate(purchaseDate)}
-                    mode='date'
-                    display='compact'
-                    locale='fr-FR'
-                    maximumDate={new Date()}
-                    themeVariant={global.isDarkMode ? 'dark' : 'light'}
-                    onValueChange={onPurchaseDateChange}
-                    style={{ marginLeft: 5 }} /> :
-                  <TouchableOpacity onPress={onShowPurchaseDatePicker} title="Date d'achat"
-                    style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 5 }}>
-                    <Text style={[CommonStyles.defaultText, CommonStyles.linkText]}>
-                      {purchaseDate ? Helpers.convertDate(purchaseDate) : 'JJ/MM/AAAA'}
-                    </Text>
-                    <Icon name='calendar' size={18} color={CommonStyles.markIconDisabled.color} style={{ marginLeft: 3 }} />
-                  </TouchableOpacity>)}
-              <Text style={[CommonStyles.defaultText, { marginLeft: 20 }]}>Prix/cote :</Text>
-              {isSavingBit('price') ?
-                <BitLoadingIndicator /> :
-                <TextInput multiline={false}
-                  placeholder='0,00'
+              {isSavingBit('purchaseDate') ? (
+                <BitLoadingIndicator />
+              ) : Platform.OS == 'ios' ? (
+                <DateTimePicker
+                  value={Helpers.isoToDate(purchaseDate)}
+                  mode="date"
+                  display="compact"
+                  locale="fr-FR"
+                  maximumDate={new Date()}
+                  themeVariant={global.isDarkMode ? 'dark' : 'light'}
+                  onValueChange={onPurchaseDateChange}
+                  style={{marginLeft: 5}}
+                />
+              ) : (
+                <TouchableOpacity
+                  onPress={onShowPurchaseDatePicker}
+                  title="Date d'achat"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginLeft: 5,
+                  }}>
+                  <Text
+                    style={[CommonStyles.defaultText, CommonStyles.linkText]}>
+                    {purchaseDate
+                      ? Helpers.convertDate(purchaseDate)
+                      : 'JJ/MM/AAAA'}
+                  </Text>
+                  <Icon
+                    name="calendar"
+                    size={18}
+                    color={CommonStyles.markIconDisabled.color}
+                    style={{marginLeft: 3}}
+                  />
+                </TouchableOpacity>
+              )}
+              <Text style={[CommonStyles.defaultText, {marginLeft: 20}]}>
+                Prix/cote :
+              </Text>
+              {isSavingBit('price') ? (
+                <BitLoadingIndicator />
+              ) : (
+                <TextInput
+                  multiline={false}
+                  placeholder="0,00"
                   numberOfLines={1}
                   editable
                   maxLength={7}
-                  keyboardType='decimal-pad'
-                  textContentType='none'
-                  style={[CommonStyles.attributeTextInputStyle, { width: 80, marginLeft: 5, padding: 2, textAlign: 'right', textAlignVertical: 'center', height: 20 }]}
+                  keyboardType="decimal-pad"
+                  textContentType="none"
+                  style={[
+                    CommonStyles.attributeTextInputStyle,
+                    {
+                      width: 80,
+                      marginLeft: 5,
+                      padding: 2,
+                      textAlign: 'right',
+                      textAlignVertical: 'center',
+                      height: 20,
+                    },
+                  ]}
                   onChangeText={setPrice}
                   onEndEditing={onSavePrice}
                   onSubmitEditing={onSavePrice}
-                  returnKeyType='done'
+                  returnKeyType="done"
                   value={price}
-                  autoFocus={false} />}
-              <Text style={[CommonStyles.defaultText, { marginLeft: 3 }]}>€</Text>
-            </View> : null}
-          {showMore && (comment || showComment) ?
-            <View style={{ flexDirection: 'row', marginTop: 10 }}>
-              <Text style={[CommonStyles.defaultText, { }]}>Mémo : </Text>
-              {isSavingBit('comment') ?
-                <BitLoadingIndicator /> :
-                <TextInput multiline={true}
-                  placeholder='Entrez vos remarques ici'
+                  autoFocus={false}
+                />
+              )}
+              <Text style={[CommonStyles.defaultText, {marginLeft: 3}]}>€</Text>
+            </View>
+          ) : null}
+          {showMore && (comment || showComment) ? (
+            <View style={{flexDirection: 'row', marginTop: 10}}>
+              <Text style={[CommonStyles.defaultText, {}]}>Mémo : </Text>
+              {isSavingBit('comment') ? (
+                <BitLoadingIndicator />
+              ) : (
+                <TextInput
+                  multiline={true}
+                  placeholder="Entrez vos remarques ici"
                   editable
-                  textContentType='none'
-                  autoCapitalize='sentences'
-                  style={[CommonStyles.attributeTextInputStyle, { flex: 1, marginLeft: 5, padding: 2, textAlignVertical: 'top', minHeight: 20}]}
-                  onChangeText={(comment) => { setComment(comment ?? ''); setShowComment(true); }}
+                  textContentType="none"
+                  autoCapitalize="sentences"
+                  style={[
+                    CommonStyles.attributeTextInputStyle,
+                    {
+                      flex: 1,
+                      marginLeft: 5,
+                      padding: 2,
+                      textAlignVertical: 'top',
+                      minHeight: 20,
+                    },
+                  ]}
+                  onChangeText={comment => {
+                    setComment(comment ?? '');
+                    setShowComment(true);
+                  }}
                   onEndEditing={onSaveComment}
-                  returnKeyType='done'
+                  returnKeyType="done"
                   //onSubmitEditing={onSaveComment}
                   value={comment}
-                  autoFocus={false} />}
+                  autoFocus={false}
+                />
+              )}
             </View>
-            : null}
-          {showMore && (!comment && !showComment) ?
-            <Text style={[CommonStyles.linkText, { marginTop: 10, textAlign: 'center' }]}
-              onPress={()=> setShowComment(true)}>Ajouter un mémo privé</Text>
-            : null}
+          ) : null}
+          {showMore && !comment && !showComment ? (
+            <Text
+              style={[
+                CommonStyles.linkText,
+                {marginTop: 10, textAlign: 'center'},
+              ]}
+              onPress={() => setShowComment(true)}>
+              Ajouter un mémo privé
+            </Text>
+          ) : null}
         </CollapsableSection>
 
-        <CollapsableSection sectionName='Infos Album' icon='information-outline'>
+        <CollapsableSection
+          sectionName="Infos Album"
+          icon="information-outline">
           {/* Header: serie with tome, genre and N&B tags */}
-          <TouchableOpacity disabled={!!dontShowSerieScreen} onPress={onShowSerieScreen} style={styles.serieRow}>
-            <Text style={[styles.serieName, { color: dontShowSerieScreen ? theme.text : theme.accent }]}>{album.NOM_SERIE}</Text>
-            {dontShowSerieScreen ? null : <Icon name='chevron-right' size={20} color={theme.accent} />}
+          <TouchableOpacity
+            disabled={!!dontShowSerieScreen}
+            onPress={onShowSerieScreen}
+            style={styles.serieRow}>
+            <Text
+              style={[
+                styles.serieName,
+                {color: dontShowSerieScreen ? theme.text : theme.accent},
+              ]}>
+              {album.NOM_SERIE}
+            </Text>
+            {dontShowSerieScreen ? null : (
+              <Icon name="chevron-right" size={20} color={theme.accent} />
+            )}
           </TouchableOpacity>
           <View style={styles.tags}>
-            {album.NUM_TOME > 0 ? <Text style={[styles.tag, styles.tagStrong, { backgroundColor: theme.chip, color: theme.text }]}>{getTomeLabel()}</Text> : null}
-            {album.NOM_GENRE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{album.NOM_GENRE}</Text> : null}
-            {Helpers.isAlbumBW(album) ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>N&B</Text> : null}
-            {albumEditionsData.length > 1 ?
-              <TouchableOpacity onPress={onShowEditionsChooser} style={[styles.chipButton, { backgroundColor: theme.activeBg }]}>
-                <Icon name='layers-outline' size={14} color={theme.accent} />
-                <Text style={[styles.chipButtonText, { color: theme.accent }]}>{albumEditionsData.length} éditions</Text>
-                <Icon name='chevron-down' size={16} color={theme.accent} />
-              </TouchableOpacity> : null}
+            {album.NUM_TOME > 0 ? (
+              <Text
+                style={[
+                  styles.tag,
+                  styles.tagStrong,
+                  {backgroundColor: theme.chip, color: theme.text},
+                ]}>
+                {getTomeLabel()}
+              </Text>
+            ) : null}
+            {album.NOM_GENRE ? (
+              <Text
+                style={[
+                  styles.tag,
+                  {backgroundColor: theme.chip, color: theme.text},
+                ]}>
+                {album.NOM_GENRE}
+              </Text>
+            ) : null}
+            {Helpers.isAlbumBW(album) ? (
+              <Text
+                style={[
+                  styles.tag,
+                  {backgroundColor: theme.chip, color: theme.text},
+                ]}>
+                N&B
+              </Text>
+            ) : null}
+            {albumEditionsData.length > 1 ? (
+              <TouchableOpacity
+                onPress={onShowEditionsChooser}
+                style={[styles.chipButton, {backgroundColor: theme.activeBg}]}>
+                <Icon name="layers-outline" size={14} color={theme.accent} />
+                <Text style={[styles.chipButtonText, {color: theme.accent}]}>
+                  {albumEditionsData.length} éditions
+                </Text>
+                <Icon name="chevron-down" size={16} color={theme.accent} />
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           {/* Authors: one line per role */}
@@ -653,33 +1014,55 @@ function AlbumScreen({ route, navigation }) {
 
           {/* Contribution actions */}
           <View style={styles.actions}>
-            <TouchableOpacity onPress={onSubmitChanges} title='Proposer une correction'
-              style={[styles.actionButton, { backgroundColor: theme.chip }]}>
-              <Icon name='comment-edit-outline' size={16} color={theme.accent} />
-              <Text style={[styles.actionText, { color: theme.accent }]}>Corriger</Text>
+            <TouchableOpacity
+              onPress={onSubmitChanges}
+              title="Proposer une correction"
+              style={[styles.actionButton, {backgroundColor: theme.chip}]}>
+              <Icon
+                name="comment-edit-outline"
+                size={16}
+                color={theme.accent}
+              />
+              <Text style={[styles.actionText, {color: theme.accent}]}>
+                Corriger
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onSubmitNewEdition} title='Proposer une nouvelle édition'
-              style={[styles.actionButton, { backgroundColor: theme.chip }]}>
-              <Icon name='comment-plus-outline' size={16} color={theme.accent} />
-              <Text style={[styles.actionText, { color: theme.accent }]}>Nouvelle édition</Text>
+            <TouchableOpacity
+              onPress={onSubmitNewEdition}
+              title="Proposer une nouvelle édition"
+              style={[styles.actionButton, {backgroundColor: theme.chip}]}>
+              <Icon
+                name="comment-plus-outline"
+                size={16}
+                color={theme.accent}
+              />
+              <Text style={[styles.actionText, {color: theme.accent}]}>
+                Nouvelle édition
+              </Text>
             </TouchableOpacity>
           </View>
         </CollapsableSection>
 
-        {album.HISTOIRE_TOME ?
-          <CollapsableSection sectionName='Synopsis' icon='text-box-outline'>
-            <Text style={[CommonStyles.defaultText, { textAlign: 'justify' }]}>
+        {album.HISTOIRE_TOME ? (
+          <CollapsableSection sectionName="Synopsis" icon="text-box-outline">
+            <Text style={[CommonStyles.defaultText, {textAlign: 'justify'}]}>
               {Helpers.removeHTMLTags(album.HISTOIRE_TOME)}
             </Text>
-          </CollapsableSection> : null}
+          </CollapsableSection>
+        ) : null}
 
-        {!global.hideSponsoredLinks && global.isConnected ?
-          <CollapsableSection sectionName='Acheter en ligne' icon='cart-outline'>
+        {!global.hideSponsoredLinks && global.isConnected ? (
+          <CollapsableSection
+            sectionName="Acheter en ligne"
+            icon="cart-outline">
             <AchatSponsorIcon album={album} />
-          </CollapsableSection> : null}
+          </CollapsableSection>
+        ) : null}
 
-        {similAlbums.length > 0 ?
-          <CollapsableSection sectionName='À voir aussi' icon='lightbulb-on-outline'>
+        {similAlbums.length > 0 ? (
+          <CollapsableSection
+            sectionName="À voir aussi"
+            icon="lightbulb-on-outline">
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -687,37 +1070,43 @@ function AlbumScreen({ route, navigation }) {
               data={similAlbums}
               renderItem={renderSimil}
               keyExtractor={keyExtractor}
-              style={{ height: 170 }}
+              style={{height: 170}}
             />
-          </CollapsableSection> : null}
+          </CollapsableSection>
+        ) : null}
 
         {/* Editions chooser */}
         <OptionSheet
           isVisible={showEditionsChooser}
           visibleSetter={setShowEditionsChooser}
-          title='Éditions'
+          title="Éditions"
           options={albumEditionsData.map((item, index) => ({
             key: index,
             label: item.NOM_EDITION,
-            subtitle: [Helpers.getDateParutionAlbum(item), item.COMMENT_EDITION].filter(Boolean).join(' · ') || null,
+            subtitle:
+              [Helpers.getDateParutionAlbum(item), item.COMMENT_EDITION]
+                .filter(Boolean)
+                .join(' · ') || null,
           }))}
           selectedKey={editionIndex}
-          onSelect={onChooseEdition} />
-
+          onSelect={onChooseEdition}
+        />
       </ScrollView>
 
       {/* Comments */}
       <CommentsPanel
         comments={filteredComments()}
         isVisible={showComments}
-        visibleSetter={setShowComments} />
+        visibleSetter={setShowComments}
+      />
 
       {/* Comments */}
       <UserCommentPanel
         album={album}
         isVisible={showUserComment}
         visibleSetter={setShowUserComment}
-        comments={comments} />
+        comments={comments}
+      />
     </View>
   );
 }

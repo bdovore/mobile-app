@@ -7,7 +7,10 @@ import SettingsManager from '../api/SettingsManager';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
 import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
-import {albumGridDetailCount, getGridItemHeight} from '../components/GridLayout';
+import {
+  albumGridDetailCount,
+  getGridItemHeight,
+} from '../components/GridLayout';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -23,20 +26,25 @@ jest.mock('../styles/CommonStyles', () => {
   const styles = new Proxy({}, {get: () => ({})});
   return {CommonStyles: styles, AlbumItemHeight: 100, AlbumImageWidth: 90};
 });
-jest.mock('../components/AlbumGridItem', () => ({AlbumGridItem: 'AlbumGridItem'}));
+jest.mock('../components/AlbumGridItem', () => ({
+  AlbumGridItem: 'AlbumGridItem',
+}));
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 jest.mock('../components/CollapsableSection', () => ({
   CollapsableSection: ({children}) => children,
 }));
-jest.mock('../components/LoadingIndicator', () => ({LoadingIndicator: 'LoadingIndicator'}));
+jest.mock('../components/LoadingIndicator', () => ({
+  LoadingIndicator: 'LoadingIndicator',
+}));
 jest.mock('../components/RatingStars', () => ({RatingStars: 'RatingStars'}));
 jest.mock('../components/SerieMarkers', () => ({SerieMarkers: 'SerieMarkers'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
 jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('react-native-elements', () => {
-  const Item = props => require('react').createElement('ListItem', props, props.children);
+  const Item = props =>
+    require('react').createElement('ListItem', props, props.children);
   Item.Content = 'ListItemContent';
   Item.Title = 'ListItemTitle';
   return {ListItem: Item};
@@ -74,7 +82,11 @@ const makeAlbums = (count, serieId = 1) =>
 
 const {width, height, fontScale} = Dimensions.get('window');
 const columns = () => getGridColumns(width, 'medium');
-const navigation = {addListener: () => () => {}, setOptions: jest.fn(), push: jest.fn()};
+const navigation = {
+  addListener: () => () => {},
+  setOptions: jest.fn(),
+  push: jest.fn(),
+};
 
 let tree;
 const list = () => tree.root.findByType(SectionList);
@@ -132,7 +144,15 @@ describe('SerieScreen', () => {
     act(() => {
       tree = renderer.create(
         <SerieScreen
-          route={{params: {item: {ID_SERIE: 1, NOM_SERIE: 'Série 1', HISTOIRE_SERIE: 'Il était une fois'}}}}
+          route={{
+            params: {
+              item: {
+                ID_SERIE: 1,
+                NOM_SERIE: 'Série 1',
+                HISTOIRE_SERIE: 'Il était une fois',
+              },
+            },
+          }}
           navigation={navigation}
         />,
       );
@@ -146,7 +166,9 @@ describe('SerieScreen', () => {
   it('keeps the list mode unchanged (one album per item, no virtualization)', () => {
     renderSerie();
     expect(list().props.disableVirtualization).toBe(true);
-    expect(sections()[0].data.map(a => a.ID_TOME)).toEqual(albums.map(a => a.ID_TOME));
+    expect(sections()[0].data.map(a => a.ID_TOME)).toEqual(
+      albums.map(a => a.ID_TOME),
+    );
     expect(list().props.initialNumToRender).toBeUndefined();
   });
 
@@ -167,9 +189,13 @@ describe('SerieScreen', () => {
 
   it('does not leave holes in the grid for hidden excluded albums', () => {
     setGridMode(true);
-    CollectionManager.isAlbumExcluded.mockImplementation(album => album.ID_TOME === 102);
+    CollectionManager.isAlbumExcluded.mockImplementation(
+      album => album.ID_TOME === 102,
+    );
     renderSerie();
-    let ids = sections()[0].data.flat().map(a => a.ID_TOME);
+    let ids = sections()[0]
+      .data.flat()
+      .map(a => a.ID_TOME);
     expect(ids).not.toContain(102);
     expect(ids).toHaveLength(albums.length - 1);
     // Showing excluded albums puts it back
@@ -177,7 +203,9 @@ describe('SerieScreen', () => {
       node => node.props.onValueChange && node.props.value === false,
     )[0];
     act(() => switchView.props.onValueChange(true));
-    ids = sections()[0].data.flat().map(a => a.ID_TOME);
+    ids = sections()[0]
+      .data.flat()
+      .map(a => a.ID_TOME);
     expect(ids).toContain(102);
   });
 
@@ -189,7 +217,15 @@ describe('SerieScreen', () => {
     act(() =>
       tree.update(
         <SerieScreen
-          route={{params: {item: {ID_SERIE: 1, NOM_SERIE: 'Série 1', HISTOIRE_SERIE: 'Il était une fois'}}}}
+          route={{
+            params: {
+              item: {
+                ID_SERIE: 1,
+                NOM_SERIE: 'Série 1',
+                HISTOIRE_SERIE: 'Il était une fois',
+              },
+            },
+          }}
           navigation={navigation}
         />,
       ),
@@ -203,10 +239,16 @@ describe('SerieScreen', () => {
     const before = sections();
     const firstRow = before[0].data[0];
     // The card excludes the first album then asks for a refresh
-    CollectionManager.isAlbumExcluded.mockImplementation(album => album.ID_TOME === 101);
+    CollectionManager.isAlbumExcluded.mockImplementation(
+      album => album.ID_TOME === 101,
+    );
     act(() => cellProps(firstRow, firstRow[0]).refreshCallback());
     expect(sections()).not.toBe(before);
-    expect(sections()[0].data.flat().map(a => a.ID_TOME)).not.toContain(101);
+    expect(
+      sections()[0]
+        .data.flat()
+        .map(a => a.ID_TOME),
+    ).not.toContain(101);
   });
 
   it('switches between list and grid without losing albums', () => {
@@ -257,7 +299,9 @@ describe('AuteurScreen', () => {
     expect(list().props.disableVirtualization).toBe(false);
     expectGridTuning(albumGridDetailCount(true));
     expect(sections()[0].data.flat()).toHaveLength(albums.length);
-    expect(sections()[0].data[0]).toHaveLength(Math.min(columns(), albums.length));
+    expect(sections()[0].data[0]).toHaveLength(
+      Math.min(columns(), albums.length),
+    );
   });
 
   it('opens the serie from a grid section header', () => {
@@ -265,7 +309,11 @@ describe('AuteurScreen', () => {
     renderAuthor();
     selectPresentation(2); // Par série
     expect(sections()).toHaveLength(2);
-    expect(sections()[1].data.flat().map(a => a.ID_SERIE)).toEqual([2, 2, 2]);
+    expect(
+      sections()[1]
+        .data.flat()
+        .map(a => a.ID_SERIE),
+    ).toEqual([2, 2, 2]);
     const header = list().props.renderSectionHeader({section: sections()[1]});
     act(() => header.props.onPress());
     expect(APIManager.fetchSerie).toHaveBeenCalledWith(2, expect.any(Function));
@@ -280,7 +328,9 @@ describe('AuteurScreen', () => {
     act(() => cellProps(row, row[0]).refreshCallback());
     // The refresh must use the albums loaded after the first render
     const refreshed = CollectionManager.refreshAlbumSeries.mock.calls[0][0];
-    expect(refreshed.flatMap(section => section.data)).toHaveLength(albums.length);
+    expect(refreshed.flatMap(section => section.data)).toHaveLength(
+      albums.length,
+    );
   });
 
   it('refreshes the loaded albums when the screen gets the focus again', () => {
@@ -309,7 +359,9 @@ describe('AuteurScreen', () => {
 
     // The listener was created at the first render, before the albums were loaded
     const refreshed = CollectionManager.refreshAlbumSeries.mock.calls[0][0];
-    expect(refreshed.flatMap(section => section.data)).toHaveLength(albums.length);
+    expect(refreshed.flatMap(section => section.data)).toHaveLength(
+      albums.length,
+    );
   });
 
   it('does not rebuild the grid rows on unrelated updates', () => {

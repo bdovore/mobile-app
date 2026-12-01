@@ -27,9 +27,9 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
-import { bdovored, bdovorlightred } from '../styles/CommonStyles';
+import {bdovored, bdovorlightred} from '../styles/CommonStyles';
 
 // Catches the errors thrown while rendering the screens below it: without it,
 // any such error closes the whole application. A message is shown instead,
@@ -37,18 +37,18 @@ import { bdovored, bdovorlightred } from '../styles/CommonStyles';
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { error: null };
+    this.state = {error: null};
   }
 
   static getDerivedStateFromError(error) {
-    return { error };
+    return {error};
   }
 
   componentDidCatch(error, info) {
-    console.error('Erreur d\'affichage', error, info?.componentStack);
+    console.error("Erreur d'affichage", error, info?.componentStack);
   }
 
-  retry = () => this.setState({ error: null });
+  retry = () => this.setState({error: null});
 
   render() {
     if (!this.state.error) {
@@ -56,13 +56,24 @@ export class ErrorBoundary extends React.Component {
     }
     const dark = global.isDarkMode;
     return (
-      <View style={[styles.container, { backgroundColor: dark ? '#1c1c1c' : 'white' }]}>
-        <Text style={[styles.title, { color: dark ? 'white' : 'black' }]}>Une erreur est survenue</Text>
-        <Text style={[styles.message, { color: dark ? '#aaaaaa' : '#6e6e6e' }]}>
+      <View
+        style={[
+          styles.container,
+          {backgroundColor: dark ? '#1c1c1c' : 'white'},
+        ]}>
+        <Text style={[styles.title, {color: dark ? 'white' : 'black'}]}>
+          Une erreur est survenue
+        </Text>
+        <Text style={[styles.message, {color: dark ? '#aaaaaa' : '#6e6e6e'}]}>
           L'affichage de cet écran a échoué. Vos données ne sont pas perdues.
         </Text>
-        <TouchableOpacity accessibilityRole="button" onPress={this.retry}
-          style={[styles.button, { backgroundColor: dark ? bdovorlightred : bdovored }]}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={this.retry}
+          style={[
+            styles.button,
+            {backgroundColor: dark ? bdovorlightred : bdovored},
+          ]}>
           <Text style={styles.buttonText}>Réessayer</Text>
         </TouchableOpacity>
       </View>
@@ -71,9 +82,19 @@ export class ErrorBoundary extends React.Component {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  title: { fontSize: 18, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
-  message: { fontSize: 14, textAlign: 'center', marginBottom: 20 },
-  button: { borderRadius: 20, paddingHorizontal: 20, paddingVertical: 10 },
-  buttonText: { color: 'white', fontSize: 15, fontWeight: '600' },
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  message: {fontSize: 14, textAlign: 'center', marginBottom: 20},
+  button: {borderRadius: 20, paddingHorizontal: 20, paddingVertical: 10},
+  buttonText: {color: 'white', fontSize: 15, fontWeight: '600'},
 });

@@ -26,24 +26,36 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState, useRef } from 'react';
-import { ActivityIndicator, AppState, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Camera, useCameraDevice, useCodeScanner } from 'react-native-vision-camera';
-import { useIsFocused } from '@react-navigation/native';
+import React, {useEffect, useState, useRef} from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  Linking,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  Camera,
+  useCameraDevice,
+  useCodeScanner,
+} from 'react-native-vision-camera';
+import {useIsFocused} from '@react-navigation/native';
 import CollectionManager from '../api/CollectionManager';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { Icon } from '../components/Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {Icon} from '../components/Icon';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import Toast from 'react-native-toast-message';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
 const options = {
   enableVibrateFallback: true,
   ignoreAndroidSystemSettings: false,
 };
 
-function BarcodeScanner({ route, navigation }) {
+function BarcodeScanner({route, navigation}) {
   const [autoAddMode, setAutoAddMode] = useState(false);
   const [lastEan, setLastEan] = useState('');
   const isFocused = useIsFocused();
@@ -58,7 +70,6 @@ function BarcodeScanner({ route, navigation }) {
   // The camera access was asked and refused: the system no longer shows its
   // dialog (always on iOS), the access must be given in the settings
   const [permissionRefused, setPermissionRefused] = useState(false);
-
 
   // FIX 1 - Écran noir : délai d'activation + état "caméra prête"
   const [cameraActive, setCameraActive] = useState(false);
@@ -93,21 +104,23 @@ function BarcodeScanner({ route, navigation }) {
   // re-vérifier à chaque retour sur cet écran.
   // ──────────────────────────────────────────────
   useEffect(() => {
-  if (!isFocused) return;
+    if (!isFocused) {
+      return;
+    }
 
-  const checkPermission = async () => {
+    const checkPermission = async () => {
       await syncCameraPermission(true);
-  };
+    };
 
-  checkPermission();
-}, [isFocused]);
+    checkPermission();
+  }, [isFocused]);
 
   // ──────────────────────────────────────────────
   // FIX 2 bis - Re-check permission au retour foreground
   // Couvre le cas lock/unlock et switch app sur Android 16.
   // ──────────────────────────────────────────────
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState) => {
+    const subscription = AppState.addEventListener('change', nextState => {
       if (nextState === 'active' && isFocused) {
         syncCameraPermission(false);
       }
@@ -140,40 +153,49 @@ function BarcodeScanner({ route, navigation }) {
     return sub;
   }, []);
 
-  const searchAndAddAlbumWithEAN = (ean) => {
+  const searchAndAddAlbumWithEAN = ean => {
     if (lastEan === ean) {
-      setTimeout(() => { isScanning.current = false; }, 2000);
+      setTimeout(() => {
+        isScanning.current = false;
+      }, 2000);
       return;
     }
 
     setLastEan(ean);
     setLoading(true);
-    let params = (ean.length > 10) ? { EAN: ean } : { ISBN: ean };
-    APIManager.fetchAlbum((result) => {
+    let params = ean.length > 10 ? {EAN: ean} : {ISBN: ean};
+    APIManager.fetchAlbum(result => {
       if (result.error == '' && result.items.length > 0) {
         const album = result.items[0];
         let albumName = Helpers.getAlbumName(album);
-        albumName += (albumName != album.NOM_SERIE ? ' / ' + album.NOM_SERIE : '');
+        albumName +=
+          albumName != album.NOM_SERIE ? ' / ' + album.NOM_SERIE : '';
         if (!CollectionManager.isAlbumInCollection(album)) {
           CollectionManager.addAlbumToCollection(album);
-          Helpers.showToast(false,
+          Helpers.showToast(
+            false,
             'Nouvel album ajouté à la collection',
-            albumName);
+            albumName,
+          );
           setNbAddedAlbums(nbAddedAlbums => nbAddedAlbums + 1);
           setLastAddedAlbum(albumName);
         } else {
-          Helpers.showToast(true,
+          Helpers.showToast(
+            true,
             'Album déjà présent dans la collection',
-            albumName);
+            albumName,
+          );
         }
       } else {
         // The same code can be scanned again (e.g. after a network error)
         setLastEan('');
-        Helpers.showToast(true,
-          "Aucun album trouvé avec ce code",
+        Helpers.showToast(
+          true,
+          'Aucun album trouvé avec ce code',
           "Essayez la recherche textuelle avec le nom de la série ou de l'album",
-          5000);
-        ReactNativeHapticFeedback.trigger("notificationError", options);
+          5000,
+        );
+        ReactNativeHapticFeedback.trigger('notificationError', options);
         setShowPropositionButton(true);
         setLastScannedEan(ean);
       }
@@ -183,16 +205,18 @@ function BarcodeScanner({ route, navigation }) {
 
       setLoading(false);
     }, params);
-  }
+  };
 
   const codeScanner = useCodeScanner({
     codeTypes: ['ean-13', 'ean-8'],
-    onCodeScanned: (codes) => {
+    onCodeScanned: codes => {
       if (codes.length > 0 && !isScanning.current) {
         const ean = codes[0].value;
-        if (!ean) return;
+        if (!ean) {
+          return;
+        }
 
-        ReactNativeHapticFeedback.trigger("impactLight", options);
+        ReactNativeHapticFeedback.trigger('impactLight', options);
         isScanning.current = true;
 
         if (autoAddMode) {
@@ -201,31 +225,33 @@ function BarcodeScanner({ route, navigation }) {
           handleManualSearch(ean);
         }
       }
-    }
+    },
   });
 
-  const handleAutoAdd = (ean) => {
+  const handleAutoAdd = ean => {
     if (global.isConnected) {
       searchAndAddAlbumWithEAN(ean);
     } else {
-      Helpers.showToast(true,
-        "Connexion internet désactivée",
-        "Rechercher de l'album impossible");
+      Helpers.showToast(
+        true,
+        'Connexion internet désactivée',
+        "Rechercher de l'album impossible",
+      );
       isScanning.current = false;
     }
-  }
+  };
 
-  const handleManualSearch = (ean) => {
+  const handleManualSearch = ean => {
     setLoading(true);
-    let params = (ean.length > 10) ? { EAN: ean } : { ISBN: ean };
+    let params = ean.length > 10 ? {EAN: ean} : {ISBN: ean};
 
-    APIManager.fetchAlbum((result) => {
+    APIManager.fetchAlbum(result => {
       setLoading(false);
       if (result.error == '' && result.items.length > 0) {
         navigation.goBack();
-        navigation.push('Album', { item: result.items[0] });
+        navigation.push('Album', {item: result.items[0]});
       } else {
-        Helpers.showToast(true, "Aucun album trouvé", "...");
+        Helpers.showToast(true, 'Aucun album trouvé', '...');
         setTimeout(() => {
           isScanning.current = false;
         }, 2000);
@@ -235,33 +261,38 @@ function BarcodeScanner({ route, navigation }) {
 
   const onTorchPress = () => {
     setTorchOn(!torchOn);
-  }
+  };
 
   const onAutoAddModePress = () => {
     setAutoAddMode(global.isConnected ? !autoAddMode : false);
-  }
+  };
 
-  const openPropositionForm = async (ean) => {
+  const openPropositionForm = async ean => {
     APIManager.addProposition(ean);
-  }
+  };
 
   const theme = getMenuTheme();
 
   // Message centré sur fond uni (permission, caméra absente)
   const renderMessage = (icon, title, subtitle, action) => (
-    <View style={[styles.message, { backgroundColor: theme.screen }]}>
-      <View style={[styles.messageIcon, { backgroundColor: theme.activeBg }]}>
+    <View style={[styles.message, {backgroundColor: theme.screen}]}>
+      <View style={[styles.messageIcon, {backgroundColor: theme.activeBg}]}>
         <Icon name={icon} size={36} color={theme.accent} />
       </View>
-      <Text style={[styles.messageTitle, { color: theme.text }]}>{title}</Text>
-      {subtitle ? <Text style={[styles.messageSubtitle, { color: theme.muted }]}>{subtitle}</Text> : null}
+      <Text style={[styles.messageTitle, {color: theme.text}]}>{title}</Text>
+      {subtitle ? (
+        <Text style={[styles.messageSubtitle, {color: theme.muted}]}>
+          {subtitle}
+        </Text>
+      ) : null}
       {action}
-    </View>);
+    </View>
+  );
 
   // ── Vérification de la permission en cours ──
   if (hasPermission === null) {
     return (
-      <View style={[styles.message, { backgroundColor: theme.screen }]}>
+      <View style={[styles.message, {backgroundColor: theme.screen}]}>
         <ActivityIndicator size="large" color={theme.accent} />
       </View>
     );
@@ -269,36 +300,53 @@ function BarcodeScanner({ route, navigation }) {
 
   // ── Écran "pas de permission" ──
   if (!hasPermission) {
-    return renderMessage('camera-off-outline', 'Accès à la caméra requis',
+    return renderMessage(
+      'camera-off-outline',
+      'Accès à la caméra requis',
       'La caméra est utilisée pour lire le code-barre des albums.',
-      permissionRefused ?
-        <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} onPress={() => Linking.openSettings()}>
-          <Icon name='cog-outline' size={18} color='white' />
+      permissionRefused ? (
+        <TouchableOpacity
+          style={[styles.primaryButton, {backgroundColor: theme.accent}]}
+          onPress={() => Linking.openSettings()}>
+          <Icon name="cog-outline" size={18} color="white" />
           <Text style={styles.primaryButtonText}>Ouvrir les réglages</Text>
-        </TouchableOpacity> :
-        <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} onPress={() => syncCameraPermission(true)}>
-          <Icon name='camera-outline' size={18} color='white' />
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          style={[styles.primaryButton, {backgroundColor: theme.accent}]}
+          onPress={() => syncCameraPermission(true)}>
+          <Icon name="camera-outline" size={18} color="white" />
           <Text style={styles.primaryButtonText}>Autoriser la caméra</Text>
-        </TouchableOpacity>);
+        </TouchableOpacity>
+      ),
+    );
   }
 
   // ── Pas de device caméra trouvé ──
   if (device == null) {
     return (
-      <View style={[styles.message, { backgroundColor: theme.screen }]}>
+      <View style={[styles.message, {backgroundColor: theme.screen}]}>
         <ActivityIndicator size="large" color={theme.accent} />
       </View>
     );
   }
 
-  const statusTitle = loading ? 'Recherche de l\'album…' :
-    autoAddMode ?
-      (nbAddedAlbums > 0 ? Helpers.pluralWord(nbAddedAlbums, 'album') + ' ' + Helpers.pluralize(nbAddedAlbums, 'ajouté') : 'Ajout automatique') :
-      'Visez le code-barre';
-  const statusSubtitle = loading ? null :
-    autoAddMode ?
-      (nbAddedAlbums > 0 ? 'Dernier : ' + lastAddedAlbum : 'Les albums scannés sont ajoutés à votre collection') :
-      'La fiche de l\'album s\'ouvre automatiquement';
+  const statusTitle = loading
+    ? "Recherche de l'album…"
+    : autoAddMode
+    ? nbAddedAlbums > 0
+      ? Helpers.pluralWord(nbAddedAlbums, 'album') +
+        ' ' +
+        Helpers.pluralize(nbAddedAlbums, 'ajouté')
+      : 'Ajout automatique'
+    : 'Visez le code-barre';
+  const statusSubtitle = loading
+    ? null
+    : autoAddMode
+    ? nbAddedAlbums > 0
+      ? 'Dernier : ' + lastAddedAlbum
+      : 'Les albums scannés sont ajoutés à votre collection'
+    : "La fiche de l'album s'ouvre automatiquement";
 
   return (
     <View style={styles.container}>
@@ -310,18 +358,37 @@ function BarcodeScanner({ route, navigation }) {
         // Devices without a flash (some tablets, emulators) refuse any torch mode
         torch={device.hasTorch ? (torchOn ? 'on' : 'off') : undefined}
         onInitialized={() => setCameraReady(true)}
-        onError={(error) => console.warn('Camera error:', error)}
+        onError={error => console.warn('Camera error:', error)}
       />
 
       {/* Viewfinder: darkened surroundings and a frame with highlighted corners */}
-      <View style={StyleSheet.absoluteFill} pointerEvents='none'>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={styles.shade} />
         <View style={styles.viewfinderRow}>
           <View style={styles.shade} />
           <View style={styles.viewfinder}>
-            {['topLeft', 'topRight', 'bottomLeft', 'bottomRight'].map(corner =>
-              <View key={corner} style={[styles.corner, styles[corner], { borderColor: autoAddMode ? theme.accent : 'white' }]} />)}
-            <View style={[styles.scanLine, { backgroundColor: autoAddMode ? theme.accent : 'rgba(255,255,255,0.7)' }]} />
+            {['topLeft', 'topRight', 'bottomLeft', 'bottomRight'].map(
+              corner => (
+                <View
+                  key={corner}
+                  style={[
+                    styles.corner,
+                    styles[corner],
+                    {borderColor: autoAddMode ? theme.accent : 'white'},
+                  ]}
+                />
+              ),
+            )}
+            <View
+              style={[
+                styles.scanLine,
+                {
+                  backgroundColor: autoAddMode
+                    ? theme.accent
+                    : 'rgba(255,255,255,0.7)',
+                },
+              ]}
+            />
           </View>
           <View style={styles.shade} />
         </View>
@@ -329,14 +396,26 @@ function BarcodeScanner({ route, navigation }) {
       </View>
 
       {/* Status pill */}
-      <View style={styles.statusContainer} pointerEvents='none'>
+      <View style={styles.statusContainer} pointerEvents="none">
         <View style={styles.status}>
-          {loading ?
-            <ActivityIndicator size='small' color='white' /> :
-            <Icon name={autoAddMode ? 'playlist-plus' : 'barcode-scan'} size={22} color={autoAddMode ? '#ff6b6b' : 'white'} />}
+          {loading ? (
+            <ActivityIndicator size="small" color="white" />
+          ) : (
+            <Icon
+              name={autoAddMode ? 'playlist-plus' : 'barcode-scan'}
+              size={22}
+              color={autoAddMode ? '#ff6b6b' : 'white'}
+            />
+          )}
           <View style={styles.statusText}>
-            <Text style={styles.statusTitle} numberOfLines={1}>{statusTitle}</Text>
-            {statusSubtitle ? <Text style={styles.statusSubtitle} numberOfLines={2}>{statusSubtitle}</Text> : null}
+            <Text style={styles.statusTitle} numberOfLines={1}>
+              {statusTitle}
+            </Text>
+            {statusSubtitle ? (
+              <Text style={styles.statusSubtitle} numberOfLines={2}>
+                {statusSubtitle}
+              </Text>
+            ) : null}
           </View>
         </View>
       </View>
@@ -344,32 +423,61 @@ function BarcodeScanner({ route, navigation }) {
       {/* Bottom controls: proposal, mode and torch */}
       <View style={styles.controls}>
         <View style={styles.controlSide}>
-          {showPropositionButton ?
-            <TouchableOpacity onPress={() => openPropositionForm(lastScannedEan)} style={styles.roundButton}
-              accessibilityLabel='Proposer cet album'>
-              <Icon name='book-plus-outline' size={24} color='white' />
+          {showPropositionButton ? (
+            <TouchableOpacity
+              onPress={() => openPropositionForm(lastScannedEan)}
+              style={styles.roundButton}
+              accessibilityLabel="Proposer cet album">
+              <Icon name="book-plus-outline" size={24} color="white" />
               <Text style={styles.roundButtonText}>Proposer</Text>
-            </TouchableOpacity> : null}
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <View style={styles.modeSwitch}>
-          {[{ auto: false, label: 'Rechercher', icon: 'magnify' }, { auto: true, label: 'Ajouter', icon: 'playlist-plus' }].map(mode => {
+          {[
+            {auto: false, label: 'Rechercher', icon: 'magnify'},
+            {auto: true, label: 'Ajouter', icon: 'playlist-plus'},
+          ].map(mode => {
             const selected = autoAddMode == mode.auto;
             return (
-              <TouchableOpacity key={mode.label} onPress={() => { if (!selected) onAutoAddModePress(); }}
-                style={[styles.modeButton, selected && { backgroundColor: theme.accent }]}>
-                <Icon name={mode.icon} size={18} color='white' />
-                <Text style={[styles.modeText, selected && { fontWeight: '700' }]}>{mode.label}</Text>
-              </TouchableOpacity>);
+              <TouchableOpacity
+                key={mode.label}
+                onPress={() => {
+                  if (!selected) {
+                    onAutoAddModePress();
+                  }
+                }}
+                style={[
+                  styles.modeButton,
+                  selected && {backgroundColor: theme.accent},
+                ]}>
+                <Icon name={mode.icon} size={18} color="white" />
+                <Text
+                  style={[styles.modeText, selected && {fontWeight: '700'}]}>
+                  {mode.label}
+                </Text>
+              </TouchableOpacity>
+            );
           })}
         </View>
 
-        <View style={[styles.controlSide, { alignItems: 'flex-end' }]}>
-          {device.hasTorch ?
-            <TouchableOpacity onPress={onTorchPress} accessibilityLabel='Lampe'
-              style={[styles.roundButton, torchOn && { backgroundColor: 'rgba(255, 196, 0, 0.9)' }]}>
-              <Icon name={torchOn ? 'flashlight' : 'flashlight-off'} size={24} color={torchOn ? 'black' : 'white'} />
-            </TouchableOpacity> : null}
+        <View style={[styles.controlSide, {alignItems: 'flex-end'}]}>
+          {device.hasTorch ? (
+            <TouchableOpacity
+              onPress={onTorchPress}
+              accessibilityLabel="Lampe"
+              style={[
+                styles.roundButton,
+                torchOn && {backgroundColor: 'rgba(255, 196, 0, 0.9)'},
+              ]}>
+              <Icon
+                name={torchOn ? 'flashlight' : 'flashlight-off'}
+                size={24}
+                color={torchOn ? 'black' : 'white'}
+              />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -377,14 +485,16 @@ function BarcodeScanner({ route, navigation }) {
       {!cameraReady && (
         <View style={styles.cameraPlaceholder}>
           <ActivityIndicator size="large" color={theme.accent} />
-          <Text style={styles.placeholderText}>Initialisation de la caméra…</Text>
+          <Text style={styles.placeholderText}>
+            Initialisation de la caméra…
+          </Text>
         </View>
       )}
 
       <Toast />
     </View>
   );
-};
+}
 
 const ViewfinderHeight = 170;
 const CornerSize = 28;
@@ -412,10 +522,34 @@ const styles = StyleSheet.create({
     width: CornerSize,
     height: CornerSize,
   },
-  topLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 14 },
-  topRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 },
-  bottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 },
-  bottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 },
+  topLeft: {
+    top: 0,
+    left: 0,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 14,
+  },
+  topRight: {
+    top: 0,
+    right: 0,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 14,
+  },
+  bottomLeft: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 14,
+  },
+  bottomRight: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 14,
+  },
   scanLine: {
     height: 2,
     marginHorizontal: 16,

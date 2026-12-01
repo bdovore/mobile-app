@@ -27,33 +27,46 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 
-import { getMenuTheme } from '../styles/MenuTheme';
-
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Sélecteur à segments : l'option choisie apparaît sur une pastille surélevée.
 // 'onPress(index)' est appelé au choix d'un segment (absent : sélecteur en lecture seule).
-export function SegmentedControl({ segments, selectedIndex, onPress, style }) {
+export function SegmentedControl({segments, selectedIndex, onPress, style}) {
   const theme = getMenuTheme();
   return (
-    <View style={[styles.track, { backgroundColor: theme.chip }, style]}>
+    <View style={[styles.track, {backgroundColor: theme.chip}, style]}>
       {segments.map((label, index) => {
         const selected = index === selectedIndex;
         return (
-          <Pressable key={index}
+          <Pressable
+            key={index}
             onPress={onPress ? () => onPress(index) : undefined}
             disabled={!onPress}
-            accessibilityRole='button'
-            accessibilityState={{ selected }}
-            style={[styles.segment, selected && [styles.segmentSelected, { backgroundColor: theme.card }]]}>
-            <Text numberOfLines={1}
-              style={[styles.text, { color: selected ? theme.accent : theme.muted }, selected && styles.textSelected]}>
+            accessibilityRole="button"
+            accessibilityState={{selected}}
+            style={[
+              styles.segment,
+              selected && [
+                styles.segmentSelected,
+                {backgroundColor: theme.card},
+              ],
+            ]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.text,
+                {color: selected ? theme.accent : theme.muted},
+                selected && styles.textSelected,
+              ]}>
               {label}
             </Text>
-          </Pressable>);
+          </Pressable>
+        );
       })}
-    </View>);
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -72,7 +85,7 @@ const styles = StyleSheet.create({
   },
   segmentSelected: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: {width: 0, height: 1},
     shadowOpacity: 0.15,
     shadowRadius: 3,
     elevation: 2,

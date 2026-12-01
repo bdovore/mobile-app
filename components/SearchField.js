@@ -27,38 +27,48 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {Pressable, StyleSheet, TextInput, View} from 'react-native';
 
-import { Icon } from './Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
+import {Icon} from './Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Same height and corner radius as the segmented controls and icon buttons
 export const SearchFieldHeight = 36;
 
 // Rounded search field, in the menus colors.
 // 'onClear' is called by the clear button (defaults to emptying the text).
-export function SearchField({ value, onChangeText, onClear, placeholder, style, ...props }) {
+export function SearchField({
+  value,
+  onChangeText,
+  onClear,
+  placeholder,
+  style,
+  ...props
+}) {
   const theme = getMenuTheme();
   const clear = () => (onClear ? onClear() : onChangeText?.(''));
   return (
-    <View style={[styles.field, { backgroundColor: theme.chip }, style]}>
-      <Icon name='magnify' size={20} color={theme.muted} />
+    <View style={[styles.field, {backgroundColor: theme.chip}, style]}>
+      <Icon name="magnify" size={20} color={theme.muted} />
       <TextInput
-        style={[styles.input, { color: theme.text }]}
+        style={[styles.input, {color: theme.text}]}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.muted}
-        autoCapitalize='none'
+        autoCapitalize="none"
         autoCorrect={false}
-        returnKeyType='search'
-        underlineColorAndroid='transparent'
-        {...props} />
-      {value ?
-        <Pressable onPress={clear} hitSlop={8} accessibilityLabel='Effacer'>
-          <Icon name='close-circle' size={18} color={theme.muted} />
-        </Pressable> : null}
-    </View>);
+        returnKeyType="search"
+        underlineColorAndroid="transparent"
+        {...props}
+      />
+      {value ? (
+        <Pressable onPress={clear} hitSlop={8} accessibilityLabel="Effacer">
+          <Icon name="close-circle" size={18} color={theme.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

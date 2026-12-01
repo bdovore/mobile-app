@@ -26,16 +26,20 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import React, {useCallback, useEffect, useState} from 'react';
+import {StyleSheet, Switch, View} from 'react-native';
 import SettingsManager from '../api/SettingsManager';
-import { useFocusEffect } from '@react-navigation/native';
+import {useFocusEffect} from '@react-navigation/native';
 
-import { MenuCard, MenuRow, MenuSectionTitle, MenuSheet } from '../components/MenuSheet';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { getMenuTheme } from '../styles/MenuTheme';
+import {
+  MenuCard,
+  MenuRow,
+  MenuSectionTitle,
+  MenuSheet,
+} from '../components/MenuSheet';
+import {SegmentedControl} from '../components/SegmentedControl';
+import {getMenuTheme} from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
-
 
 const GridSizeKeys = ['small', 'medium', 'large'];
 const GridSizeLabels = ['Petites', 'Moyennes', 'Grandes'];
@@ -46,68 +50,126 @@ const Sections = [
     title: 'Affichage',
     withGridSize: true,
     items: [
-      { key: 'retractableButtons', icon: 'gesture-tap-button', title: 'Boutons albums rétractables', subtitle: 'Masque les actions secondaires' },
-      { key: 'showBDovoreIds', icon: 'pound', title: 'Identifiants BDovore', subtitle: 'Affiche les ID dans les fiches' },
+      {
+        key: 'retractableButtons',
+        icon: 'gesture-tap-button',
+        title: 'Boutons albums rétractables',
+        subtitle: 'Masque les actions secondaires',
+      },
+      {
+        key: 'showBDovoreIds',
+        icon: 'pound',
+        title: 'Identifiants BDovore',
+        subtitle: 'Affiche les ID dans les fiches',
+      },
     ],
   },
   {
     title: 'Collection & données',
     items: [
-      { key: 'autoSync', icon: 'sync', title: 'Synchronisation automatique', subtitle: 'Met à jour la collection à l\'ouverture' },
-      { key: 'imageOnWifi', icon: 'wifi', title: 'Images uniquement en Wi-Fi', subtitle: 'Économise les données mobiles' },
-      { key: 'confirmDeletion', icon: 'delete-alert-outline', title: 'Confirmer les suppressions', subtitle: 'Demande avant de retirer un album' },
+      {
+        key: 'autoSync',
+        icon: 'sync',
+        title: 'Synchronisation automatique',
+        subtitle: "Met à jour la collection à l'ouverture",
+      },
+      {
+        key: 'imageOnWifi',
+        icon: 'wifi',
+        title: 'Images uniquement en Wi-Fi',
+        subtitle: 'Économise les données mobiles',
+      },
+      {
+        key: 'confirmDeletion',
+        icon: 'delete-alert-outline',
+        title: 'Confirmer les suppressions',
+        subtitle: 'Demande avant de retirer un album',
+      },
     ],
   },
   {
     title: 'Avancé',
     items: [
-      { key: 'showConnectionMessages', icon: 'lan-connect', title: 'Messages de connexion', subtitle: 'Signale les changements de réseau' },
-      { key: 'verbose', icon: 'bug-outline', title: 'Informations de débogage', subtitle: 'Affiche des messages techniques' },
+      {
+        key: 'showConnectionMessages',
+        icon: 'lan-connect',
+        title: 'Messages de connexion',
+        subtitle: 'Signale les changements de réseau',
+      },
+      {
+        key: 'verbose',
+        icon: 'bug-outline',
+        title: 'Informations de débogage',
+        subtitle: 'Affiche des messages techniques',
+      },
     ],
   },
 ];
 
-const AllKeys = Sections.flatMap(section => section.items.map(item => item.key));
+const AllKeys = Sections.flatMap(section =>
+  section.items.map(item => item.key),
+);
 
-const readGlobals = () => Object.fromEntries(AllKeys.map(key => [key, !!global[key]]));
+const readGlobals = () =>
+  Object.fromEntries(AllKeys.map(key => [key, !!global[key]]));
 
-
-function SettingsPanel({ isVisible, visibleSetter }) {
-
+function SettingsPanel({isVisible, visibleSetter}) {
   const theme = getMenuTheme();
 
-  const [gridSize, setGridSize] = useState(() => SettingsManager.getAlbumGridSize());
+  const [gridSize, setGridSize] = useState(() =>
+    SettingsManager.getAlbumGridSize(),
+  );
   const [values, setValues] = useState(readGlobals);
 
   useEffect(() => SettingsManager.subscribeToGridSize(setGridSize), []);
 
-  useFocusEffect(useCallback(() => {
-    setValues(readGlobals());
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      setValues(readGlobals());
+    }, []),
+  );
 
   const onToggle = (key, value) => {
-    setValues(prev => ({ ...prev, [key]: value }));
+    setValues(prev => ({...prev, [key]: value}));
     Helpers.setAndSaveGlobal(key, value);
   };
 
   return (
-    <MenuSheet isVisible={isVisible} visibleSetter={visibleSetter} title='Paramètres'>
-      {Sections.map(section =>
+    <MenuSheet
+      isVisible={isVisible}
+      visibleSetter={visibleSetter}
+      title="Paramètres">
+      {Sections.map(section => (
         <View key={section.title}>
           <MenuSectionTitle title={section.title} />
           <MenuCard>
-            {section.withGridSize ?
+            {section.withGridSize ? (
               <View>
-                <MenuRow icon='view-grid-outline' title='Taille des vignettes en grille' isLast />
+                <MenuRow
+                  icon="view-grid-outline"
+                  title="Taille des vignettes en grille"
+                  isLast
+                />
                 <SegmentedControl
                   style={styles.gridSize}
                   segments={GridSizeLabels}
                   selectedIndex={GridSizeKeys.indexOf(gridSize)}
-                  onPress={index => SettingsManager.setAlbumGridSize(GridSizeKeys[index])} />
-                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.separator, marginLeft: 58 }} />
-              </View> : null}
-            {section.items.map((item, index) =>
-              <MenuRow key={item.key}
+                  onPress={index =>
+                    SettingsManager.setAlbumGridSize(GridSizeKeys[index])
+                  }
+                />
+                <View
+                  style={{
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: theme.separator,
+                    marginLeft: 58,
+                  }}
+                />
+              </View>
+            ) : null}
+            {section.items.map((item, index) => (
+              <MenuRow
+                key={item.key}
                 icon={item.icon}
                 iconActive={values[item.key]}
                 title={item.title}
@@ -118,12 +180,16 @@ function SettingsPanel({ isVisible, visibleSetter }) {
                   <Switch
                     value={values[item.key]}
                     onValueChange={value => onToggle(item.key, value)}
-                    thumbColor='white'
+                    thumbColor="white"
                     ios_backgroundColor={theme.switchOff}
-                    trackColor={{ false: theme.switchOff, true: theme.accent }} />} />)}
+                    trackColor={{false: theme.switchOff, true: theme.accent}}
+                  />
+                }
+              />
+            ))}
           </MenuCard>
         </View>
-      )}
+      ))}
     </MenuSheet>
   );
 }

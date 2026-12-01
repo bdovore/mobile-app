@@ -27,53 +27,96 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {StyleSheet, Text, View} from 'react-native';
 
-import { Icon } from './Icon';
-import { CommonStyles } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
+import {Icon} from './Icon';
+import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
-
 
 // Date of a review: "JJ/MM/AAAA à HH:MM"
 export function getReviewDate(review) {
-  if (!review.DTE_POST) { return ''; }
+  if (!review.DTE_POST) {
+    return '';
+  }
   const date = review.DTE_POST.split(' ');
-  return Helpers.convertDate(date[0]) + (date[1] ? ' à ' + date[1].substring(0, 5) : '');
+  return (
+    Helpers.convertDate(date[0]) +
+    (date[1] ? ' à ' + date[1].substring(0, 5) : '')
+  );
 }
 
 // Card of a reader review: avatar, username, date, rating pill and comment.
 // The review of the current user is outlined in red.
 // 'onSheet' : la carte est posée sur une feuille de menu (fond gris en mode clair).
-export function ReviewCard({ review, onSheet = false, style }) {
+export function ReviewCard({review, onSheet = false, style}) {
   const theme = getMenuTheme();
   const isMine = !!global.login && review.username == global.login;
   return (
-    <View style={[styles.card, { backgroundColor: onSheet && !theme.dark ? theme.card : theme.chip }, isMine && { borderColor: theme.accent, borderWidth: 1 }, style]}>
+    <View
+      style={[
+        styles.card,
+        {backgroundColor: onSheet && !theme.dark ? theme.card : theme.chip},
+        isMine && {borderColor: theme.accent, borderWidth: 1},
+        style,
+      ]}>
       <View style={styles.header}>
-        <View style={[styles.avatar, { backgroundColor: isMine ? theme.accent : theme.activeChip }]}>
-          <Text style={[styles.avatarText, { color: isMine ? 'white' : theme.accent }]}>
+        <View
+          style={[
+            styles.avatar,
+            {backgroundColor: isMine ? theme.accent : theme.activeChip},
+          ]}>
+          <Text
+            style={[
+              styles.avatarText,
+              {color: isMine ? 'white' : theme.accent},
+            ]}>
             {(review.username ?? '?').trim().charAt(0).toUpperCase()}
           </Text>
         </View>
         <View style={styles.author}>
-          <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>
-            {review.username}{isMine ? <Text style={{ color: theme.accent }}>  · Votre avis</Text> : null}
+          <Text
+            style={[styles.username, {color: theme.text}]}
+            numberOfLines={1}>
+            {review.username}
+            {isMine ? (
+              <Text style={{color: theme.accent}}> · Votre avis</Text>
+            ) : null}
           </Text>
-          <Text style={[styles.date, { color: theme.muted }]}>{getReviewDate(review)}</Text>
+          <Text style={[styles.date, {color: theme.muted}]}>
+            {getReviewDate(review)}
+          </Text>
         </View>
-        {review.NOTE > 0 ?
-          <View style={[styles.ratingPill, { backgroundColor: onSheet && !theme.dark ? theme.chip : theme.screen }]}>
-            <Icon name='star' size={15} color={CommonStyles.ratingStarColor.color} />
-            <Text style={[styles.ratingText, { color: theme.text }]}>{(review.NOTE / 2).toFixed(1)}</Text>
-          </View> : null}
+        {review.NOTE > 0 ? (
+          <View
+            style={[
+              styles.ratingPill,
+              {
+                backgroundColor:
+                  onSheet && !theme.dark ? theme.chip : theme.screen,
+              },
+            ]}>
+            <Icon
+              name="star"
+              size={15}
+              color={CommonStyles.ratingStarColor.color}
+            />
+            <Text style={[styles.ratingText, {color: theme.text}]}>
+              {(review.NOTE / 2).toFixed(1)}
+            </Text>
+          </View>
+        ) : null}
       </View>
-      {review.COMMENT ?
+      {review.COMMENT ? (
         <View style={styles.quote}>
-          <Icon name='format-quote-open' size={22} color={theme.accent} />
-          <Text style={[styles.commentText, { color: theme.text }]}>{review.COMMENT}</Text>
-        </View> : null}
-    </View>);
+          <Icon name="format-quote-open" size={22} color={theme.accent} />
+          <Text style={[styles.commentText, {color: theme.text}]}>
+            {review.COMMENT}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

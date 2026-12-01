@@ -44,7 +44,9 @@ const image = () => tree.root.findAllByType('Image')[0];
 const placeholder = () =>
   tree.root
     .findAllByType(Text)
-    .some(node => [].concat(node.props.children).join('').includes('non disponible'));
+    .some(node =>
+      [].concat(node.props.children).join('').includes('non disponible'),
+    );
 
 beforeEach(() => {
   global.isConnected = true;

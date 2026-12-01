@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { bdovored, bdovorlightred } from './CommonStyles';
+import {bdovored, bdovorlightred} from './CommonStyles';
 
 // Palette partagée par les panneaux de menu (menu Plus, Paramètres...).
 // Elle est recalculée à chaque appel pour suivre le mode sombre courant.
@@ -52,7 +52,6 @@ export function getMenuTheme() {
     // Information to notice, without being an error (e.g. offline mode)
     warning: dark ? '#ffcc80' : '#8a5300',
     warningBg: dark ? 'rgba(255,183,77,0.14)' : '#fff3df',
-
   };
 }
 

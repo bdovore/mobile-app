@@ -26,11 +26,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { Dimensions, StyleSheet } from 'react-native';
+import {Dimensions, StyleSheet} from 'react-native';
 import EStyleSheet from 'react-native-extended-stylesheet';
 
 import SettingsManager from '../api/SettingsManager';
-
 
 export const bdovored = '#990000';
 export const bdovorlightred = '#e90101';
@@ -43,8 +42,10 @@ export let windowHeight = Dimensions.get('window').height;
 export const FullAlbumImageWidth = 180;
 export const FullAlbumImageHeight = 244;
 
-export let AlbumImageWidth = Math.min(windowWidth, windowHeight) / (SettingsManager.isTablet() ? 8 : 4);
-export let AlbumImageHeight = AlbumImageWidth * (FullAlbumImageHeight / FullAlbumImageWidth);
+export let AlbumImageWidth =
+  Math.min(windowWidth, windowHeight) / (SettingsManager.isTablet() ? 8 : 4);
+export let AlbumImageHeight =
+  AlbumImageWidth * (FullAlbumImageHeight / FullAlbumImageWidth);
 export let AlbumItemHeight = AlbumImageHeight + 1;
 
 export function rebuildSheet() {
@@ -62,13 +63,10 @@ export function rebuildSheet() {
 }
 
 export let CommonStyles = EStyleSheet.create({
-
-
   screenStyle: {
     backgroundColor: '$bg',
     flex: 1,
   },
-
 
   // *************
   // Image styles
@@ -81,7 +79,7 @@ export let CommonStyles = EStyleSheet.create({
   },
   fullAlbumImageStyle: {
     resizeMode: 'contain',
-    width: windowWidth*0.8,
+    width: windowWidth * 0.8,
     height: FullAlbumImageHeight,
   },
   sponsorIcon: {
@@ -89,7 +87,7 @@ export let CommonStyles = EStyleSheet.create({
     aspectRatio: 4,
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: 'lightgrey',
-    marginRight: 10
+    marginRight: 10,
   },
   iconStyle: {
     color: '$textcolor', // #222
@@ -105,13 +103,13 @@ export let CommonStyles = EStyleSheet.create({
     color: bdovorgray,
   },
   center: {
-    textAlign: 'center'
+    textAlign: 'center',
   },
   smallerText: {
-    fontSize: '0.7rem'
+    fontSize: '0.7rem',
   },
   evenSmallerText: {
-    fontSize: '0.5rem'
+    fontSize: '0.5rem',
   },
   errorTextStyle: {
     color: '$red',
@@ -172,7 +170,6 @@ export let CommonStyles = EStyleSheet.create({
     color: '$textcolor',
   },
 
-
   attributeTextInputStyle: {
     color: 'black',
     backgroundColor: 'lightgrey',
@@ -204,14 +201,11 @@ export let CommonStyles = EStyleSheet.create({
     backgroundColor: '$bg',
   },
 
-
-
-
   //*********************
   // Rating stars styles
   ratingStarColor: {
-    color: 'orange',//$textcolor',
-    backgroundColor: '$bg'
+    color: 'orange', //$textcolor',
+    backgroundColor: '$bg',
   },
 
   //*********************
@@ -226,7 +220,4 @@ export let CommonStyles = EStyleSheet.create({
     borderBottomColor: '$buttongroupcolor',
     borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
-
-
 });
-

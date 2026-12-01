@@ -26,38 +26,46 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'react-native-elements';
+import React, {useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {Image} from 'react-native-elements';
 
-import { CommonStyles } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
+import {CommonStyles} from '../styles/CommonStyles';
+import {Icon} from '../components/Icon';
 
 const screen = Dimensions.get('window');
 const MAX_SCALE = 4;
 
-function ImageScreen({ route, navigation }) {
+function ImageScreen({route, navigation}) {
   const insets = useSafeAreaInsets();
   const scaleValue = useRef(new Animated.Value(1)).current;
   const scaleRef = useRef(1);
   const lastScale = useRef(1);
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
-  const lastTranslate = useRef({ x: 0, y: 0 });
+  const lastTranslate = useRef({x: 0, y: 0});
   const [panEnabled, setPanEnabled] = useState(false);
 
   const resetPan = () => {
-    lastTranslate.current = { x: 0, y: 0 };
+    lastTranslate.current = {x: 0, y: 0};
     translateX.setValue(0);
     translateY.setValue(0);
   };
 
-  const clampScale = (value) => Math.max(1, Math.min(value, MAX_SCALE));
+  const clampScale = value => Math.max(1, Math.min(value, MAX_SCALE));
 
   const pinchGesture = Gesture.Pinch()
-    .onUpdate((event) => {
+    .onUpdate(event => {
       const nextScale = clampScale(lastScale.current * event.scale);
       scaleRef.current = nextScale;
       scaleValue.setValue(nextScale);
@@ -73,13 +81,13 @@ function ImageScreen({ route, navigation }) {
 
   const panGesture = Gesture.Pan()
     .enabled(panEnabled)
-    .onUpdate((event) => {
+    .onUpdate(event => {
       const nextX = lastTranslate.current.x + event.translationX;
       const nextY = lastTranslate.current.y + event.translationY;
       translateX.setValue(nextX);
       translateY.setValue(nextY);
     })
-    .onFinalize((event) => {
+    .onFinalize(event => {
       lastTranslate.current = {
         x: lastTranslate.current.x + (event?.translationX ?? 0),
         y: lastTranslate.current.y + (event?.translationY ?? 0),
@@ -92,37 +100,36 @@ function ImageScreen({ route, navigation }) {
     <View style={styles.container}>
       <TouchableOpacity
         onPress={() => navigation.goBack()}
-        style={[styles.closeButton, { top: insets.top + 12, right: 16 }]}
-        accessibilityRole='button'
-        accessibilityLabel='Fermer'>
-        <Icon name='Ionicons/close' size={28} color='white' />
+        style={[styles.closeButton, {top: insets.top + 12, right: 16}]}
+        accessibilityRole="button"
+        accessibilityLabel="Fermer">
+        <Icon name="Ionicons/close" size={28} color="white" />
       </TouchableOpacity>
       <GestureDetector gesture={composedGesture}>
         <Animated.View style={styles.flex}>
-          <Animated.View style={[
-            styles.flex,
-            {
-              transform: [
-                { scale: scaleValue },
-                { translateX },
-                { translateY },
-              ],
-            }
-          ]}>
+          <Animated.View
+            style={[
+              styles.flex,
+              {
+                transform: [{scale: scaleValue}, {translateX}, {translateY}],
+              },
+            ]}>
             <Image
-              source={{ uri: route.params.source }}
+              source={{uri: route.params.source}}
               style={styles.image}
-              resizeMode='contain'
-              PlaceholderContent={<ActivityIndicator size='small' color='white' />}
+              resizeMode="contain"
+              PlaceholderContent={
+                <ActivityIndicator size="small" color="white" />
+              }
             />
           </Animated.View>
         </Animated.View>
       </GestureDetector>
-      {route.params.copyright ?
+      {route.params.copyright ? (
         <Text style={[CommonStyles.smallerText, styles.copyright]}>
           © {route.params.copyright}
-        </Text> :
-        null}
+        </Text>
+      ) : null}
     </View>
   );
 }

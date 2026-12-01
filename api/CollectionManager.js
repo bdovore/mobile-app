@@ -31,8 +31,7 @@ import * as Helpers from '../api/Helpers';
 
 const Realm = require('realm');
 
-const AlbumSchema =
-{
+const AlbumSchema = {
   _id: 'int',
   DATE_ACHAT: 'string?',
   DATE_AJOUT: 'string?',
@@ -133,16 +132,14 @@ function createEntry(schema, item) {
           album[key] = value != 'null' ? value : null;
         } else {
         }
+      } else {
       }
-      else {
-      }
-    }
-    catch (error) {
+    } catch (error) {
       console.debug(error);
     }
   }
   if (album.ID_EDITION && album.ID_TOME) {
-    album['_id'] = Helpers.getAlbumUID(item);
+    album._id = Helpers.getAlbumUID(item);
   }
   return album;
 }
@@ -161,10 +158,12 @@ function createFullEntry(schema, item) {
 
 // Stands for the results of a query while the database is not open yet:
 // supports the Realm Results methods used on the collection
-const NoResults = Object.freeze(Object.assign([], {
-  filtered: () => NoResults,
-  sorted: () => NoResults,
-}));
+const NoResults = Object.freeze(
+  Object.assign([], {
+    filtered: () => NoResults,
+    sorted: () => NoResults,
+  }),
+);
 
 // Primary keys of the tables synchronized with the server
 const SyncedTables = {
@@ -175,13 +174,21 @@ const SyncedTables = {
 
 // Values of the personal attributes of an album that is not owned
 const ResetAlbumValues = {
-  comment: '', cote: '', DATE_ACHAT: '', EMAIL_PRET: '', NOM_PRET: '',
-  FLG_ACHAT: 'N', FLG_CADEAU: 'N', FLG_DEDICACE: 'N', FLG_LU: 'N',
-  FLG_NUM: 'N', FLG_PRET: 'N', FLG_TETE: 'N',
+  comment: '',
+  cote: '',
+  DATE_ACHAT: '',
+  EMAIL_PRET: '',
+  NOM_PRET: '',
+  FLG_ACHAT: 'N',
+  FLG_CADEAU: 'N',
+  FLG_DEDICACE: 'N',
+  FLG_LU: 'N',
+  FLG_NUM: 'N',
+  FLG_PRET: 'N',
+  FLG_TETE: 'N',
 };
 
 class CCollectionManager {
-
   CollectionGenres = {
     0: ['Tout', '', ' albums', ' séries'],
     1: ['BD', ' BD', ' BD', ' séries BD'],
@@ -247,12 +254,14 @@ class CCollectionManager {
   // deleted and opened once again: never more, a failing open must not loop.
   initializeDatabase() {
     this.release();
-    const open = () => Realm.open({
-      schema: [
-        { name: 'Albums', primaryKey: '_id', properties: AlbumSchema },
-        { name: 'Series', primaryKey: 'ID_SERIE', properties: SerieSchema },
-        { name: 'Wishes', primaryKey: '_id', properties: AlbumSchema }]
-    });
+    const open = () =>
+      Realm.open({
+        schema: [
+          {name: 'Albums', primaryKey: '_id', properties: AlbumSchema},
+          {name: 'Series', primaryKey: 'ID_SERIE', properties: SerieSchema},
+          {name: 'Wishes', primaryKey: '_id', properties: AlbumSchema},
+        ],
+      });
     this.databaseReady = open()
       .catch(error => {
         console.debug(error);
@@ -266,13 +275,22 @@ class CCollectionManager {
       });
     this.databaseReady.catch(error => {
       console.error('Unable to open the database', error);
-      Helpers.showToast(true, 'Impossible d\'ouvrir la base de données locale.', String(error?.message ?? error));
+      Helpers.showToast(
+        true,
+        "Impossible d'ouvrir la base de données locale.",
+        String(error?.message ?? error),
+      );
     });
     return this.databaseReady;
   }
 
   filterByOrigine(items, origine) {
-    return origine > 0 ? items.filtered("ORIGINE == $0 || NOM_GENRE CONTAINS[c] $0", this.CollectionGenres[origine][0]) : items;
+    return origine > 0
+      ? items.filtered(
+          'ORIGINE == $0 || NOM_GENRE CONTAINS[c] $0',
+          this.CollectionGenres[origine][0],
+        )
+      : items;
   }
 
   getAlbums(origine = 0) {
@@ -282,12 +300,10 @@ class CCollectionManager {
     } else {
       return NoResults;
     }
-
-
   }
 
   getAlbumsInSerie(id_serie) {
-    return this.getAlbums().filtered("ID_SERIE == $0", parseInt(id_serie));
+    return this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie));
   }
 
   getSeries(origine = 0) {
@@ -296,7 +312,6 @@ class CCollectionManager {
     } else {
       return NoResults;
     }
-
   }
 
   getWishes(origine = 0) {
@@ -305,7 +320,6 @@ class CCollectionManager {
     } else {
       return NoResults;
     }
-
   }
 
   numberOfSeries(origine = 0) {
@@ -331,26 +345,27 @@ class CCollectionManager {
   // If a step fails, the sync stops and the local collection is kept; the local
   // timestamp is then not updated so the sync will be done again later.
   fetchCollection(navigation, callback) {
-
     // A new sync supersedes the previous one: the late results of the previous
     // sync are ignored, so that two syncs never write the same tables at once.
-    const syncId = this.syncId = (this.syncId ?? 0) + 1;
+    const syncId = (this.syncId = (this.syncId ?? 0) + 1);
     const isCurrent = () => syncId === this.syncId;
     const steps = [
-      (cb) => this.fetchSeries(navigation, cb, isCurrent),
-      (cb) => this.fetchAlbums(navigation, cb, isCurrent),
-      (cb) => this.fetchWishlist(navigation, cb, isCurrent),
+      cb => this.fetchSeries(navigation, cb, isCurrent),
+      cb => this.fetchAlbums(navigation, cb, isCurrent),
+      cb => this.fetchWishlist(navigation, cb, isCurrent),
     ];
 
     // Once a step has failed, late results (e.g. from a request that was still
     // pending) are ignored: the sync has already been reported as aborted.
     let aborted = false;
-    const runStep = (index) => {
-      steps[index]((result) => {
+    const runStep = index => {
+      steps[index](result => {
         if (aborted || !isCurrent()) {
           return;
         }
-        if (callback) callback(result, index);
+        if (callback) {
+          callback(result, index);
+        }
         if (!result.done) {
           return;
         }
@@ -375,8 +390,20 @@ class CCollectionManager {
       return;
     }
     this.whenDatabaseReady().then(
-      () => { if (isCurrent()) runStep(0); },
-      (error) => { if (isCurrent() && callback) callback({ items: [], done: true, error: String(error?.message ?? error) }, 0); });
+      () => {
+        if (isCurrent()) {
+          runStep(0);
+        }
+      },
+      error => {
+        if (isCurrent() && callback) {
+          callback(
+            {items: [], done: true, error: String(error?.message ?? error)},
+            0,
+          );
+        }
+      },
+    );
   }
 
   // Insert or update the fetched entries in a local table. Once the whole table
@@ -391,14 +418,17 @@ class CCollectionManager {
           const entry = createFullEntry(schema, item);
           global.db.create(table, entry, 'modified');
           keys.add(entry[pk]);
-        } catch (error) {
-        }
+        } catch (error) {}
       });
 
       if (result.done && !result.error) {
-        const obsolete = global.db.objects(table).filter(obj => !keys.has(obj[pk]));
+        const obsolete = global.db
+          .objects(table)
+          .filter(obj => !keys.has(obj[pk]));
         if (obsolete.length > 0) {
-          console.debug(obsolete.length + ' obsolete entries removed from ' + table);
+          console.debug(
+            obsolete.length + ' obsolete entries removed from ' + table,
+          );
           global.db.delete(obsolete);
         }
       }
@@ -409,7 +439,7 @@ class CCollectionManager {
   // database. The results of a superseded sync (isCurrent() false) are ignored.
   fetchTable(table, schema, fetcher, callback, isCurrent) {
     const keys = new Set();
-    fetcher((result) => {
+    fetcher(result => {
       if (!isCurrent()) {
         return;
       }
@@ -419,48 +449,80 @@ class CCollectionManager {
       } catch (error) {
         // The sync stops (and the screen stops loading) instead of waiting forever
         console.debug(error);
-        callback({ ...result, done: true, error: "Erreur lors de l'enregistrement de la collection." });
+        callback({
+          ...result,
+          done: true,
+          error: "Erreur lors de l'enregistrement de la collection.",
+        });
         return;
       }
       callback(result);
-    }).then().catch((error) => console.debug(error));
+    })
+      .then()
+      .catch(error => console.debug(error));
   }
 
   // Fetch all the series within the collection
   fetchSeries(navigation, callback, isCurrent = () => true) {
     if (global.isConnected) {
-      this.fetchTable('Series', SerieSchema, (cb) =>
-        APIManager.fetchCollectionData('Userserie', { navigation: navigation }, cb), callback, isCurrent);
+      this.fetchTable(
+        'Series',
+        SerieSchema,
+        cb =>
+          APIManager.fetchCollectionData(
+            'Userserie',
+            {navigation: navigation},
+            cb,
+          ),
+        callback,
+        isCurrent,
+      );
     } else {
-      callback({ done: true, items: this.getSeries() });
+      callback({done: true, items: this.getSeries()});
     }
   }
 
   // Fetch all the albums within the collection
   fetchAlbums(navigation, callback, isCurrent = () => true) {
     if (global.isConnected) {
-      this.fetchTable('Albums', AlbumSchema, (cb) =>
-        APIManager.fetchCollectionData('Useralbum', { navigation: navigation }, cb, { withComment: 'O' }),
-        callback, isCurrent);
+      this.fetchTable(
+        'Albums',
+        AlbumSchema,
+        cb =>
+          APIManager.fetchCollectionData(
+            'Useralbum',
+            {navigation: navigation},
+            cb,
+            {withComment: 'O'},
+          ),
+        callback,
+        isCurrent,
+      );
     } else {
-      callback({ done: true, items: this.getAlbums() });
+      callback({done: true, items: this.getAlbums()});
     }
   }
 
   // Fetch the wishlist collection
   fetchWishlist(navigation, callback, isCurrent = () => true) {
     if (global.isConnected) {
-      this.fetchTable('Wishes', AlbumSchema, (cb) =>
-        APIManager.fetchWishlist({ navigation: navigation }, cb), callback, isCurrent);
+      this.fetchTable(
+        'Wishes',
+        AlbumSchema,
+        cb => APIManager.fetchWishlist({navigation: navigation}, cb),
+        callback,
+        isCurrent,
+      );
     } else {
-      callback({ done: true, items: this.getWishes() });
+      callback({done: true, items: this.getWishes()});
     }
   }
 
   // Fetch all editions from a given album
   fetchAlbumEditions(album, callback) {
-    APIManager.fetchAlbumEditions(album.ID_TOME, (result) =>
-      this.onAlbumEditionsFetched(result, callback));
+    APIManager.fetchAlbumEditions(album.ID_TOME, result =>
+      this.onAlbumEditionsFetched(result, callback),
+    );
   }
 
   onAlbumEditionsFetched(result, callback) {
@@ -477,18 +539,23 @@ class CCollectionManager {
     if (album.FLG_INT_TOME == 'O') {
       return 1; // Intégrale
     }
-    if (title.endsWith('TL') || title.endsWith('TT') || title.includes('(TL)') || title.includes('(TT)')) {
+    if (
+      title.endsWith('TL') ||
+      title.endsWith('TT') ||
+      title.includes('(TL)') ||
+      title.includes('(TT)')
+    ) {
       return 3; // Edition spéciale
     }
     return 0; // Album
   }
 
   addSerieToCollection(serie, serieAlbums, callback) {
-    APIManager.addSerieInCollection(serie.ID_SERIE, (result) => {
+    APIManager.addSerieInCollection(serie.ID_SERIE, result => {
       try {
         if (!result.error) {
           global.db.write(() => {
-            serieAlbums.forEach((album) => {
+            serieAlbums.forEach(album => {
               // Add the album in local collection (or update it if the album
               // is already owned, keeping its own flags and date)
               const isOwned = !!this.getAlbumInCollection(album);
@@ -497,7 +564,11 @@ class CCollectionManager {
                 album.DATE_AJOUT = Helpers.getNowDateString();
                 album.DATE_ACHAT = album.DATE_AJOUT;
               }
-              global.db.create('Albums', createEntry(AlbumSchema, album), 'modified');
+              global.db.create(
+                'Albums',
+                createEntry(AlbumSchema, album),
+                'modified',
+              );
 
               // Remove the album from the wishlist if needed
               const albWish = this.getAlbumInWishlist(album);
@@ -509,13 +580,25 @@ class CCollectionManager {
             // Add the serie in local collection if needed and update its counter
             let colSerie = this.getSerieInCollection(serie.ID_SERIE);
             if (!colSerie) {
-              colSerie = global.db.create('Series', createEntry(SerieSchema, serie), 'modified');
+              colSerie = global.db.create(
+                'Series',
+                createEntry(SerieSchema, serie),
+                'modified',
+              );
             }
-            colSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
+            colSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
+              serie.ID_SERIE,
+            );
           });
 
           global.collectionManquantsUpdated = false;
-          console.debug('série ' + serie.ID_SERIE + ' (' + serieAlbums.length + ' albums) added to collection');
+          console.debug(
+            'série ' +
+              serie.ID_SERIE +
+              ' (' +
+              serieAlbums.length +
+              ' albums) added to collection',
+          );
         }
       } catch (error) {
         result.error = error;
@@ -527,15 +610,18 @@ class CCollectionManager {
 
       if (result.error) {
         console.debug(result.error);
-        Helpers.showToast(true, "Erreur inattendue lors de l'ajout de la série.", result.error);
+        Helpers.showToast(
+          true,
+          "Erreur inattendue lors de l'ajout de la série.",
+          result.error,
+        );
       } else if (global.verbose) {
         Helpers.showToast(false, 'Série ajoutée à la collection.');
       }
-    })
+    });
   }
 
   addSerieAlbumsToCollection(serie, serieAlbums, callback) {
-
     const cb = () => {
       let nbalbums = 0;
       for (let i = 0; i < serieAlbums.length; i++) {
@@ -545,19 +631,33 @@ class CCollectionManager {
           this.addAlbumToCollection(album, callback);
         }
       }
-      console.debug('série ' + serie.ID_SERIE + ' (' + nbalbums + ' albums seulement) added to collection');
+      console.debug(
+        'série ' +
+          serie.ID_SERIE +
+          ' (' +
+          nbalbums +
+          ' albums seulement) added to collection',
+      );
     };
 
     let colSerie = this.getSerieInCollection(serie.ID_SERIE);
     if (!colSerie) {
-      console.debug('serie ' + serie.ID_SERIE + ' not found in collection, let\'s add it');
-      APIManager.fetchSerie(serie.ID_SERIE, (result) => {
+      console.debug(
+        'serie ' + serie.ID_SERIE + " not found in collection, let's add it",
+      );
+      APIManager.fetchSerie(serie.ID_SERIE, result => {
         if (result.error == '') {
           const serie = result.items[0];
           try {
             global.db.write(() => {
-              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
-              global.db.create('Series', createEntry(SerieSchema, serie), 'modified');
+              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
+                serie.ID_SERIE,
+              );
+              global.db.create(
+                'Series',
+                createEntry(SerieSchema, serie),
+                'modified',
+              );
               console.debug('serie ' + serie.ID_SERIE + ' added to collection');
             });
             cb();
@@ -573,90 +673,125 @@ class CCollectionManager {
   }
 
   addAlbumToCollection(album, callback = null) {
-
     // Inform server of the add
-    APIManager.updateAlbumInCollection(album.ID_TOME, (result) => {
-      try {
-        if (!result.error) {
-          // Remove the album from the wishlist if needed
-          global.db.write(() => {
-            album.FLG_ACHAT = 'N';
-            album.DATE_AJOUT = Helpers.getNowDateString();
-            album.DATE_ACHAT = album.DATE_AJOUT;
-          });
-
-          const albWish = this.getAlbumInWishlist(album);
-          if (albWish) {
-            global.db.write(() => { global.db.delete(albWish); });
-          }
-
-          // Add the album in local collection
-          global.db.write(() => {
-            global.db.create('Albums', createEntry(AlbumSchema, album), 'modified');
-          })
-
-          console.debug('album ' + album.ID_TOME + ' added to collection and removed from wishlist');
-
-          if (!CollectionManager.getAlbumInCollection(album)) {
-            console.error("/!\\ Album added but not found in collection!");
-          }
-
-          global.collectionManquantsUpdated = false;
-
-          // Increment the serie's counter
-          let serie = this.getSerieInCollection(album.ID_SERIE);
-          if (!serie) {
-            console.debug('serie ' + album.ID_SERIE + ' not found in collection, let\'s add it');
-            APIManager.fetchSerie(album.ID_SERIE, (result) => {
-              if (result.error == '') {
-                const serie = result.items[0];
-                try {
-                  global.db.write(() => {
-                    serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
-                    global.db.create('Series', createEntry(SerieSchema, serie), 'modified');
-                    console.debug('serie ' + album.ID_SERIE + ' added to collection');
-                  });
-                } catch (error) {
-                  result.error = error;
-                }
-              }
-            });
-          } else {
+    APIManager.updateAlbumInCollection(
+      album.ID_TOME,
+      result => {
+        try {
+          if (!result.error) {
+            // Remove the album from the wishlist if needed
             global.db.write(() => {
-              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
+              album.FLG_ACHAT = 'N';
+              album.DATE_AJOUT = Helpers.getNowDateString();
+              album.DATE_ACHAT = album.DATE_AJOUT;
             });
+
+            const albWish = this.getAlbumInWishlist(album);
+            if (albWish) {
+              global.db.write(() => {
+                global.db.delete(albWish);
+              });
+            }
+
+            // Add the album in local collection
+            global.db.write(() => {
+              global.db.create(
+                'Albums',
+                createEntry(AlbumSchema, album),
+                'modified',
+              );
+            });
+
+            console.debug(
+              'album ' +
+                album.ID_TOME +
+                ' added to collection and removed from wishlist',
+            );
+
+            if (!CollectionManager.getAlbumInCollection(album)) {
+              console.error('/!\\ Album added but not found in collection!');
+            }
+
+            global.collectionManquantsUpdated = false;
+
+            // Increment the serie's counter
+            let serie = this.getSerieInCollection(album.ID_SERIE);
+            if (!serie) {
+              console.debug(
+                'serie ' +
+                  album.ID_SERIE +
+                  " not found in collection, let's add it",
+              );
+              APIManager.fetchSerie(album.ID_SERIE, result => {
+                if (result.error == '') {
+                  const serie = result.items[0];
+                  try {
+                    global.db.write(() => {
+                      serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
+                        album.ID_SERIE,
+                      );
+                      global.db.create(
+                        'Series',
+                        createEntry(SerieSchema, serie),
+                        'modified',
+                      );
+                      console.debug(
+                        'serie ' + album.ID_SERIE + ' added to collection',
+                      );
+                    });
+                  } catch (error) {
+                    result.error = error;
+                  }
+                }
+              });
+            } else {
+              global.db.write(() => {
+                serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
+                  album.ID_SERIE,
+                );
+              });
+            }
           }
+        } catch (error) {
+          result.error = error;
         }
-      } catch (error) {
-        result.error = error;
-      }
 
-      if (callback) {
-        callback(result);
-      }
+        if (callback) {
+          callback(result);
+        }
 
-      if (result.error) {
-        console.debug(result.error);
-        Helpers.showToast(true, "Erreur inattendue lors de l'ajout.", result.error);
-      } else if (global.verbose) {
-        Helpers.showToast(false, 'Album ajouté à la collection.')
-      }
-    }, {
-      'id_edition': album.ID_EDITION,
-      'flg_achat': 'N'
-    });
+        if (result.error) {
+          console.debug(result.error);
+          Helpers.showToast(
+            true,
+            "Erreur inattendue lors de l'ajout.",
+            result.error,
+          );
+        } else if (global.verbose) {
+          Helpers.showToast(false, 'Album ajouté à la collection.');
+        }
+      },
+      {
+        id_edition: album.ID_EDITION,
+        flg_achat: 'N',
+      },
+    );
   }
 
   removeAlbumFromCollection(album, callback = null) {
-
     // Remove the album from the collection
-    APIManager.deleteAlbumInCollection(album.ID_EDITION, (result) => {
+    APIManager.deleteAlbumInCollection(album.ID_EDITION, result => {
       try {
         if (!result.error) {
-
           const alb = this.getAlbumInCollection(album);
           if (alb) {
-            console.debug('album ' + album.ID_TOME + ' edition ' + album.ID_EDITION + ' removed from the collection');
+            console.debug(
+              'album ' +
+                album.ID_TOME +
+                ' edition ' +
+                album.ID_EDITION +
+                ' removed from the collection',
+            );
             global.db.write(() => {
               alb.DATE_AJOUT = '';
               album.DATE_AJOUT = '';
@@ -672,10 +807,16 @@ class CCollectionManager {
           let serie = this.getSerieInCollection(album.ID_SERIE);
           if (serie) {
             global.db.write(() => {
-              const nbUserAlbums = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
+              const nbUserAlbums = this.getNbOfUserAlbumsInSerie(
+                album.ID_SERIE,
+              );
               if (nbUserAlbums == 0) {
                 global.db.delete(serie);
-                console.debug('serie ' + album.ID_SERIE + ' removed from collection because no more albums owned');
+                console.debug(
+                  'serie ' +
+                    album.ID_SERIE +
+                    ' removed from collection because no more albums owned',
+                );
               } else {
                 serie.NB_USER_ALBUM = nbUserAlbums;
               }
@@ -694,7 +835,11 @@ class CCollectionManager {
 
       if (result.error) {
         console.debug(result.error);
-        Helpers.showToast(true, 'Erreur inattendue lors de la suppression.', result.error);
+        Helpers.showToast(
+          true,
+          'Erreur inattendue lors de la suppression.',
+          result.error,
+        );
       } else if (global.verbose) {
         Helpers.showToast(false, 'Album supprimé de la collection.');
       }
@@ -703,48 +848,59 @@ class CCollectionManager {
 
   addAlbumToWishlist(album, callback = null) {
     if (this.getAlbumInCollection(album)) {
-      console.debug("trying to add an album in wishlist twice!");
+      console.debug('trying to add an album in wishlist twice!');
       return;
     }
-    APIManager.updateAlbumInCollection(album.ID_TOME, (result) => {
-      try {
-        if (!result.error) {
-          // Add the album to the wishlist with the FLG_ACHAT flag
-          global.db.write(() => {
-            album.DATE_AJOUT = Helpers.getNowDateString();
-            album.FLG_ACHAT = 'O';
-            global.db.create('Wishes', createEntry(AlbumSchema, album), 'modified');
-          });
+    APIManager.updateAlbumInCollection(
+      album.ID_TOME,
+      result => {
+        try {
+          if (!result.error) {
+            // Add the album to the wishlist with the FLG_ACHAT flag
+            global.db.write(() => {
+              album.DATE_AJOUT = Helpers.getNowDateString();
+              album.FLG_ACHAT = 'O';
+              global.db.create(
+                'Wishes',
+                createEntry(AlbumSchema, album),
+                'modified',
+              );
+            });
 
-          console.debug('album ' + album.ID_TOME + ' added to the wishlist');
-          if (global.verbose) {
-            Helpers.showToast(false, 'Album ajouté à la wishlist.');
+            console.debug('album ' + album.ID_TOME + ' added to the wishlist');
+            if (global.verbose) {
+              Helpers.showToast(false, 'Album ajouté à la wishlist.');
+            }
           }
+        } catch (error) {
+          result.error = error;
         }
-      } catch (error) {
-        result.error = error;
-      }
 
-      if (callback) {
-        callback(result);
-      }
+        if (callback) {
+          callback(result);
+        }
 
-      if (result.error) {
-        console.debug(result.error);
-        Helpers.showToast(true, "Erreur inattendue lors de l'ajout.", result.error);
-      } else if (global.verbose) {
-        Helpers.showToast(false, 'Album ajouté à la wishlist.');
-      }
-    }, {
-      'id_edition': album.ID_EDITION,
-      'flg_achat': 'O',
-    });
+        if (result.error) {
+          console.debug(result.error);
+          Helpers.showToast(
+            true,
+            "Erreur inattendue lors de l'ajout.",
+            result.error,
+          );
+        } else if (global.verbose) {
+          Helpers.showToast(false, 'Album ajouté à la wishlist.');
+        }
+      },
+      {
+        id_edition: album.ID_EDITION,
+        flg_achat: 'O',
+      },
+    );
   }
 
   removeAlbumFromWishlist(album, callback = null) {
-
     // Delete the album from the server collection
-    APIManager.deleteAlbumInCollection(album.ID_EDITION, (result) => {
+    APIManager.deleteAlbumInCollection(album.ID_EDITION, result => {
       try {
         if (!result.error) {
           // Remove the album from the wishlist
@@ -754,9 +910,16 @@ class CCollectionManager {
 
           const alb = this.getAlbumInWishlist(album);
           if (alb) {
-            global.db.write(() => { global.db.delete(alb); });
+            global.db.write(() => {
+              global.db.delete(alb);
+            });
           }
-          console.debug('album ' + album.ID_TOME + ' removed from the wishlist: ' + this.isAlbumInWishlist(album));
+          console.debug(
+            'album ' +
+              album.ID_TOME +
+              ' removed from the wishlist: ' +
+              this.isAlbumInWishlist(album),
+          );
         }
       } catch (error) {
         result.error = error;
@@ -768,7 +931,11 @@ class CCollectionManager {
 
       if (result.error) {
         console.debug(result.error);
-        Helpers.showToast(true, 'Erreur inattendue lors de la suppression', result.error);
+        Helpers.showToast(
+          true,
+          'Erreur inattendue lors de la suppression',
+          result.error,
+        );
       } else if (global.verbose) {
         Helpers.showToast(false, 'Album supprimé de la wishlist.');
       }
@@ -783,14 +950,19 @@ class CCollectionManager {
       const colAlb = this.getAlbumInCollection(album);
       global.db.write(() => {
         for (const target of new Set([album, colAlb])) {
-          if (target && (typeof target.isValid !== 'function' || target.isValid())) {
+          if (
+            target &&
+            (typeof target.isValid !== 'function' || target.isValid())
+          ) {
             Object.assign(target, ResetAlbumValues);
           }
         }
       });
       return true;
     } catch (error) {
-      console.debug('Unable to reset the flags of album ' + album?.ID_TOME + ': ' + error);
+      console.debug(
+        'Unable to reset the flags of album ' + album?.ID_TOME + ': ' + error,
+      );
       return false;
     }
   }
@@ -798,7 +970,13 @@ class CCollectionManager {
   setAlbumFlag(album, flagName, flag, callback = null) {
     const colAlb = this.getAlbumInCollection(album) ?? album;
     if (!colAlb) {
-      console.debug('Error: unable to find album ' + album.ID_TOME + ' of serie ' + album.ID_SERIE + ' in collection!');
+      console.debug(
+        'Error: unable to find album ' +
+          album.ID_TOME +
+          ' of serie ' +
+          album.ID_SERIE +
+          ' in collection!',
+      );
       return;
     }
     try {
@@ -808,7 +986,7 @@ class CCollectionManager {
       });
       // Note: the request is built from the collection entry which holds all the
       // up-to-date flags (the given album may be a stale copy, e.g. a screen state)
-      this.updateAlbumEdition(colAlb, (result) => {
+      this.updateAlbumEdition(colAlb, result => {
         if (result.error) {
           global.db.write(() => {
             album[flagName] = flag ? 'N' : 'O';
@@ -822,7 +1000,9 @@ class CCollectionManager {
     } catch (error) {
       console.debug(error);
       if (callback) {
-        callback({ error: "Erreur inattendue lors de la mise à jour de l'album" });
+        callback({
+          error: "Erreur inattendue lors de la mise à jour de l'album",
+        });
       }
     }
   }
@@ -832,7 +1012,7 @@ class CCollectionManager {
   }
 
   setAlbumLendFlag(album, flag, callback = null) {
-    this.setAlbumFlag(album, 'FLG_PRET', flag, (result) => {
+    this.setAlbumFlag(album, 'FLG_PRET', flag, result => {
       if (!result.error && flag == false) {
         // Album is no more lend, clear the borrower name and email
         try {
@@ -855,24 +1035,30 @@ class CCollectionManager {
 
   setAlbumNumEdFlag(album, flag, callback = null) {
     this.setAlbumFlag(album, 'FLG_NUM', flag, callback);
-  };
+  }
 
   setAlbumGiftFlag(album, flag, callback = null) {
     this.setAlbumFlag(album, 'FLG_CADEAU', flag, callback);
-  };
+  }
 
   setAlbumDedicaceFlag(album, flag, callback = null) {
     this.setAlbumFlag(album, 'FLG_DEDICACE', flag, callback);
-  };
+  }
 
   setAlbumHeadPrintFlag(album, flag, callback = null) {
     this.setAlbumFlag(album, 'FLG_TETE', flag, callback);
-  };
+  }
 
   setAlbumAttribute(album, attribute, value, callback = null) {
     const colAlb = this.getAlbumInCollection(album) ?? album;
     if (!colAlb) {
-      console.debug('Error: unable to find album ' + album.ID_TOME + ' of serie ' + album.ID_SERIE + ' in collection!');
+      console.debug(
+        'Error: unable to find album ' +
+          album.ID_TOME +
+          ' of serie ' +
+          album.ID_SERIE +
+          ' in collection!',
+      );
       return;
     }
     try {
@@ -883,7 +1069,7 @@ class CCollectionManager {
       });
       // Note: the request is built from the collection entry which holds all the
       // up-to-date flags (the given album may be a stale copy, e.g. a screen state)
-      this.updateAlbumEdition(colAlb, (result) => {
+      this.updateAlbumEdition(colAlb, result => {
         if (result.error) {
           global.db.write(() => {
             album[attribute] = prevValue;
@@ -897,14 +1083,16 @@ class CCollectionManager {
     } catch (error) {
       console.debug(error);
       if (callback) {
-        callback({ error: "Erreur inattendue lors de la mise à jour de l'album" });
+        callback({
+          error: "Erreur inattendue lors de la mise à jour de l'album",
+        });
       }
     }
-  };
+  }
 
   setAlbumComment(album, comment, callback = null) {
     this.setAlbumAttribute(album, 'comment', comment, callback);
-  };
+  }
 
   setAlbumBorrower(album, borrower, callback = null) {
     this.setAlbumAttribute(album, 'NOM_PRET', borrower, callback);
@@ -925,33 +1113,46 @@ class CCollectionManager {
   }
 
   updateAlbumEdition(album, callback = null) {
-    APIManager.updateAlbumInCollection(album.ID_TOME, (result) => {
-      if (callback) {
-        callback(result);
-      }
-      if (result.error) {
-        console.debug(result.error);
-        Helpers.showToast(true, 'Erreur inattendue lors de la modification.', result.error);
-      } else if (global.verbose) {
-        Helpers.showToast(false, "Paramètres de l'album correctement modifiés.");
-      }
-    }, {
-      'id_edition': album.ID_EDITION,
-      'flg_achat': 'N',
-      'flg_cadeau': album.FLG_CADEAU ? album.FLG_CADEAU : 'N',
-      'flg_dedicace': album.FLG_DEDICACE ? album.FLG_DEDICACE : 'N',
-      'flg_lu': album.FLG_LU ? album.FLG_LU : 'N',
-      'flg_num': album.FLG_NUM ? album.FLG_NUM : 'N',
-      'flg_pret': album.FLG_PRET ? album.FLG_PRET : 'N',
-      'flg_tete': album.FLG_TETE ? album.FLG_TETE : 'N',
-      'comment': album.comment ?? '',
-      'cote': album.cote ?? '',
-      // Server expects lowercase parameter names (PHP $_GET is case sensitive)
-      'nom_pret': album.NOM_PRET ?? '',
-      'email_pret': album.EMAIL_PRET ?? '',
-      // Always send the purchase date, otherwise the server resets it
-      ...(album.DATE_ACHAT ? { 'date_achat': album.DATE_ACHAT.substring(0, 10) } : {}),
-    });
+    APIManager.updateAlbumInCollection(
+      album.ID_TOME,
+      result => {
+        if (callback) {
+          callback(result);
+        }
+        if (result.error) {
+          console.debug(result.error);
+          Helpers.showToast(
+            true,
+            'Erreur inattendue lors de la modification.',
+            result.error,
+          );
+        } else if (global.verbose) {
+          Helpers.showToast(
+            false,
+            "Paramètres de l'album correctement modifiés.",
+          );
+        }
+      },
+      {
+        id_edition: album.ID_EDITION,
+        flg_achat: 'N',
+        flg_cadeau: album.FLG_CADEAU ? album.FLG_CADEAU : 'N',
+        flg_dedicace: album.FLG_DEDICACE ? album.FLG_DEDICACE : 'N',
+        flg_lu: album.FLG_LU ? album.FLG_LU : 'N',
+        flg_num: album.FLG_NUM ? album.FLG_NUM : 'N',
+        flg_pret: album.FLG_PRET ? album.FLG_PRET : 'N',
+        flg_tete: album.FLG_TETE ? album.FLG_TETE : 'N',
+        comment: album.comment ?? '',
+        cote: album.cote ?? '',
+        // Server expects lowercase parameter names (PHP $_GET is case sensitive)
+        nom_pret: album.NOM_PRET ?? '',
+        email_pret: album.EMAIL_PRET ?? '',
+        // Always send the purchase date, otherwise the server resets it
+        ...(album.DATE_ACHAT
+          ? {date_achat: album.DATE_ACHAT.substring(0, 10)}
+          : {}),
+      },
+    );
   }
 
   isAlbumInCollection(album) {
@@ -964,47 +1165,72 @@ class CCollectionManager {
 
   getAlbumInCollection(album) {
     if (album.ID_EDITION) {
-      return global.db?.objectForPrimaryKey('Albums', Helpers.getAlbumUID(album)) ?? null;
+      return (
+        global.db?.objectForPrimaryKey('Albums', Helpers.getAlbumUID(album)) ??
+        null
+      );
     }
     let ret;
     if (album.ID_SERIE) {
-      ret = this.getAlbums().filtered('ID_SERIE == $0 && ID_TOME == $1', parseInt(album.ID_SERIE), parseInt(album.ID_TOME));
+      ret = this.getAlbums().filtered(
+        'ID_SERIE == $0 && ID_TOME == $1',
+        parseInt(album.ID_SERIE),
+        parseInt(album.ID_TOME),
+      );
       if (ret.length > 0) {
         return ret[0];
       }
     }
-    ret = this.getAlbums().filtered('ID_TOME == $0 && TITRE_TOME == $1', parseInt(album.ID_TOME), album.TITRE_TOME);
+    ret = this.getAlbums().filtered(
+      'ID_TOME == $0 && TITRE_TOME == $1',
+      parseInt(album.ID_TOME),
+      album.TITRE_TOME,
+    );
     return ret.length > 0 ? ret[0] : null;
   }
 
   getAlbumInWishlist(album) {
-    return global.db?.objectForPrimaryKey('Wishes', Helpers.getAlbumUID(album)) ?? null;
+    return (
+      global.db?.objectForPrimaryKey('Wishes', Helpers.getAlbumUID(album)) ??
+      null
+    );
   }
 
   // Returns the cached user rating & comment of an album ({ note, comment }),
   // or null if the album is not in the collection.
   // Note: the rating is per album (ID_TOME), whatever the edition.
   getUserRating(album) {
-    if (!global.db || !album || !album.ID_TOME) return null;
-    const albums = this.getAlbums().filtered('ID_TOME == $0', parseInt(album.ID_TOME));
-    if (albums.length == 0) return null;
+    if (!global.db || !album || !album.ID_TOME) {
+      return null;
+    }
+    const albums = this.getAlbums().filtered(
+      'ID_TOME == $0',
+      parseInt(album.ID_TOME),
+    );
+    if (albums.length == 0) {
+      return null;
+    }
     const rated = albums.filtered('USER_NOTE > 0');
     const alb = rated.length > 0 ? rated[0] : albums[0];
-    return { note: alb.USER_NOTE ?? null, comment: alb.USER_COMMENT ?? '' };
+    return {note: alb.USER_NOTE ?? null, comment: alb.USER_COMMENT ?? ''};
   }
 
   // Updates the cached user rating & comment of all editions of an album
   // (note = 0 means no rating).
   setUserRating(album, note, comment) {
-    if (!global.db || !album || !album.ID_TOME) return;
+    if (!global.db || !album || !album.ID_TOME) {
+      return;
+    }
     const userNote = note > 0 ? parseInt(note) : null;
     const userComment = comment ? comment : null;
     try {
       global.db.write(() => {
-        this.getAlbums().filtered('ID_TOME == $0', parseInt(album.ID_TOME)).forEach(alb => {
-          alb.USER_NOTE = userNote;
-          alb.USER_COMMENT = userComment;
-        });
+        this.getAlbums()
+          .filtered('ID_TOME == $0', parseInt(album.ID_TOME))
+          .forEach(alb => {
+            alb.USER_NOTE = userNote;
+            alb.USER_COMMENT = userComment;
+          });
       });
     } catch (error) {
       console.debug(error);
@@ -1012,20 +1238,36 @@ class CCollectionManager {
   }
 
   getFirstAlbumEditionOfSerieInCollection(album) {
-    let ret = this.getAlbums().filtered('ID_SERIE == $0 && ID_TOME == $1', parseInt(album.ID_SERIE), parseInt(album.ID_TOME));
-    if (ret.length > 0) return ret[0];
+    let ret = this.getAlbums().filtered(
+      'ID_SERIE == $0 && ID_TOME == $1',
+      parseInt(album.ID_SERIE),
+      parseInt(album.ID_TOME),
+    );
+    if (ret.length > 0) {
+      return ret[0];
+    }
 
-    ret = this.getWishes().filtered('ID_SERIE == $0 && ID_TOME == $1', parseInt(album.ID_SERIE), parseInt(album.ID_TOME));
-    return (ret.length > 0) ? ret[0] : album;
+    ret = this.getWishes().filtered(
+      'ID_SERIE == $0 && ID_TOME == $1',
+      parseInt(album.ID_SERIE),
+      parseInt(album.ID_TOME),
+    );
+    return ret.length > 0 ? ret[0] : album;
   }
 
   getNbOfUserAlbumsInSerie(id_serie) {
-    const albums = this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie));
+    const albums = this.getAlbums().filtered(
+      'ID_SERIE == $0',
+      parseInt(id_serie),
+    );
     return albums ? albums.length : 0;
   }
 
-  getNbOfTomesInCollection = (id_serie) => {
-    const albums = this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie));
+  getNbOfTomesInCollection = id_serie => {
+    const albums = this.getAlbums().filtered(
+      'ID_SERIE == $0',
+      parseInt(id_serie),
+    );
     let albsTomes = {};
     albums.forEach(album => {
       if (album.NUM_TOME > 0) {
@@ -1033,16 +1275,23 @@ class CCollectionManager {
       }
     });
     return Object.keys(albsTomes).length;
-  }
+  };
 
   getNbOfUserAlbumsByAuthor(id_author) {
-    const albums = this.getAlbums().filtered('ID_COLOR == $0 || ID_SCENAR == $0 || ID_DESSIN == $0', parseInt(id_author));
+    const albums = this.getAlbums().filtered(
+      'ID_COLOR == $0 || ID_SCENAR == $0 || ID_DESSIN == $0',
+      parseInt(id_author),
+    );
     return albums ? albums.length : 0;
   }
 
   getAlbumEditionsInCollection(id_tome, id_serie) {
-    let ret = this.getAlbums().filtered('ID_SERIE == $0 && ID_TOME == $1', parseInt(id_serie), parseInt(id_tome));
-    return (ret.length > 0) ? ret : [];
+    let ret = this.getAlbums().filtered(
+      'ID_SERIE == $0 && ID_TOME == $1',
+      parseInt(id_serie),
+      parseInt(id_tome),
+    );
+    return ret.length > 0 ? ret : [];
   }
 
   getSerieInCollection(id_serie) {
@@ -1059,13 +1308,18 @@ class CCollectionManager {
     for (let t = 0; t < albumsArray.length; t++) {
       for (let i = 0; i < albumsArray[t].data.length; i++) {
         const album = albumsArray[t].data[i];
-        albumsArray[t].data[i] = Helpers.toDict(this.getFirstAlbumEditionOfSerieInCollection(album));
+        albumsArray[t].data[i] = Helpers.toDict(
+          this.getFirstAlbumEditionOfSerieInCollection(album),
+        );
       }
     }
   }
 
   setSerieExcludeFlag(serie, isExcluded) {
-    let ret = global.db?.objectForPrimaryKey('Series', parseInt(serie.ID_SERIE));
+    let ret = global.db?.objectForPrimaryKey(
+      'Series',
+      parseInt(serie.ID_SERIE),
+    );
     if (ret) {
       global.db.write(() => {
         ret.IS_EXCLU = isExcluded ? 1 : 0;
@@ -1075,8 +1329,11 @@ class CCollectionManager {
   }
 
   isSerieExcluded(serie) {
-    let ret = global.db?.objectForPrimaryKey('Series', parseInt(serie.ID_SERIE));
-    return ret ? (ret.IS_EXCLU == 1) : (serie.IS_EXCLU == 1);
+    let ret = global.db?.objectForPrimaryKey(
+      'Series',
+      parseInt(serie.ID_SERIE),
+    );
+    return ret ? ret.IS_EXCLU == 1 : serie.IS_EXCLU == 1;
   }
 
   setAlbumExcludedFlag(album, isExcluded) {
@@ -1085,8 +1342,7 @@ class CCollectionManager {
       if (isExcluded) {
         global.excludeAlbums[uid] = true;
         album.IS_EXCLU = 1;
-      }
-      else if (global.excludeAlbums.hasOwnProperty(uid)) {
+      } else if (global.excludeAlbums.hasOwnProperty(uid)) {
         delete global.excludeAlbums[uid];
         album.IS_EXCLU = 0;
       }
@@ -1097,7 +1353,7 @@ class CCollectionManager {
     const uid = Helpers.getAlbumUID(album);
     return global.excludeAlbums[uid] ?? false;
   }
-};
+}
 
 const CollectionManager = new CCollectionManager();
 

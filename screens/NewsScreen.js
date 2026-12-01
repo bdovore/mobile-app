@@ -26,40 +26,55 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, RefreshControl, Text, View} from 'react-native';
 
-import { AlbumGridItem } from '../components/AlbumGridItem';
-import { albumGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
-import { PresentationToggle } from '../components/PresentationToggle';
-import { IconButton } from '../components/IconButton';
-import { SearchField } from '../components/SearchField';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
-import { useConnectivity } from '../hooks/useConnectivity';
-import { useRetryLater } from '../hooks/useRetryLater';
-import { OfflineMessage } from '../components/OfflineMessage';
+import {AlbumGridItem} from '../components/AlbumGridItem';
+import {
+  albumGridDetailCount,
+  ListSearchHeaderHeight,
+} from '../components/GridLayout';
+import {PresentationToggle} from '../components/PresentationToggle';
+import {IconButton} from '../components/IconButton';
+import {SearchField} from '../components/SearchField';
+import {SegmentedControl} from '../components/SegmentedControl';
+import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useConnectivity} from '../hooks/useConnectivity';
+import {useRetryLater} from '../hooks/useRetryLater';
+import {OfflineMessage} from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
-import { AlbumItem } from '../components/AlbumItem';
-import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
+import {AlbumItem} from '../components/AlbumItem';
+import {
+  bdovored,
+  bdovorlightred,
+  AlbumItemHeight,
+  CommonStyles,
+} from '../styles/CommonStyles';
 
-import * as APIManager from '../api/APIManager'
+import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
-
 
 const newsModeMap = {
   0: '',
   1: 'BD',
   2: 'Mangas',
-  3: 'Comics'
+  3: 'Comics',
 };
 
 let cachedToken = '';
 
-function NewsScreen({ route, navigation }) {
-
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
+function NewsScreen({route, navigation}) {
+  const {
+    gridMode,
+    numColumns,
+    itemWidth,
+    listKey,
+    onLayout,
+    togglePresentation,
+    getGridItemLayout,
+    getListTuning,
+  } = useAlbumPresentation();
 
   const [ascendingSort, setAscendingSort] = useState(true);
   const [collectionGenre, setCollectionGenre] = useState(1);
@@ -76,10 +91,12 @@ function NewsScreen({ route, navigation }) {
   // Identifies the last request of the genre news: the late answers of a
   // previous genre are ignored
   const newsRequest = useRef(0);
-  const { isConnected } = useConnectivity();
+  const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
-  useEffect(() => { setScrollPos([40, 40, 40]); }, [listKey]);
+  useEffect(() => {
+    setScrollPos([40, 40, 40]);
+  }, [listKey]);
 
   if (route.params.collectionGenre != collectionGenre) {
     setCollectionGenre(route.params.collectionGenre);
@@ -87,7 +104,11 @@ function NewsScreen({ route, navigation }) {
 
   useEffect(() => {
     navigation.setOptions({
-      title: ('Actualité' + (collectionGenre > 0 ? (' - ' + CollectionManager.CollectionGenres[collectionGenre][0]) : '')),
+      title:
+        'Actualité' +
+        (collectionGenre > 0
+          ? ' - ' + CollectionManager.CollectionGenres[collectionGenre][0]
+          : ''),
     });
 
     // Fetch the tendency news for current collection genre
@@ -96,17 +117,27 @@ function NewsScreen({ route, navigation }) {
 
   const toggle = () => {
     setToggleElement(Date.now());
-  }
+  };
 
   const refreshDataIfNeeded = () => {
-    if (cachedToken != 'fetching' && !global.forceOffline && (cachedToken != global.token)) {
+    if (
+      cachedToken != 'fetching' &&
+      !global.forceOffline &&
+      cachedToken != global.token
+    ) {
       const savedCachedToken = cachedToken;
       cachedToken = 'fetching';
-      APIManager.onConnected(navigation, () => {
-        fetchUserNewsData();
-      }, () => { cachedToken = savedCachedToken; });
+      APIManager.onConnected(
+        navigation,
+        () => {
+          fetchUserNewsData();
+        },
+        () => {
+          cachedToken = savedCachedToken;
+        },
+      );
     }
-  }
+  };
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
@@ -137,140 +168,209 @@ function NewsScreen({ route, navigation }) {
       setLoading(true);
       setUserNewsAlbums([]);
       setScrollPos([40, 40, 40]);
-      APIManager.fetchUserNews({ navigation: navigation }, onUserNewsFetched, { nb_mois: '0' })
-        .then().catch((error) => { setLoading(false); console.debug(error); });
+      APIManager.fetchUserNews({navigation: navigation}, onUserNewsFetched, {
+        nb_mois: '0',
+      })
+        .then()
+        .catch(error => {
+          setLoading(false);
+          console.debug(error);
+        });
     } else if (userNewsAlbums.length == 0) {
       if (global.verbose) {
-        Helpers.showToast(false, 'Will try to fetch user\'s news again in 2sec.');
+        Helpers.showToast(
+          false,
+          "Will try to fetch user's news again in 2sec.",
+        );
       }
       retryUserNewsLater();
     }
-  }
+  };
 
   const retryNewsLater = useRetryLater(() => fetchNewsData());
   const fetchNewsData = async () => {
     if (global.isConnected) {
       const requestId = ++newsRequest.current;
-      const ifCurrent = (callback) => (result) => {
-        if (requestId === newsRequest.current) callback(result);
+      const ifCurrent = callback => result => {
+        if (requestId === newsRequest.current) {
+          callback(result);
+        }
       };
       setTrendAlbums([]);
-      APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, ifCurrent(onTrendFetched))
-        .then().catch((error) => console.debug(error));
+      APIManager.fetchNews(
+        newsModeMap[collectionGenre],
+        {navigation: navigation},
+        ifCurrent(onTrendFetched),
+      )
+        .then()
+        .catch(error => console.debug(error));
 
       setForthcomingAlbums([]);
-      APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, ifCurrent(onForthcomingAlbumsFetched), { mode: 2, period: '-2' })
-        .then().catch((error) => { setLoading(false); console.debug(error); });
+      APIManager.fetchNews(
+        newsModeMap[collectionGenre],
+        {navigation: navigation},
+        ifCurrent(onForthcomingAlbumsFetched),
+        {mode: 2, period: '-2'},
+      )
+        .then()
+        .catch(error => {
+          setLoading(false);
+          console.debug(error);
+        });
     } else if (trendAlbums.length == 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch news again in 2sec.');
       }
       retryNewsLater();
     }
-  }
+  };
 
-  const onUserNewsFetched = async (result) => {
+  const onUserNewsFetched = async result => {
     console.debug('user news fetched!');
     setUserNewsAlbums(result.items);
     setErrortext(result.error);
     setLoading(false);
     cachedToken = global.token;
     scrollToTop();
-  }
+  };
 
-  const onForthcomingAlbumsFetched = async (result) => {
+  const onForthcomingAlbumsFetched = async result => {
     console.debug('User forthcoming albums fetched!');
     setForthcomingAlbums(result.items);
     setErrortext(result.error);
     setLoading(false);
-  }
+  };
 
-  const onTrendFetched = async (result) => {
+  const onTrendFetched = async result => {
     console.debug('Trend albums fetched!');
     setTrendAlbums(result.items);
     setErrortext(result.error);
     setLoading(false);
-  }
+  };
 
   const toggleAscendingSort = () => {
     setAscendingSort(sort => !sort);
     scrollToTop();
-  }
+  };
 
   // Displayed lists, derived from the lists received (kept in the server
   // order): the user news are filtered by the current genre, and both lists
   // are reversed for the ascending sort.
   const filteredUserNewsAlbums = useMemo(() => {
-    const albums = Helpers.stripNewsByOrigin(userNewsAlbums, newsModeMap[collectionGenre]);
+    const albums = Helpers.stripNewsByOrigin(
+      userNewsAlbums,
+      newsModeMap[collectionGenre],
+    );
     return ascendingSort ? albums.reverse() : albums;
   }, [userNewsAlbums, collectionGenre, ascendingSort]);
-  const filteredForthcomingAlbums = useMemo(() =>
-    ascendingSort ? forthcomingAlbums.slice().reverse() : forthcomingAlbums,
-  [forthcomingAlbums, ascendingSort]);
+  const filteredForthcomingAlbums = useMemo(
+    () =>
+      ascendingSort ? forthcomingAlbums.slice().reverse() : forthcomingAlbums,
+    [forthcomingAlbums, ascendingSort],
+  );
 
-  const onPressNewsMode = (selectedIndex) => {
+  const onPressNewsMode = selectedIndex => {
     setNewsMode(selectedIndex);
     scrollToTop(scrollPos[parseInt(selectedIndex)]);
     onSearchChanged('');
   };
 
   const scrollToTop = (offset = 40) => {
-    Helpers.safeScrollToOffset(flatList, { offset, animated: false });
-  }
+    Helpers.safeScrollToOffset(flatList, {offset, animated: false});
+  };
 
-  const onScrollEvent = useCallback((event) => {
+  const onScrollEvent = useCallback(event => {
     if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
       const curPos = event.nativeEvent.contentOffset.y;
-      setScrollPos(pos => { pos.splice(newsMode, 1, curPos); return pos; });
+      setScrollPos(pos => {
+        pos.splice(newsMode, 1, curPos);
+        return pos;
+      });
     }
   });
 
-  const onSearchChanged = (searchText) => {
+  const onSearchChanged = searchText => {
     setKeywords(searchText);
-  }
+  };
 
-  const renderAlbum = useCallback(({ item, index }) =>
-    Helpers.isValid(item) &&
-    <AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} showEditionDate={true} showExclude={true} showOwn={newsMode != 2} />, [navigation, newsMode]);
+  const renderAlbum = useCallback(
+    ({item, index}) =>
+      Helpers.isValid(item) && (
+        <AlbumItem
+          navigation={navigation}
+          item={Helpers.toDict(item)}
+          index={index}
+          showEditionDate={true}
+          showExclude={true}
+          showOwn={newsMode != 2}
+        />
+      ),
+    [navigation, newsMode],
+  );
 
-  const renderGridAlbum = useCallback(({ item }) =>
-    Helpers.isValid(item) &&
-    <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} showEditionDate showExclude showOwn={newsMode != 2} />,
-    [navigation, itemWidth, newsMode]);
+  const renderGridAlbum = useCallback(
+    ({item}) =>
+      Helpers.isValid(item) && (
+        <AlbumGridItem
+          navigation={navigation}
+          item={Helpers.toDict(item)}
+          width={itemWidth}
+          showEditionDate
+          showExclude
+          showOwn={newsMode != 2}
+        />
+      ),
+    [navigation, itemWidth, newsMode],
+  );
 
   const gridDetails = albumGridDetailCount(true);
-  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
+  const gridItemLayout = useMemo(
+    () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
+    [getGridItemLayout, gridDetails],
+  );
 
-  const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index), []);
+  const keyExtractor = useCallback(
+    (item, index) =>
+      String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
+    [],
+  );
 
-  const getItemLayout = useCallback((data, index) => ({
-    length: AlbumItemHeight,
-    offset: 40 + AlbumItemHeight * index,
-    index
-  }), []);
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: AlbumItemHeight,
+      offset: 40 + AlbumItemHeight * index,
+      index,
+    }),
+    [],
+  );
 
   return (
     <View style={CommonStyles.screenStyle}>
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
-          style={{ flex: 1 }}
+          style={{flex: 1}}
           onPress={onPressNewsMode}
           selectedIndex={newsMode}
           segments={['Mon actualité', 'Tendances', 'À paraître']}
         />
-        {newsMode == 0 || newsMode == 2 ?
-          <IconButton icon={ascendingSort ? 'sort-calendar-ascending' : 'sort-calendar-descending'}
-            onPress={toggleAscendingSort} accessibilityLabel='Inverser le tri' /> : null}
+        {newsMode == 0 || newsMode == 2 ? (
+          <IconButton
+            icon={
+              ascendingSort
+                ? 'sort-calendar-ascending'
+                : 'sort-calendar-descending'
+            }
+            onPress={toggleAscendingSort}
+            accessibilityLabel="Inverser le tri"
+          />
+        ) : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
-      <View style={{ flex: 1, marginLeft: 1 }} onLayout={onLayout}>
+      <View style={{flex: 1, marginLeft: 1}} onLayout={onLayout}>
         {errortext ? (
-          <Text style={CommonStyles.errorTextStyle}>
-            {errortext}
-          </Text>
+          <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
         ) : null}
-        {isConnected ?
+        {isConnected ? (
           <FlatList
             key={listKey}
             numColumns={numColumns}
@@ -279,33 +379,58 @@ function NewsScreen({ route, navigation }) {
             maxToRenderPerBatch={10}
             windowSize={10}
             {...getListTuning(gridDetails)}
-            ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
-            data={Helpers.filterAlbumsWithSearchKeywords(newsMode == 0 ? filteredUserNewsAlbums : newsMode == 1 ? trendAlbums : filteredForthcomingAlbums, keywords)}
+            ItemSeparatorComponent={
+              gridMode ? undefined : Helpers.renderSeparator
+            }
+            data={Helpers.filterAlbumsWithSearchKeywords(
+              newsMode == 0
+                ? filteredUserNewsAlbums
+                : newsMode == 1
+                ? trendAlbums
+                : filteredForthcomingAlbums,
+              keywords,
+            )}
             keyExtractor={keyExtractor}
             renderItem={gridMode ? renderGridAlbum : renderAlbum}
             extraData={toggleElement}
-            refreshControl={<RefreshControl
-              colors={[bdovorlightred, bdovored]}
-              tintColor={bdovored}
-              refreshing={loading}
-              onRefresh={() => { fetchUserNewsData(); fetchNewsData(); }} />}
+            refreshControl={
+              <RefreshControl
+                colors={[bdovorlightred, bdovored]}
+                tintColor={bdovored}
+                refreshing={loading}
+                onRefresh={() => {
+                  fetchUserNewsData();
+                  fetchNewsData();
+                }}
+              />
+            }
             getItemLayout={gridMode ? gridItemLayout : getItemLayout}
             onScroll={onScrollEvent}
             ListHeaderComponent={
-              <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+              <View
+                style={[
+                  CommonStyles.listSearchHeaderStyle,
+                  {height: ListSearchHeaderHeight},
+                ]}>
                 <SearchField
-                  placeholder='Rechercher dans les albums...'
+                  placeholder="Rechercher dans les albums..."
                   onChangeText={onSearchChanged}
-                  onClear={() => { onSearchChanged(''); scrollToTop(); }}
-                  value={keywords} />
+                  onClear={() => {
+                    onSearchChanged('');
+                    scrollToTop();
+                  }}
+                  value={keywords}
+                />
               </View>
-            } />
-          :
+            }
+          />
+        ) : (
           <OfflineMessage
-            title='Actualité indisponible hors connexion'
+            title="Actualité indisponible hors connexion"
             navigation={navigation}
-            onRetry={() => SettingsManager.getConnectionStatus()} />}
-
+            onRetry={() => SettingsManager.getConnectionStatus()}
+          />
+        )}
       </View>
     </View>
   );

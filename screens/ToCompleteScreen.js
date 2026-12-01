@@ -26,29 +26,37 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, RefreshControl, Text, View} from 'react-native';
 import * as Progress from 'react-native-progress';
 
-import { AlbumGridItem } from '../components/AlbumGridItem';
-import { albumGridDetailCount, serieGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
-import { PresentationToggle } from '../components/PresentationToggle';
-import { IconButton } from '../components/IconButton';
-import { SearchField } from '../components/SearchField';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { OfflineMessage } from '../components/OfflineMessage';
-import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
-import { useConnectivity } from '../hooks/useConnectivity';
-import { useRetryLater } from '../hooks/useRetryLater';
-import { AlbumItem } from '../components/AlbumItem';
-import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
+import {AlbumGridItem} from '../components/AlbumGridItem';
+import {
+  albumGridDetailCount,
+  serieGridDetailCount,
+  ListSearchHeaderHeight,
+} from '../components/GridLayout';
+import {PresentationToggle} from '../components/PresentationToggle';
+import {IconButton} from '../components/IconButton';
+import {SearchField} from '../components/SearchField';
+import {SegmentedControl} from '../components/SegmentedControl';
+import {OfflineMessage} from '../components/OfflineMessage';
+import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useConnectivity} from '../hooks/useConnectivity';
+import {useRetryLater} from '../hooks/useRetryLater';
+import {AlbumItem} from '../components/AlbumItem';
+import {
+  bdovored,
+  bdovorlightred,
+  AlbumItemHeight,
+  CommonStyles,
+} from '../styles/CommonStyles';
 
-import { SerieItem } from '../components/SerieItem';
+import {SerieItem} from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
-
 
 let loadedAlbums = 0;
 let loadedSeries = 0;
@@ -56,9 +64,17 @@ let collectionGenre = 0;
 let albums = [];
 let series = [];
 
-function ToCompleteScreen({ route, navigation }) {
-
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
+function ToCompleteScreen({route, navigation}) {
+  const {
+    gridMode,
+    numColumns,
+    itemWidth,
+    listKey,
+    onLayout,
+    togglePresentation,
+    getGridItemLayout,
+    getListTuning,
+  } = useAlbumPresentation();
 
   const [collectionType, setCollectionType] = useState(0); // 0: Series, 1: Albums
   const [errortext, setErrortext] = useState('');
@@ -70,7 +86,9 @@ function ToCompleteScreen({ route, navigation }) {
   const [scrollPos, setScrollPos] = useState([0, 0]);
   const flatList = useRef();
 
-  useEffect(() => { setScrollPos([0, 0]); }, [listKey]);
+  useEffect(() => {
+    setScrollPos([0, 0]);
+  }, [listKey]);
 
   // Token for which the missing albums were fetched ('fetching' meanwhile)
   const fetchedToken = useRef('');
@@ -78,7 +96,7 @@ function ToCompleteScreen({ route, navigation }) {
   // (refresh, reconnection) are ignored, so that they are not added twice
   const fetchRequest = useRef(0);
 
-  const { isConnected } = useConnectivity();
+  const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
   collectionGenre = route.params.collectionGenre;
@@ -89,21 +107,37 @@ function ToCompleteScreen({ route, navigation }) {
       series = [];
     }
 
-    if ((global.autoSync || force) && fetchedToken.current != 'fetching' && !global.forceOffline && (fetchedToken.current != global.token || !global.collectionManquantsUpdated)) {
+    if (
+      (global.autoSync || force) &&
+      fetchedToken.current != 'fetching' &&
+      !global.forceOffline &&
+      (fetchedToken.current != global.token ||
+        !global.collectionManquantsUpdated)
+    ) {
       const savedToken = fetchedToken.current;
       fetchedToken.current = 'fetching';
-      APIManager.onConnected(navigation, () => {
-        fetchData();
-      }, () => { fetchedToken.current = savedToken; });
+      APIManager.onConnected(
+        navigation,
+        () => {
+          fetchData();
+        },
+        () => {
+          fetchedToken.current = savedToken;
+        },
+      );
     }
 
     applyAlbumsFilters();
     applySeriesFilters();
-  }
+  };
 
   useEffect(() => {
     navigation.setOptions({
-      title: ('Albums manquants' + (collectionGenre > 0 ? (' - ' + CollectionManager.CollectionGenres[collectionGenre][0]) : '')),
+      title:
+        'Albums manquants' +
+        (collectionGenre > 0
+          ? ' - ' + CollectionManager.CollectionGenres[collectionGenre][0]
+          : ''),
     });
 
     applyAlbumsFilters();
@@ -112,15 +146,31 @@ function ToCompleteScreen({ route, navigation }) {
 
   const applyAlbumsFilters = () => {
     const genre = CollectionManager.CollectionGenres[collectionGenre][0];
-    setFilteredAlbums(albums.filter((album) =>
-      !CollectionManager.isAlbumExcluded(album) && (collectionGenre == 0 ? true : (album.ORIGINE == genre || (album.NOM_GENRE ? album.NOM_GENRE.startsWith(genre) : false)))));
-  }
+    setFilteredAlbums(
+      albums.filter(
+        album =>
+          !CollectionManager.isAlbumExcluded(album) &&
+          (collectionGenre == 0
+            ? true
+            : album.ORIGINE == genre ||
+              (album.NOM_GENRE ? album.NOM_GENRE.startsWith(genre) : false)),
+      ),
+    );
+  };
 
   const applySeriesFilters = () => {
     const genre = CollectionManager.CollectionGenres[collectionGenre][0];
-    setFilteredSeries(series.filter((serie) =>
-      serie.IS_EXCLU != 1 && (collectionGenre == 0 ? true : (serie.ORIGINE == genre || (serie.NOM_GENRE ? serie.NOM_GENRE.startsWith(genre) : false)))));
-  }
+    setFilteredSeries(
+      series.filter(
+        serie =>
+          serie.IS_EXCLU != 1 &&
+          (collectionGenre == 0
+            ? true
+            : serie.ORIGINE == genre ||
+              (serie.NOM_GENRE ? serie.NOM_GENRE.startsWith(genre) : false)),
+      ),
+    );
+  };
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
@@ -144,7 +194,10 @@ function ToCompleteScreen({ route, navigation }) {
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
-        Helpers.showToast(false, 'Téléchargement des albums/séries manquants...');
+        Helpers.showToast(
+          false,
+          'Téléchargement des albums/séries manquants...',
+        );
       }
       global.collectionManquantsUpdated = true;
       fetchedToken.current = 'fetching';
@@ -159,44 +212,56 @@ function ToCompleteScreen({ route, navigation }) {
       }
       retryFetchLater();
     }
-  }
-
-  // Only the results of the current fetch are taken into account
-  const ifCurrent = (requestId, callback) => (result) => {
-    if (requestId === fetchRequest.current) callback(result, requestId);
   };
 
-  const fetchSeries = (requestId) => {
+  // Only the results of the current fetch are taken into account
+  const ifCurrent = (requestId, callback) => result => {
+    if (requestId === fetchRequest.current) {
+      callback(result, requestId);
+    }
+  };
+
+  const fetchSeries = requestId => {
     series = [];
     loadedSeries = 0;
-    APIManager.fetchSeriesManquants({ navigation: navigation }, ifCurrent(requestId, onSeriesFetched))
-      .then().catch((error) => console.debug(error));
-  }
+    APIManager.fetchSeriesManquants(
+      {navigation: navigation},
+      ifCurrent(requestId, onSeriesFetched),
+    )
+      .then()
+      .catch(error => console.debug(error));
+  };
 
   const onSeriesFetched = async (result, requestId) => {
     console.debug('series ' + (result.done ? 'done' : 'in progress'));
-    console.debug(result.items.length + ' series to complete fetched')
+    console.debug(result.items.length + ' series to complete fetched');
     series.push(...result.items);
     setErrortext(result.error);
     loadedSeries += result.items.length;
 
     applySeriesFilters();
 
-    setProgressRate(parseFloat(loadedSeries) / parseFloat(result.totalItems ?? 1));
+    setProgressRate(
+      parseFloat(loadedSeries) / parseFloat(result.totalItems ?? 1),
+    );
 
     if (result.done) {
       fetchAlbums(requestId);
     }
-  }
+  };
 
-  const fetchAlbums = (requestId) => {
+  const fetchAlbums = requestId => {
     albums = [];
     loadedAlbums = 0;
-    APIManager.fetchAlbumsManquants({ navigation: navigation }, ifCurrent(requestId, onAlbumsFetched))
-      .then().catch((error) => console.debug(error));
-  }
+    APIManager.fetchAlbumsManquants(
+      {navigation: navigation},
+      ifCurrent(requestId, onAlbumsFetched),
+    )
+      .then()
+      .catch(error => console.debug(error));
+  };
 
-  const onAlbumsFetched = async (result) => {
+  const onAlbumsFetched = async result => {
     console.debug('albums ' + (result.done ? 'done' : 'in progress'));
     console.debug(result.items.length + ' albums fetched so far');
     albums.push(...result.items);
@@ -205,97 +270,176 @@ function ToCompleteScreen({ route, navigation }) {
 
     applyAlbumsFilters();
 
-    setProgressRate(parseFloat(loadedAlbums) / parseFloat(result.totalItems ?? 1));
+    setProgressRate(
+      parseFloat(loadedAlbums) / parseFloat(result.totalItems ?? 1),
+    );
 
     if (result.done) {
       setLoading(false);
       // On error, the fetch will be done again next time
       fetchedToken.current = result.error ? '' : global.token;
     }
-  }
+  };
 
-  const onPressCollectionType = (selectedIndex) => {
+  const onPressCollectionType = selectedIndex => {
     setCollectionType(parseInt(selectedIndex));
     if (scrollPos[parseInt(selectedIndex)]) {
-      Helpers.safeScrollToOffset(flatList, { offset: scrollPos[parseInt(selectedIndex)], animated: false });
+      Helpers.safeScrollToOffset(flatList, {
+        offset: scrollPos[parseInt(selectedIndex)],
+        animated: false,
+      });
     }
-  }
+  };
 
-  const onSearchChanged = (searchText) => {
+  const onSearchChanged = searchText => {
     setKeywords(searchText);
-  }
+  };
 
   const scrollToTop = (offset = 40) => {
-    Helpers.safeScrollToOffset(flatList, { offset, animated: false });
-  }
+    Helpers.safeScrollToOffset(flatList, {offset, animated: false});
+  };
 
-  const onScrollEvent = (event) => {
+  const onScrollEvent = event => {
     if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
       const curPos = event.nativeEvent.contentOffset.y;
-      setScrollPos(pos => { pos.splice(collectionType, 1, curPos); return pos; });
+      setScrollPos(pos => {
+        pos.splice(collectionType, 1, curPos);
+        return pos;
+      });
     }
-  }
+  };
 
-  const renderItem = useCallback(({ item, index }) => {
-    if (Helpers.isValid(item)) {
-      switch (collectionType) {
-        case 0: return (<SerieItem navigation={navigation} item={Helpers.toDict(item)} index={index} showExclude={true} gridWidth={gridMode ? itemWidth : undefined} />);
-        case 1: return gridMode
-          ? <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} showExclude={true} />
-          : <AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} showExclude={true} />;
+  const renderItem = useCallback(
+    ({item, index}) => {
+      if (Helpers.isValid(item)) {
+        switch (collectionType) {
+          case 0:
+            return (
+              <SerieItem
+                navigation={navigation}
+                item={Helpers.toDict(item)}
+                index={index}
+                showExclude={true}
+                gridWidth={gridMode ? itemWidth : undefined}
+              />
+            );
+          case 1:
+            return gridMode ? (
+              <AlbumGridItem
+                navigation={navigation}
+                item={Helpers.toDict(item)}
+                width={itemWidth}
+                showExclude={true}
+              />
+            ) : (
+              <AlbumItem
+                navigation={navigation}
+                item={Helpers.toDict(item)}
+                index={index}
+                showExclude={true}
+              />
+            );
+        }
       }
-    }
-    return null;
-  }, [collectionType, gridMode, itemWidth, navigation]);
+      return null;
+    },
+    [collectionType, gridMode, itemWidth, navigation],
+  );
 
-  const gridDetails = collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
-  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
+  const gridDetails =
+    collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+  const gridItemLayout = useMemo(
+    () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
+    [getGridItemLayout, gridDetails],
+  );
 
-  const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ?
-      (collectionType == 0 ? item.ID_SERIE : Helpers.getAlbumUID(item)) : index), [collectionType]);
+  const keyExtractor = useCallback(
+    (item, index) =>
+      String(
+        Helpers.isValid(item)
+          ? collectionType == 0
+            ? item.ID_SERIE
+            : Helpers.getAlbumUID(item)
+          : index,
+      ),
+    [collectionType],
+  );
 
-  const getItemLayout = useCallback((data, index) => ({
-    length: AlbumItemHeight,
-    offset: 40 + AlbumItemHeight * index,
-    index
-  }), []);
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: AlbumItemHeight,
+      offset: 40 + AlbumItemHeight * index,
+      index,
+    }),
+    [],
+  );
 
   return (
     <View style={CommonStyles.screenStyle} onLayout={onLayout}>
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
-          style={{ flex: 1 }}
+          style={{flex: 1}}
           onPress={onPressCollectionType}
           selectedIndex={collectionType}
           segments={[
-            Helpers.pluralWord(isConnected ? filteredSeries.length : 0, 'série'),
-            Helpers.pluralWord(isConnected ? filteredAlbums.length : 0, 'album')]}
+            Helpers.pluralWord(
+              isConnected ? filteredSeries.length : 0,
+              'série',
+            ),
+            Helpers.pluralWord(
+              isConnected ? filteredAlbums.length : 0,
+              'album',
+            ),
+          ]}
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
-        {(!global.autoSync && (!global.collectionManquantsUpdated || albums.length == 0)) ?
-          <IconButton icon='refresh' onPress={() => refreshDataIfNeeded(true)} accessibilityLabel='Synchroniser' /> : null}
+        {!global.autoSync &&
+        (!global.collectionManquantsUpdated || albums.length == 0) ? (
+          <IconButton
+            icon="refresh"
+            onPress={() => refreshDataIfNeeded(true)}
+            accessibilityLabel="Synchroniser"
+          />
+        ) : null}
       </View>
-      <View style={{ marginLeft: 1 }}>
-        {loading ? <Progress.Bar animated={false} progress={progressRate} width={null} color={CommonStyles.progressBarStyle.color} style={CommonStyles.progressBarStyle} /> : null}
+      <View style={{marginLeft: 1}}>
+        {loading ? (
+          <Progress.Bar
+            animated={false}
+            progress={progressRate}
+            width={null}
+            color={CommonStyles.progressBarStyle.color}
+            style={CommonStyles.progressBarStyle}
+          />
+        ) : null}
         {errortext ? (
-          <View style={{ alignItems: 'center', marginBottom: 5 }}>
-            <Text style={CommonStyles.errorTextStyle}>
-              {errortext}
-            </Text>
+          <View style={{alignItems: 'center', marginBottom: 5}}>
+            <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
           </View>
         ) : null}
       </View>
-      {isConnected ?
-        (!loading && CollectionManager.isCollectionEmpty() ?
-          <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-            <View style={{ flex: 1 }}></View>
-            <Text style={CommonStyles.defaultText}>Aucun album{CollectionManager.CollectionGenres[collectionGenre][1]} dans la collection.{'\n'}</Text>
-            <Text style={CommonStyles.defaultText}>Ajoutez vos albums via les onglets Actualité, Recherche</Text>
-            <Text style={CommonStyles.defaultText}>ou le scanner de codes-barres.</Text>
-            <View style={{ flex: 1 }}></View>
+      {isConnected ? (
+        !loading && CollectionManager.isCollectionEmpty() ? (
+          <View
+            style={[
+              CommonStyles.screenStyle,
+              {alignItems: 'center', height: '50%', flexDirection: 'column'},
+            ]}>
+            <View style={{flex: 1}} />
+            <Text style={CommonStyles.defaultText}>
+              Aucun album
+              {CollectionManager.CollectionGenres[collectionGenre][1]} dans la
+              collection.{'\n'}
+            </Text>
+            <Text style={CommonStyles.defaultText}>
+              Ajoutez vos albums via les onglets Actualité, Recherche
+            </Text>
+            <Text style={CommonStyles.defaultText}>
+              ou le scanner de codes-barres.
+            </Text>
+            <View style={{flex: 1}} />
           </View>
-          :
+        ) : (
           <FlatList
             key={`${collectionType}-${listKey}`}
             numColumns={numColumns}
@@ -304,35 +448,67 @@ function ToCompleteScreen({ route, navigation }) {
             maxToRenderPerBatch={10}
             windowSize={10}
             {...getListTuning(gridDetails)}
-            data={collectionType == 0 ?
-              Helpers.filterSeriesWithSearchKeywords(filteredSeries, keywords) :
-              Helpers.filterAlbumsWithSearchKeywords(filteredAlbums, keywords)}
+            data={
+              collectionType == 0
+                ? Helpers.filterSeriesWithSearchKeywords(
+                    filteredSeries,
+                    keywords,
+                  )
+                : Helpers.filterAlbumsWithSearchKeywords(
+                    filteredAlbums,
+                    keywords,
+                  )
+            }
             keyExtractor={keyExtractor}
             renderItem={renderItem}
-            ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
+            ItemSeparatorComponent={
+              gridMode ? undefined : Helpers.renderSeparator
+            }
             getItemLayout={gridMode ? gridItemLayout : getItemLayout}
-            refreshControl={<RefreshControl
-              colors={[bdovorlightred, global.isDarkMode ? bdovorlightred : bdovored]}
-              tintColor={global.isDarkMode ? bdovorlightred : bdovored}
-              refreshing={loading}
-              onRefresh={fetchData} />}
+            refreshControl={
+              <RefreshControl
+                colors={[
+                  bdovorlightred,
+                  global.isDarkMode ? bdovorlightred : bdovored,
+                ]}
+                tintColor={global.isDarkMode ? bdovorlightred : bdovored}
+                refreshing={loading}
+                onRefresh={fetchData}
+              />
+            }
             onScroll={onScrollEvent}
             ListHeaderComponent={
-              <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+              <View
+                style={[
+                  CommonStyles.listSearchHeaderStyle,
+                  {height: ListSearchHeaderHeight},
+                ]}>
                 <SearchField
-                  placeholder={collectionType == 0 ? 'Rechercher dans les séries incomplètes...' : 'Rechercher dans les albums manquants...'}
+                  placeholder={
+                    collectionType == 0
+                      ? 'Rechercher dans les séries incomplètes...'
+                      : 'Rechercher dans les albums manquants...'
+                  }
                   onChangeText={onSearchChanged}
-                  onClear={() => { onSearchChanged(''); scrollToTop(); }}
-                  value={keywords} />
+                  onClear={() => {
+                    onSearchChanged('');
+                    scrollToTop();
+                  }}
+                  value={keywords}
+                />
               </View>
             }
-          />)
-        :
+          />
+        )
+      ) : (
         <OfflineMessage
-          title='Indisponible hors connexion'
+          title="Indisponible hors connexion"
           navigation={navigation}
-          onRetry={() => SettingsManager.getConnectionStatus()} />}
-    </View>);
+          onRetry={() => SettingsManager.getConnectionStatus()}
+        />
+      )}
+    </View>
+  );
 }
 
 export default ToCompleteScreen;

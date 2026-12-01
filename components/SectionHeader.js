@@ -27,10 +27,10 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 
-import { Icon } from './Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
+import {Icon} from './Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Hauteur fixe des en-têtes, utilisée par les getItemLayout des listes à sections.
 export const SectionHeaderHeight = 32;
@@ -39,34 +39,77 @@ export const SectionHeaderHeight = 32;
 // 'icon' (optionnelle) est affichée devant le titre, dans la couleur du fond de l'écran
 // (noire en mode sombre, blanche en mode clair), comme découpée dans le bandeau.
 // 'collapsed' (true/false) affiche un chevron de repli ; 'navigable' un chevron vers la droite.
-export function SectionHeader({ title, icon, count, right, onPress, collapsed, navigable = false, style }) {
+export function SectionHeader({
+  title,
+  icon,
+  count,
+  right,
+  onPress,
+  collapsed,
+  navigable = false,
+  style,
+}) {
   const theme = getMenuTheme();
-  const chevron = collapsed !== undefined ? (collapsed ? 'chevron-down' : 'chevron-up') : (navigable ? 'chevron-right' : null);
+  const chevron =
+    collapsed !== undefined
+      ? collapsed
+        ? 'chevron-down'
+        : 'chevron-up'
+      : navigable
+      ? 'chevron-right'
+      : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.screen }, style]}>
+    <View style={[styles.container, {backgroundColor: theme.screen}, style]}>
       <Pressable
         onPress={onPress}
         disabled={!onPress}
-        style={({ pressed }) => [styles.header, { backgroundColor: theme.accent }, pressed && { opacity: 0.85 }]}>
-        {icon ? <Icon name={icon} size={17} color={theme.screen} style={styles.icon} /> : null}
-        <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        {count !== undefined && count !== null ?
-          <Text style={styles.count}>{count}</Text> : null}
+        style={({pressed}) => [
+          styles.header,
+          {backgroundColor: theme.accent},
+          pressed && {opacity: 0.85},
+        ]}>
+        {icon ? (
+          <Icon
+            name={icon}
+            size={17}
+            color={theme.screen}
+            style={styles.icon}
+          />
+        ) : null}
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {count !== undefined && count !== null ? (
+          <Text style={styles.count}>{count}</Text>
+        ) : null}
         <View style={styles.spacer} />
         {right}
-        {chevron ? <Icon name={chevron} size={20} color={SectionHeaderColors.muted} style={styles.chevron} /> : null}
+        {chevron ? (
+          <Icon
+            name={chevron}
+            size={20}
+            color={SectionHeaderColors.muted}
+            style={styles.chevron}
+          />
+        ) : null}
       </Pressable>
-    </View>);
+    </View>
+  );
 }
 
 // Petit bouton-icône posé sur le bandeau rouge (ex. tri).
-export function SectionHeaderButton({ icon, onPress, accessibilityLabel }) {
+export function SectionHeaderButton({icon, onPress, accessibilityLabel}) {
   return (
-    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 14, right: 10 }} accessibilityRole='button' accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={{top: 8, bottom: 8, left: 14, right: 10}}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({pressed}) => [styles.button, pressed && {opacity: 0.6}]}>
       <Icon name={icon} size={18} color={SectionHeaderColors.text} />
-    </Pressable>);
+    </Pressable>
+  );
 }
 
 // Couleurs des éléments posés sur le bandeau rouge (identiques en mode clair et sombre).

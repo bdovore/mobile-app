@@ -3,29 +3,35 @@
  */
 
 import React from 'react';
-import { Text } from 'react-native';
-import renderer, { act } from 'react-test-renderer';
+import {Text} from 'react-native';
+import renderer, {act} from 'react-test-renderer';
 
 jest.mock('../styles/CommonStyles', () => ({
-  CommonStyles: new Proxy({}, { get: () => ({}) }),
+  CommonStyles: new Proxy({}, {get: () => ({})}),
 }));
-jest.mock('../components/CoverImage', () => ({ CoverImage: () => null }));
-jest.mock('../components/Icon', () => ({ Icon: () => null }));
+jest.mock('../components/CoverImage', () => ({CoverImage: () => null}));
+jest.mock('../components/Icon', () => ({Icon: () => null}));
 jest.mock('../components/LoadingIndicator', () => {
-  const { Text } = require('react-native');
-  return { LoadingIndicator: () => <Text>LOADING</Text> };
+  const {Text} = require('react-native');
+  return {LoadingIndicator: () => <Text>LOADING</Text>};
 });
 jest.mock('../components/CollapsableSection', () => ({
-  CollapsableSection: ({ children }) => children,
+  CollapsableSection: ({children}) => children,
 }));
-jest.mock('react-native-elements/dist/helpers', () => ({ ScreenWidth: 400 }));
-jest.mock('../api/CollectionManager', () => ({ getAlbumInCollection: jest.fn() }));
+jest.mock('react-native-elements/dist/helpers', () => ({ScreenWidth: 400}));
+jest.mock('../api/CollectionManager', () => ({
+  getAlbumInCollection: jest.fn(),
+}));
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
   pluralWord: (n, word) => n + ' ' + word,
   // Same rule as the app: no plural for 0 and 1
-  pluralize: (n, word) => word.split(' ').map(w => w + (n > 1 ? 's' : '')).join(' '),
-  reverseAuteurName: (name) => name,
+  pluralize: (n, word) =>
+    word
+      .split(' ')
+      .map(w => w + (n > 1 ? 's' : ''))
+      .join(' '),
+  reverseAuteurName: name => name,
 }));
 jest.mock('../api/APIManager', () => ({
   fetchMyCollection: jest.fn(),
@@ -41,18 +47,23 @@ const CollectionStatScreen = require('../screens/CollectionStatScreen').default;
 const CommentsScreen = require('../screens/CommentsScreen').default;
 const SettingsManager = require('../api/SettingsManager').default;
 
-const navigation = { addListener: jest.fn(() => jest.fn()), push: jest.fn() };
-const route = { params: {} };
+const navigation = {addListener: jest.fn(() => jest.fn()), push: jest.fn()};
+const route = {params: {}};
 
-const render = (Screen) => {
+const render = Screen => {
   let tree;
-  act(() => { tree = renderer.create(<Screen route={route} navigation={navigation} />); });
+  act(() => {
+    tree = renderer.create(<Screen route={route} navigation={navigation} />);
+  });
   return tree;
 };
-const texts = (tree) => tree.root.findAllByType(Text).map(node => [].concat(node.props.children).join(''));
+const texts = tree =>
+  tree.root
+    .findAllByType(Text)
+    .map(node => [].concat(node.props.children).join(''));
 
 // The server requests fail like APIManager does: empty object as items
-const networkError = { error: 'TypeError: Network request failed', items: {} };
+const networkError = {error: 'TypeError: Network request failed', items: {}};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -62,49 +73,84 @@ beforeEach(() => {
 
 describe('DashboardScreen', () => {
   it('shows an error instead of crashing when the request fails', () => {
-    APIManager.fetchMyCollection.mockImplementation((context, callback) => callback(networkError));
+    APIManager.fetchMyCollection.mockImplementation((context, callback) =>
+      callback(networkError),
+    );
     let tree;
-    expect(() => { tree = render(DashboardScreen); }).not.toThrow();
+    expect(() => {
+      tree = render(DashboardScreen);
+    }).not.toThrow();
     expect(texts(tree)).toContain(networkError.error);
     expect(texts(tree)).not.toContain('LOADING');
   });
 
   it('shows an error when the data received is invalid', () => {
-    APIManager.fetchMyCollection.mockImplementation((context, callback) => callback({ error: '', items: { stat: {} } }));
+    APIManager.fetchMyCollection.mockImplementation((context, callback) =>
+      callback({error: '', items: {stat: {}}}),
+    );
     const tree = render(DashboardScreen);
     expect(texts(tree)).toContain('Informations reçues invalides.');
   });
 
   it('shows the collection information', () => {
-    APIManager.fetchMyCollection.mockImplementation((context, callback) => callback({
-      error: '',
-      items: {
-        a_carre: { 0: { ID_TOME: 1 }, 1: { ID_TOME: 2 } },
-        stat: { nbeditions: 12, nbintegrales: 1, nbcoffrets: 2, nbseries: 3, nbfuturs_achats: 4 },
-        user_prop_alb: 5, user_prop_corr: 6,
-      },
-    }));
+    APIManager.fetchMyCollection.mockImplementation((context, callback) =>
+      callback({
+        error: '',
+        items: {
+          a_carre: {0: {ID_TOME: 1}, 1: {ID_TOME: 2}},
+          stat: {
+            nbeditions: 12,
+            nbintegrales: 1,
+            nbcoffrets: 2,
+            nbseries: 3,
+            nbfuturs_achats: 4,
+          },
+          user_prop_alb: 5,
+          user_prop_corr: 6,
+        },
+      }),
+    );
     const tree = render(DashboardScreen);
-    expect(texts(tree)).toEqual(expect.arrayContaining(['12', ' · 1 intégrale', '3', 'Séries suivies', '5', '6']));
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        '12',
+        ' · 1 intégrale',
+        '3',
+        'Séries suivies',
+        '5',
+        '6',
+      ]),
+    );
   });
 });
 
 describe('CollectionStatScreen', () => {
-  const answer = (results) => {
-    APIManager.fetchCollectionStat.mockImplementation((by, context, callback) => callback(results[by]));
+  const answer = results => {
+    APIManager.fetchCollectionStat.mockImplementation((by, context, callback) =>
+      callback(results[by]),
+    );
   };
 
   it('does not crash when the requests fail', () => {
-    answer({ genre: networkError, auteur: networkError, editeur: networkError, note: networkError });
+    answer({
+      genre: networkError,
+      auteur: networkError,
+      editeur: networkError,
+      note: networkError,
+    });
     let tree;
-    expect(() => { tree = render(CollectionStatScreen); }).not.toThrow();
+    expect(() => {
+      tree = render(CollectionStatScreen);
+    }).not.toThrow();
     expect(texts(tree)).toContain(networkError.error);
   });
 
   it('does not crash on an empty collection', () => {
     answer({
-      genre: { error: '', items: [] }, auteur: { error: '', items: [] },
-      editeur: { error: '', items: [] }, note: { error: '', items: [] },
+      genre: {error: '', items: []},
+      auteur: {error: '', items: []},
+      editeur: {error: '', items: []},
+      note: {error: '', items: []},
     });
     const tree = render(CollectionStatScreen);
     expect(texts(tree).filter(text => text == 'Aucune donnée').length).toBe(3);
@@ -113,24 +159,41 @@ describe('CollectionStatScreen', () => {
 
   it('does not crash on missing labels and shows the full names', () => {
     answer({
-      genre: { error: '', items: [{ libelle: null, nbtome: '3' }] },
-      auteur: { error: '', items: [{ pseudo: null, score: '2.5' }] },
-      editeur: { error: '', items: [{ nom: 'Dupuis', nbtome: '5' }] },
-      note: { error: '', items: [{ note: 4, nbnotes: 1 }] },
+      genre: {error: '', items: [{libelle: null, nbtome: '3'}]},
+      auteur: {error: '', items: [{pseudo: null, score: '2.5'}]},
+      editeur: {error: '', items: [{nom: 'Dupuis', nbtome: '5'}]},
+      note: {error: '', items: [{note: 4, nbnotes: 1}]},
     });
     let tree;
-    expect(() => { tree = render(CollectionStatScreen); }).not.toThrow();
+    expect(() => {
+      tree = render(CollectionStatScreen);
+    }).not.toThrow();
     expect(texts(tree)).toContain('Dupuis');
     expect(texts(tree)).toContain('2.5');
   });
 
   it('merges the duplicated ratings sent by the server', () => {
     answer({
-      genre: { error: '', items: [] }, auteur: { error: '', items: [] }, editeur: { error: '', items: [] },
-      note: { error: '', items: [{ note: '5', nbnotes: '1' }, { note: 2, nbnotes: 0 }, { note: 5, nbnotes: 0 }, { note: 10, nbnotes: 0 }] },
+      genre: {error: '', items: []},
+      auteur: {error: '', items: []},
+      editeur: {error: '', items: []},
+      note: {
+        error: '',
+        items: [
+          {note: '5', nbnotes: '1'},
+          {note: 2, nbnotes: 0},
+          {note: 5, nbnotes: 0},
+          {note: 10, nbnotes: 0},
+        ],
+      },
     });
     const tree = render(CollectionStatScreen);
-    const columns = tree.root.findAll(node => typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.startsWith('Note ') && typeof node.type === 'string');
+    const columns = tree.root.findAll(
+      node =>
+        typeof node.props.accessibilityLabel === 'string' &&
+        node.props.accessibilityLabel.startsWith('Note ') &&
+        typeof node.type === 'string',
+    );
     const labels = columns.map(node => node.props.accessibilityLabel);
     expect(labels.length).toBe(10);
     expect(labels).toContain('Note 5 : 1');
@@ -144,18 +207,38 @@ describe('offline', () => {
   });
 
   it.each([
-    ['DashboardScreen', DashboardScreen, 'Tableau de bord indisponible hors connexion', 'fetchMyCollection'],
-    ['CollectionStatScreen', CollectionStatScreen, 'Statistiques indisponibles hors connexion', 'fetchCollectionStat'],
-    ['CommentsScreen', CommentsScreen, 'Critiques indisponibles hors connexion', 'fetchAlbumComments'],
-  ])('%s shows the offline message, then fetches once connected', (_name, Screen, title, request) => {
-    global.isConnected = false;
-    const tree = render(Screen);
-    expect(texts(tree)).toContain(title);
-    expect(texts(tree)).toContain('Réessayer');
-    expect(APIManager[request]).not.toHaveBeenCalled();
+    [
+      'DashboardScreen',
+      DashboardScreen,
+      'Tableau de bord indisponible hors connexion',
+      'fetchMyCollection',
+    ],
+    [
+      'CollectionStatScreen',
+      CollectionStatScreen,
+      'Statistiques indisponibles hors connexion',
+      'fetchCollectionStat',
+    ],
+    [
+      'CommentsScreen',
+      CommentsScreen,
+      'Critiques indisponibles hors connexion',
+      'fetchAlbumComments',
+    ],
+  ])(
+    '%s shows the offline message, then fetches once connected',
+    (_name, Screen, title, request) => {
+      global.isConnected = false;
+      const tree = render(Screen);
+      expect(texts(tree)).toContain(title);
+      expect(texts(tree)).toContain('Réessayer');
+      expect(APIManager[request]).not.toHaveBeenCalled();
 
-    act(() => { SettingsManager.connectionCallback({ type: 'wifi', isConnected: true }); });
-    expect(texts(tree)).not.toContain(title);
-    expect(APIManager[request]).toHaveBeenCalled();
-  });
+      act(() => {
+        SettingsManager.connectionCallback({type: 'wifi', isConnected: true});
+      });
+      expect(texts(tree)).not.toContain(title);
+      expect(APIManager[request]).toHaveBeenCalled();
+    },
+  );
 });

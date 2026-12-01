@@ -1,8 +1,16 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {StyleSheet, Text, View} from 'react-native';
-import {CoverGridItem, CoverGridDetail, GridRow} from '../components/CoverGridItem';
-import {chunkSections, getGridColumns, sectionItems} from '../hooks/useAlbumPresentation';
+import {
+  CoverGridItem,
+  CoverGridDetail,
+  GridRow,
+} from '../components/CoverGridItem';
+import {
+  chunkSections,
+  getGridColumns,
+  sectionItems,
+} from '../hooks/useAlbumPresentation';
 
 jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 jest.mock('../styles/CommonStyles', () => ({
@@ -90,7 +98,9 @@ it('derives the number of columns from the available width', () => {
   expect(getGridColumns(400, 'medium')).toBe(3);
   expect(getGridColumns(400, 'large')).toBe(2);
   // Tablet
-  expect(getGridColumns(800, 'large')).toBeGreaterThan(getGridColumns(400, 'large'));
+  expect(getGridColumns(800, 'large')).toBeGreaterThan(
+    getGridColumns(400, 'large'),
+  );
   // Never less than 2 columns, unknown size falls back to medium
   expect(getGridColumns(150, 'large')).toBe(2);
   expect(getGridColumns(400, 'unknown')).toBe(getGridColumns(400, 'medium'));

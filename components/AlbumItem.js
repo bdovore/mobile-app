@@ -27,80 +27,156 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
-import { AlbumMarkers } from './AlbumMarkers';
-import { CommonStyles, AlbumImageHeight, AlbumImageWidth } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { CoverImage } from './CoverImage';
-import { Icon } from './Icon';
-import { getAlbumEditionDate, getAlbumNote, getAlbumStatusFlags, openAlbum } from './AlbumInfo';
+import {AlbumMarkers} from './AlbumMarkers';
+import {
+  CommonStyles,
+  AlbumImageHeight,
+  AlbumImageWidth,
+} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {CoverImage} from './CoverImage';
+import {Icon} from './Icon';
+import {
+  getAlbumEditionDate,
+  getAlbumNote,
+  getAlbumStatusFlags,
+  openAlbum,
+} from './AlbumInfo';
 import * as Helpers from '../api/Helpers';
 
-
-export function AlbumItem({ navigation, item, index, collectionMode, dontShowSerieScreen, showEditionDate = false, showExclude, showOwn = true, refreshCallback }) {
-
+export function AlbumItem({
+  navigation,
+  item,
+  index,
+  collectionMode,
+  dontShowSerieScreen,
+  showEditionDate = false,
+  showExclude,
+  showOwn = true,
+  refreshCallback,
+}) {
   const onPressAlbum = () => openAlbum(navigation, item, dontShowSerieScreen);
 
   const theme = getMenuTheme();
-  const { note, isUserNote } = getAlbumNote(item);
+  const {note, isUserNote} = getAlbumNote(item);
 
   const renderDate = () => {
-    const { date: albumDate, upcoming } = getAlbumEditionDate(item);
-    if (!albumDate) { return null; }
-    if (!upcoming && !showEditionDate) { return null; }
+    const {date: albumDate, upcoming} = getAlbumEditionDate(item);
+    if (!albumDate) {
+      return null;
+    }
+    if (!upcoming && !showEditionDate) {
+      return null;
+    }
     return (
-      <View style={[styles.pill, { backgroundColor: upcoming ? theme.activeBg : theme.chip }]}>
-        <Icon name={upcoming ? 'calendar-clock' : 'calendar-check'} size={14} color={upcoming ? theme.accent : theme.muted} />
-        <Text style={[styles.pillText, { color: upcoming ? theme.accent : theme.text }]}>
-          {upcoming ? 'Parution le ' : ''}{Helpers.convertDate(albumDate)}
+      <View
+        style={[
+          styles.pill,
+          {backgroundColor: upcoming ? theme.activeBg : theme.chip},
+        ]}>
+        <Icon
+          name={upcoming ? 'calendar-clock' : 'calendar-check'}
+          size={14}
+          color={upcoming ? theme.accent : theme.muted}
+        />
+        <Text
+          style={[
+            styles.pillText,
+            {color: upcoming ? theme.accent : theme.text},
+          ]}>
+          {upcoming ? 'Parution le ' : ''}
+          {Helpers.convertDate(albumDate)}
         </Text>
-      </View>);
-  }
+      </View>
+    );
+  };
 
   // États de l'album dans la collection (affichés à la place des marqueurs)
   const statusFlags = collectionMode ? getAlbumStatusFlags(item) : [];
-  const serieName = (dontShowSerieScreen || !item.NOM_SERIE) ? null : item.NOM_SERIE;
+  const serieName =
+    dontShowSerieScreen || !item.NOM_SERIE ? null : item.NOM_SERIE;
 
   return (
-    <TouchableOpacity key={index} onPress={onPressAlbum} style={{ flexDirection: 'row' }}>
-      <View style={{ width: AlbumImageWidth, alignItems: 'center' }}>
+    <TouchableOpacity
+      key={index}
+      onPress={onPressAlbum}
+      style={{flexDirection: 'row'}}>
+      <View style={{width: AlbumImageWidth, alignItems: 'center'}}>
         <CoverImage item={item} category={1} />
       </View>
-      <View style={[styles.content, { height: AlbumImageHeight - 16 }]}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={2} textBreakStrategy='balanced'>
+      <View style={[styles.content, {height: AlbumImageHeight - 16}]}>
+        <Text
+          style={[styles.title, {color: theme.text}]}
+          numberOfLines={2}
+          textBreakStrategy="balanced">
           {item.TITRE_TOME}
         </Text>
-        {serieName ?
-          <Text style={[styles.serie, { color: theme.muted }]} numberOfLines={1}>{serieName}</Text> : null}
+        {serieName ? (
+          <Text style={[styles.serie, {color: theme.muted}]} numberOfLines={1}>
+            {serieName}
+          </Text>
+        ) : null}
 
         <View style={[styles.tags, !collectionMode && styles.tagsWithMarkers]}>
-          {item.NUM_TOME > 0 ?
-            <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>Tome {item.NUM_TOME}</Text> : null}
-          {note > 0 ?
-            <View style={[styles.pill, { backgroundColor: isUserNote ? theme.activeBg : theme.chip }]}>
-              <Icon name='star' size={14} color={isUserNote ? theme.accent : CommonStyles.ratingStarColor.color} />
-              <Text style={[styles.pillText, { color: isUserNote ? theme.accent : theme.text }]}>{(note / 2).toFixed(1)}</Text>
-            </View> : null}
-          {statusFlags.map(flag =>
-            <View key={flag.field} style={[styles.statusChip, { backgroundColor: theme.successBg }]}
-              accessible accessibilityLabel={flag.label}>
+          {item.NUM_TOME > 0 ? (
+            <Text
+              style={[
+                styles.tag,
+                {backgroundColor: theme.chip, color: theme.text},
+              ]}>
+              Tome {item.NUM_TOME}
+            </Text>
+          ) : null}
+          {note > 0 ? (
+            <View
+              style={[
+                styles.pill,
+                {backgroundColor: isUserNote ? theme.activeBg : theme.chip},
+              ]}>
+              <Icon
+                name="star"
+                size={14}
+                color={
+                  isUserNote ? theme.accent : CommonStyles.ratingStarColor.color
+                }
+              />
+              <Text
+                style={[
+                  styles.pillText,
+                  {color: isUserNote ? theme.accent : theme.text},
+                ]}>
+                {(note / 2).toFixed(1)}
+              </Text>
+            </View>
+          ) : null}
+          {statusFlags.map(flag => (
+            <View
+              key={flag.field}
+              style={[styles.statusChip, {backgroundColor: theme.successBg}]}
+              accessible
+              accessibilityLabel={flag.label}>
               <Icon name={flag.icon} size={14} color={theme.success} />
-            </View>)}
+            </View>
+          ))}
         </View>
 
         <View style={styles.spacer} />
         {renderDate()}
       </View>
-      {collectionMode ? null :
-        <AlbumMarkers item={item}
+      {collectionMode ? null : (
+        <AlbumMarkers
+          item={item}
           style={[CommonStyles.markerAlbumItemStyle]}
           showOwn={showOwn}
           reduceMode={true}
-          showExclude={showExclude /*&& CollectionManager.getNbOfUserAlbumsInSerie(item.ID_SERIE) > 0 ? true : false*/}
-          refreshCallback={refreshCallback} />
-      }
-
+          showExclude={
+            showExclude /*&& CollectionManager.getNbOfUserAlbumsInSerie(item.ID_SERIE) > 0 ? true : false*/
+          }
+          refreshCallback={refreshCallback}
+        />
+      )}
     </TouchableOpacity>
   );
 }

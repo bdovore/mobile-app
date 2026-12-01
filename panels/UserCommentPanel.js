@@ -26,37 +26,43 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { Icon } from '../components/Icon';
-import { MenuCard, MenuSheet } from '../components/MenuSheet';
-import { windowHeight } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { RatingStars } from '../components/RatingStars';
+import {Icon} from '../components/Icon';
+import {MenuCard, MenuSheet} from '../components/MenuSheet';
+import {windowHeight} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {RatingStars} from '../components/RatingStars';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
 
-
 function MakeComment(album, comment, rate) {
   return {
-    "COMMENT": comment,
-    "DTE_POST": Helpers.getNowDateString(),
-    "ID_SERIE": album.ID_SERIE,
-    "ID_TOME": album.ID_TOME,
-    "IMG_COUV": album.IMG_COUV,
-    "NOM_SERIE": album.NOM_SERIE ?? '',
-    "NOTE": rate,
-    "NUM_TOME": album.NUM_TOME,
-    "TITRE_TOME": album.TITRE_TOME ?? '',
-    "user_id": "???",
-    "username": global.login
-  }
+    COMMENT: comment,
+    DTE_POST: Helpers.getNowDateString(),
+    ID_SERIE: album.ID_SERIE,
+    ID_TOME: album.ID_TOME,
+    IMG_COUV: album.IMG_COUV,
+    NOM_SERIE: album.NOM_SERIE ?? '',
+    NOTE: rate,
+    NUM_TOME: album.NUM_TOME,
+    TITRE_TOME: album.TITRE_TOME ?? '',
+    user_id: '???',
+    username: global.login,
+  };
 }
 
-function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
-
+function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
   const theme = getMenuTheme();
 
   const [comment, setComment] = useState('');
@@ -65,7 +71,8 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
   const [loading, setLoading] = useState(null); // null, 'save' ou 'delete'
   const [rate, setRate] = useState(5);
 
-  const tome = ((album.NUM_TOME > 0) ? 'T' + album.NUM_TOME + ' - ' : '') + album.TITRE_TOME;
+  const tome =
+    (album.NUM_TOME > 0 ? 'T' + album.NUM_TOME + ' - ' : '') + album.TITRE_TOME;
 
   useEffect(() => {
     let comment = '';
@@ -88,7 +95,7 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
       });
     }
     setComment(comment ?? '');
-    setRate(rate / 2.);
+    setRate(rate / 2);
     setHasExistingRating(hasExisting);
     setErrortext('');
   }, [isVisible]);
@@ -96,46 +103,59 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
   const onSaveComment = () => {
     setLoading('save');
     setErrortext('');
-    APIManager.sendAlbumComment(album.ID_TOME, onCommentSaved, rate * 2., comment).then(() => { }).catch(() => { });
-  }
+    APIManager.sendAlbumComment(
+      album.ID_TOME,
+      onCommentSaved,
+      rate * 2,
+      comment,
+    )
+      .then(() => {})
+      .catch(() => {});
+  };
 
-  const onCommentSaved = (result) => {
+  const onCommentSaved = result => {
     setErrortext(result.error);
     setLoading(null);
     if (!result.error) {
-      CollectionManager.setUserRating(album, rate * 2., comment);
+      CollectionManager.setUserRating(album, rate * 2, comment);
       // Add the updated or new comment into the local/temporary copy of album comments
-      const existingComment = comments.find((item) => item.username == global.login);
+      const existingComment = comments.find(
+        item => item.username == global.login,
+      );
       if (existingComment) {
         existingComment.COMMENT = comment;
-        existingComment.NOTE = rate * 2.;
+        existingComment.NOTE = rate * 2;
         existingComment.DTE_POST = Helpers.getNowDateString();
       } else {
-        comments.unshift(MakeComment(album, comment, rate * 2.));
+        comments.unshift(MakeComment(album, comment, rate * 2));
       }
       visibleSetter(false);
     }
-  }
+  };
 
   const onDeleteComment = () => {
     setLoading('delete');
     setErrortext('');
-    APIManager.sendAlbumComment(album.ID_TOME, onDeleteCommentSaved, 0, '').then(() => { }).catch(() => { });
-  }
+    APIManager.sendAlbumComment(album.ID_TOME, onDeleteCommentSaved, 0, '')
+      .then(() => {})
+      .catch(() => {});
+  };
 
-  const onDeleteCommentSaved = (result) => {
+  const onDeleteCommentSaved = result => {
     setErrortext(result.error);
     setLoading(null);
     if (!result.error) {
       CollectionManager.setUserRating(album, 0, '');
       // Remove the user comment from the local/temporary copy of album comments
-      const existingCommentIndex = comments.findIndex((item) => item.username == global.login);
+      const existingCommentIndex = comments.findIndex(
+        item => item.username == global.login,
+      );
       if (existingCommentIndex >= 0) {
         comments.splice(existingCommentIndex, 1);
       }
       visibleSetter(false);
     }
-  }
+  };
 
   return (
     <MenuSheet
@@ -143,27 +163,38 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
       visibleSetter={visibleSetter}
       title={hasExistingRating ? 'Modifier mon avis' : 'Donner mon avis'}
       subtitle={tome}
-      style={Platform.OS == 'ios' ? { minHeight: windowHeight * 0.95 } : null}>
-
+      style={Platform.OS == 'ios' ? {minHeight: windowHeight * 0.95} : null}>
       <MenuCard style={styles.card}>
-        <Text style={[styles.label, { color: theme.muted }]}>VOTRE NOTE</Text>
+        <Text style={[styles.label, {color: theme.muted}]}>VOTRE NOTE</Text>
         <View style={styles.rating}>
-          <RatingStars note={rate} editable={true} callback={setRate} showRate tintColor={theme.card} imageSize={28} />
+          <RatingStars
+            note={rate}
+            editable={true}
+            callback={setRate}
+            showRate
+            tintColor={theme.card}
+            imageSize={28}
+          />
         </View>
       </MenuCard>
 
       <MenuCard style={styles.card}>
-        <Text style={[styles.label, { color: theme.muted }]}>VOTRE COMMENTAIRE</Text>
+        <Text style={[styles.label, {color: theme.muted}]}>
+          VOTRE COMMENTAIRE
+        </Text>
         <TextInput
           multiline={true}
-          placeholder={'Qu\'avez-vous pensé de cet album ?'}
+          placeholder={"Qu'avez-vous pensé de cet album ?"}
           placeholderTextColor={theme.muted}
           numberOfLines={10}
           editable
-          textContentType='none'
-          autoCapitalize='sentences'
-          style={[styles.input, { color: theme.text, backgroundColor: theme.chip }]}
-          onChangeText={(comment) => setComment(comment)}
+          textContentType="none"
+          autoCapitalize="sentences"
+          style={[
+            styles.input,
+            {color: theme.text, backgroundColor: theme.chip},
+          ]}
+          onChangeText={comment => setComment(comment)}
           value={comment}
           autoFocus={true}
         />
@@ -171,32 +202,54 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
 
       {errortext ? (
         <View style={styles.error}>
-          <Icon name='alert-circle-outline' size={18} color={theme.accent} />
-          <Text style={[styles.errorText, { color: theme.accent }]}>{errortext}</Text>
+          <Icon name="alert-circle-outline" size={18} color={theme.accent} />
+          <Text style={[styles.errorText, {color: theme.accent}]}>
+            {errortext}
+          </Text>
         </View>
       ) : null}
 
-      <Pressable onPress={onSaveComment} disabled={!!loading}
-        style={({ pressed }) => [styles.button, { backgroundColor: theme.accent }, (pressed || loading) && { opacity: 0.7 }]}>
-        {loading == 'save' ?
-          <ActivityIndicator color='white' /> :
+      <Pressable
+        onPress={onSaveComment}
+        disabled={!!loading}
+        style={({pressed}) => [
+          styles.button,
+          {backgroundColor: theme.accent},
+          (pressed || loading) && {opacity: 0.7},
+        ]}>
+        {loading == 'save' ? (
+          <ActivityIndicator color="white" />
+        ) : (
           <>
-            <Icon name='check' size={20} color='white' />
-            <Text style={[styles.buttonText, { color: 'white' }]}>Enregistrer</Text>
-          </>}
+            <Icon name="check" size={20} color="white" />
+            <Text style={[styles.buttonText, {color: 'white'}]}>
+              Enregistrer
+            </Text>
+          </>
+        )}
       </Pressable>
 
-      {hasExistingRating ?
-        <Pressable onPress={onDeleteComment} disabled={!!loading}
-          style={({ pressed }) => [styles.button, { backgroundColor: theme.chip }, (pressed || loading) && { opacity: 0.7 }]}>
-          {loading == 'delete' ?
-            <ActivityIndicator color={theme.accent} /> :
+      {hasExistingRating ? (
+        <Pressable
+          onPress={onDeleteComment}
+          disabled={!!loading}
+          style={({pressed}) => [
+            styles.button,
+            {backgroundColor: theme.chip},
+            (pressed || loading) && {opacity: 0.7},
+          ]}>
+          {loading == 'delete' ? (
+            <ActivityIndicator color={theme.accent} />
+          ) : (
             <>
-              <Icon name='delete-outline' size={20} color={theme.accent} />
-              <Text style={[styles.buttonText, { color: theme.accent }]}>Supprimer mon avis</Text>
-            </>}
-        </Pressable> : null}
-
+              <Icon name="delete-outline" size={20} color={theme.accent} />
+              <Text style={[styles.buttonText, {color: theme.accent}]}>
+                Supprimer mon avis
+              </Text>
+            </>
+          )}
+        </Pressable>
+      ) : null}
     </MenuSheet>
   );
 }

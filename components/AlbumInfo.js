@@ -33,12 +33,12 @@ import * as Helpers from '../api/Helpers';
 
 // États d'un album de la collection, avec les icônes des marqueurs
 export const AlbumStatusFlags = [
-  { field: 'FLG_LU', icon: 'book', label: 'Lu' },
-  { field: 'FLG_PRET', icon: 'handshake', label: 'Prêté' },
-  { field: 'FLG_NUM', icon: 'devices', label: 'Édition numérique' },
-  { field: 'FLG_CADEAU', icon: 'gift', label: 'Cadeau' },
-  { field: 'FLG_DEDICACE', icon: 'Custom/dedicace', label: 'Dédicacé' },
-  { field: 'FLG_TETE', icon: 'FontAwesome/diamond', label: 'Édition originale' },
+  {field: 'FLG_LU', icon: 'book', label: 'Lu'},
+  {field: 'FLG_PRET', icon: 'handshake', label: 'Prêté'},
+  {field: 'FLG_NUM', icon: 'devices', label: 'Édition numérique'},
+  {field: 'FLG_CADEAU', icon: 'gift', label: 'Cadeau'},
+  {field: 'FLG_DEDICACE', icon: 'Custom/dedicace', label: 'Dédicacé'},
+  {field: 'FLG_TETE', icon: 'FontAwesome/diamond', label: 'Édition originale'},
 ];
 
 // États de l'album dans la collection
@@ -65,5 +65,5 @@ export function getAlbumNote(item) {
 
 // Ouvre la fiche de l'album
 export function openAlbum(navigation, item, dontShowSerieScreen) {
-  navigation.push('Album', { item: Helpers.toDict(item), dontShowSerieScreen });
+  navigation.push('Album', {item: Helpers.toDict(item), dontShowSerieScreen});
 }

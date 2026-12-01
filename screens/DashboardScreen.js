@@ -26,46 +26,66 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState, useRef } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import React, {useEffect, useState, useRef} from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
-import { CommonStyles } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { CoverImage } from '../components/CoverImage';
-import { Icon } from '../components/Icon';
-import { OfflineMessage } from '../components/OfflineMessage';
-import { useConnectivity } from '../hooks/useConnectivity';
-import { useRetryLater } from '../hooks/useRetryLater';
+import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {CoverImage} from '../components/CoverImage';
+import {Icon} from '../components/Icon';
+import {OfflineMessage} from '../components/OfflineMessage';
+import {useConnectivity} from '../hooks/useConnectivity';
+import {useRetryLater} from '../hooks/useRetryLater';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
-import { openAlbumOfTome } from '../api/OpenScreens';
-import { LoadingIndicator } from '../components/LoadingIndicator';
-import { SectionHeader } from '../components/SectionHeader';
-
-
+import {openAlbumOfTome} from '../api/OpenScreens';
+import {LoadingIndicator} from '../components/LoadingIndicator';
+import {SectionHeader} from '../components/SectionHeader';
 
 // Key figure: icon in a tinted chip on the left, value in bold and caption on the right
-function StatTile({ icon, value, caption, detail, theme }) {
+function StatTile({icon, value, caption, detail, theme}) {
   return (
     // In light mode, the tile stands out from the white screen with a gray background and a border
-    <View style={[styles.tile, theme.dark ?
-      { backgroundColor: theme.chip } :
-      { backgroundColor: theme.sheet, borderColor: 'rgba(0,0,0,0.08)', borderWidth: 1 }]}>
-      <View style={[styles.tileIcon, { backgroundColor: theme.screen }]}>
+    <View
+      style={[
+        styles.tile,
+        theme.dark
+          ? {backgroundColor: theme.chip}
+          : {
+              backgroundColor: theme.sheet,
+              borderColor: 'rgba(0,0,0,0.08)',
+              borderWidth: 1,
+            },
+      ]}>
+      <View style={[styles.tileIcon, {backgroundColor: theme.screen}]}>
         <Icon name={icon} size={18} color={theme.text} />
       </View>
       <View style={styles.tileText}>
-        <Text style={[styles.tileValue, { color: theme.text }]} numberOfLines={1}>{value}</Text>
-        <Text style={[styles.tileCaption, { color: theme.muted }]} numberOfLines={1}>
-          {caption}{detail ? <Text style={styles.tileDetail}>{' · ' + detail}</Text> : null}
+        <Text style={[styles.tileValue, {color: theme.text}]} numberOfLines={1}>
+          {value}
+        </Text>
+        <Text
+          style={[styles.tileCaption, {color: theme.muted}]}
+          numberOfLines={1}>
+          {caption}
+          {detail ? (
+            <Text style={styles.tileDetail}>{' · ' + detail}</Text>
+          ) : null}
         </Text>
       </View>
-    </View>);
+    </View>
+  );
 }
 
-function DashboardScreen({ route, navigation }) {
-
+function DashboardScreen({route, navigation}) {
   const [errortext, setErrortext] = useState('');
   const [data, setData] = useState(null);
 
@@ -80,7 +100,7 @@ function DashboardScreen({ route, navigation }) {
     };
   }, []);
 
-  const { isConnected } = useConnectivity();
+  const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
   // Fetch the data as soon as the connection is back
@@ -95,88 +115,185 @@ function DashboardScreen({ route, navigation }) {
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
-        Helpers.showToast(false, 'Téléchargement des informations utilisateur...');
+        Helpers.showToast(
+          false,
+          'Téléchargement des informations utilisateur...',
+        );
       }
       setErrortext('');
       fetchInfo();
     } else if (!data || data.length == 0) {
       if (global.verbose) {
-        Helpers.showToast(false, 'Will try to fetch user\'s info again in 2sec.');
+        Helpers.showToast(
+          false,
+          "Will try to fetch user's info again in 2sec.",
+        );
       }
       retryFetchLater();
     }
-  }
+  };
 
   const fetchInfo = () => {
-    APIManager.fetchMyCollection({ navigation }, onInfoFetched);
-  }
+    APIManager.fetchMyCollection({navigation}, onInfoFetched);
+  };
 
-  const onInfoFetched = async (result) => {
+  const onInfoFetched = async result => {
     // On error, the items are not the expected data (e.g. an empty object)
-    const isValid = !result.error && result.items && result.items.a_carre && result.items.stat;
+    const isValid =
+      !result.error &&
+      result.items &&
+      result.items.a_carre &&
+      result.items.stat;
     setData(isValid ? result.items : null);
-    setErrortext(isValid ? '' : (result.error || 'Informations reçues invalides.'));
-  }
+    setErrortext(
+      isValid ? '' : result.error || 'Informations reçues invalides.',
+    );
+  };
 
-  const onAlbumPress = (item) => openAlbumOfTome(navigation, item);
+  const onAlbumPress = item => openAlbumOfTome(navigation, item);
 
   const theme = getMenuTheme();
-  const { width } = useWindowDimensions();
+  const {width} = useWindowDimensions();
   // 3 covers per row, with the screen side margins and the gaps between covers
   const coverWidth = Math.floor((width - 2 * 10 - 2 * 8) / 3);
 
   return (
     <View style={CommonStyles.screenStyle}>
-      {!isConnected ?
+      {!isConnected ? (
         <OfflineMessage
-          title='Tableau de bord indisponible hors connexion'
+          title="Tableau de bord indisponible hors connexion"
           navigation={navigation}
-          onRetry={() => SettingsManager.getConnectionStatus()} />
-        :
-        (!data ?
-          (errortext ?
-            <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-              <View style={{ flex: 1 }}></View>
-              <Text style={CommonStyles.defaultText}>Informations indisponibles.{'\n'}</Text>
-              <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
-              <TouchableOpacity style={{ flexDirection: 'column', marginTop: 20 }} onPress={fetchData}>
-                <Icon name='refresh' size={50} color={CommonStyles.markIconDisabled.color} />
-              </TouchableOpacity>
-              <View style={{ flex: 1 }}></View>
-            </View> :
-            <LoadingIndicator />) :
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
+          onRetry={() => SettingsManager.getConnectionStatus()}
+        />
+      ) : !data ? (
+        errortext ? (
+          <View
+            style={[
+              CommonStyles.screenStyle,
+              {alignItems: 'center', height: '50%', flexDirection: 'column'},
+            ]}>
+            <View style={{flex: 1}} />
+            <Text style={CommonStyles.defaultText}>
+              Informations indisponibles.{'\n'}
+            </Text>
+            <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
+            <TouchableOpacity
+              style={{flexDirection: 'column', marginTop: 20}}
+              onPress={fetchData}>
+              <Icon
+                name="refresh"
+                size={50}
+                color={CommonStyles.markIconDisabled.color}
+              />
+            </TouchableOpacity>
+            <View style={{flex: 1}} />
+          </View>
+        ) : (
+          <LoadingIndicator />
+        )
+      ) : (
+        <ScrollView style={{flex: 1}} contentContainerStyle={styles.page}>
+          {/* Key figures */}
+          <SectionHeader
+            title="Ma collection"
+            icon="bookshelf"
+            style={styles.sectionBand}
+          />
+          <View style={[styles.tiles, styles.sectionContent]}>
+            <StatTile
+              icon="bookshelf"
+              value={data.stat.nbeditions}
+              caption={Helpers.pluralize(data.stat.nbeditions, 'Album')}
+              theme={theme}
+              detail={
+                data.stat.nbintegrales > 0
+                  ? Helpers.pluralWord(data.stat.nbintegrales, 'intégrale')
+                  : null
+              }
+            />
+            <StatTile
+              icon="book-multiple-outline"
+              value={data.stat.nbseries}
+              caption={Helpers.pluralize(data.stat.nbseries, 'Série suivie')}
+              theme={theme}
+            />
+            <StatTile
+              icon="package-variant-closed"
+              value={data.stat.nbcoffrets}
+              caption={Helpers.pluralize(data.stat.nbcoffrets, 'Coffret')}
+              theme={theme}
+            />
+            <StatTile
+              icon="heart-outline"
+              value={data.stat.nbfuturs_achats}
+              caption={Helpers.pluralize(
+                data.stat.nbfuturs_achats,
+                'Achat prévu',
+              )}
+              theme={theme}
+            />
+          </View>
 
-            {/* Key figures */}
-            <SectionHeader title='Ma collection' icon='bookshelf' style={styles.sectionBand} />
-            <View style={[styles.tiles, styles.sectionContent]}>
-              <StatTile icon='bookshelf' value={data.stat.nbeditions} caption={Helpers.pluralize(data.stat.nbeditions, 'Album')} theme={theme}
-                detail={data.stat.nbintegrales > 0 ? Helpers.pluralWord(data.stat.nbintegrales, 'intégrale') : null} />
-              <StatTile icon='book-multiple-outline' value={data.stat.nbseries} caption={Helpers.pluralize(data.stat.nbseries, 'Série suivie')} theme={theme} />
-              <StatTile icon='package-variant-closed' value={data.stat.nbcoffrets} caption={Helpers.pluralize(data.stat.nbcoffrets, 'Coffret')} theme={theme} />
-              <StatTile icon='heart-outline' value={data.stat.nbfuturs_achats} caption={Helpers.pluralize(data.stat.nbfuturs_achats, 'Achat prévu')} theme={theme} />
-            </View>
+          {/* Magic square */}
+          <SectionHeader
+            title="Carré magique"
+            icon="view-grid-outline"
+            style={styles.sectionBand}
+          />
+          <Text
+            style={[
+              styles.sectionSubtitle,
+              styles.sectionContent,
+              {color: theme.muted},
+            ]}>
+            Les 9 albums qui représentent le mieux votre collection
+          </Text>
+          <View style={[styles.square, styles.sectionContent]}>
+            {Object.keys(data.a_carre)
+              .map(v => data.a_carre[v])
+              .map((item, index) => (
+                <TouchableOpacity
+                  key={index}
+                  onPress={() => onAlbumPress(item)}
+                  accessibilityLabel={item.TITRE_TOME}
+                  style={[
+                    styles.squareCover,
+                    {width: coverWidth, height: (coverWidth * 244) / 180},
+                  ]}>
+                  <CoverImage
+                    item={item}
+                    category={1}
+                    style={{
+                      width: coverWidth,
+                      height: (coverWidth * 244) / 180,
+                    }}
+                  />
+                </TouchableOpacity>
+              ))}
+          </View>
 
-            {/* Magic square */}
-            <SectionHeader title='Carré magique' icon='view-grid-outline' style={styles.sectionBand} />
-            <Text style={[styles.sectionSubtitle, styles.sectionContent, { color: theme.muted }]}>Les 9 albums qui représentent le mieux votre collection</Text>
-            <View style={[styles.square, styles.sectionContent]}>
-              {Object.keys(data.a_carre).map(v => data.a_carre[v]).map((item, index) =>
-                <TouchableOpacity key={index} onPress={() => onAlbumPress(item)} accessibilityLabel={item.TITRE_TOME}
-                  style={[styles.squareCover, { width: coverWidth, height: coverWidth * 244 / 180 }]}>
-                  <CoverImage item={item} category={1} style={{ width: coverWidth, height: coverWidth * 244 / 180 }} />
-                </TouchableOpacity>)}
-            </View>
-
-            {/* Contributions */}
-            <SectionHeader title='Mes contributions' icon='hand-heart-outline' style={styles.sectionBand} />
-            <View style={[styles.tiles, styles.sectionContent]}>
-              <StatTile icon='book-plus-outline' value={data.user_prop_alb} caption={Helpers.pluralize(data.user_prop_alb, 'Album proposé')} theme={theme} />
-              <StatTile icon='comment-edit-outline' value={data.user_prop_corr} caption={Helpers.pluralize(data.user_prop_corr, 'Correction')} theme={theme} />
-            </View>
-
-          </ScrollView>
-        )}
+          {/* Contributions */}
+          <SectionHeader
+            title="Mes contributions"
+            icon="hand-heart-outline"
+            style={styles.sectionBand}
+          />
+          <View style={[styles.tiles, styles.sectionContent]}>
+            <StatTile
+              icon="book-plus-outline"
+              value={data.user_prop_alb}
+              caption={Helpers.pluralize(data.user_prop_alb, 'Album proposé')}
+              theme={theme}
+            />
+            <StatTile
+              icon="comment-edit-outline"
+              value={data.user_prop_corr}
+              caption={Helpers.pluralize(data.user_prop_corr, 'Correction')}
+              theme={theme}
+            />
+          </View>
+        </ScrollView>
+      )}
     </View>
   );
 }

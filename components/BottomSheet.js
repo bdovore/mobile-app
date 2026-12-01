@@ -27,14 +27,20 @@
  */
 
 import React from 'react';
-import { StyleSheet, ScrollView } from 'react-native';
+import {StyleSheet, ScrollView} from 'react-native';
 import Modal from 'react-native-modal';
 
-
-export function BottomSheet({ props, containerStyle, isVisible = false, visibleSetter = (visible) => { }, modalProps = {}, children }) {
+export function BottomSheet({
+  props,
+  containerStyle,
+  isVisible = false,
+  visibleSetter = visible => {},
+  modalProps = {},
+  children,
+}) {
   return (
     <Modal
-      animationType='slide'
+      animationType="slide"
       transparent={true}
       isVisible={isVisible}
       onBackdropPress={() => visibleSetter(false)}
@@ -44,14 +50,11 @@ export function BottomSheet({ props, containerStyle, isVisible = false, visibleS
       useNativeDriver={false}
       propagateSwipe={true}
       {...modalProps}
-      style={styles.modalStyle}
-    >
-
-      <ScrollView style={styles.scrollViewStyle}>
-        {children}
-      </ScrollView>
-    </Modal>);
-};
+      style={styles.modalStyle}>
+      <ScrollView style={styles.scrollViewStyle}>{children}</ScrollView>
+    </Modal>
+  );
+}
 
 const styles = StyleSheet.create({
   modalStyle: {
@@ -64,6 +67,5 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'column-reverse',
   },
-  listContainer: { backgroundColor: 'white' },
+  listContainer: {backgroundColor: 'white'},
 });
-

@@ -30,7 +30,7 @@
 // Code by Joachim Pouderoux, 2021
 
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import Icons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const STAR_COUNT = 5;
@@ -40,14 +40,14 @@ const STAR_COUNT = 5;
 // default length is 150, height is 30, color is black
 class Star extends React.PureComponent {
   render() {
-    const { score, totalScore, style, starColor } = this.props;
+    const {score, totalScore, style, starColor} = this.props;
     const scale = totalScore / STAR_COUNT;
     let fullStarCount = ~~(score / scale);
     let halfStarCount = 0;
     let voidStarCount = STAR_COUNT - fullStarCount;
-    const dif = (score / scale) - fullStarCount
-    if (0 <= dif && dif < 0.3) {
-    } else if (0.3 <= dif && dif < 0.8) {
+    const dif = score / scale - fullStarCount;
+    if (dif >= 0 && dif < 0.3) {
+    } else if (dif >= 0.3 && dif < 0.8) {
       halfStarCount = 1;
       voidStarCount--;
     } else if (dif >= 0.8) {
@@ -61,14 +61,26 @@ class Star extends React.PureComponent {
       flattenStyle = style;
     }
     const starWidth = flattenStyle.width / STAR_COUNT || 30;
-    const Star = ({ source, color = starColor }) => (
+    const Star = ({source, color = starColor}) => (
       <Icons name={source} size={starWidth} color={color} style={Styles.icon} />
     );
     return (
       <View style={[Styles.container, style]}>
-        {Array(fullStarCount).fill().map((e, i) => <Star key={i.toString()} source={'star'} />)}
-        {Array(halfStarCount).fill().map((e, i) => <Star key={i.toString()} source={'star-half-full'} />)}
-        {Array(voidStarCount).fill().map((e, i) => <Star key={i.toString()} source={'star-outline'} />)}
+        {Array(fullStarCount)
+          .fill()
+          .map((e, i) => (
+            <Star key={i.toString()} source={'star'} />
+          ))}
+        {Array(halfStarCount)
+          .fill()
+          .map((e, i) => (
+            <Star key={i.toString()} source={'star-half-full'} />
+          ))}
+        {Array(voidStarCount)
+          .fill()
+          .map((e, i) => (
+            <Star key={i.toString()} source={'star-outline'} />
+          ))}
       </View>
     );
   }
@@ -91,8 +103,8 @@ const Styles = StyleSheet.create({
   icon: {
     textShadowColor: 'lightgrey',
     textShadowRadius: 3.0,
-    textShadowOffset: { width: 1.5, height: 0.5 },
-  }
+    textShadowOffset: {width: 1.5, height: 0.5},
+  },
 });
 
 Star.defaultProps = {

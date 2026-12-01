@@ -2,14 +2,22 @@ import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {AlbumGridItem} from '../components/AlbumGridItem';
-import {GridMarkerButton, GridMoreButton, gridPillWidth} from '../components/GridMarkers';
+import {
+  GridMarkerButton,
+  GridMoreButton,
+  gridPillWidth,
+} from '../components/GridMarkers';
 import CollectionManager from '../api/CollectionManager';
 
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
 jest.mock('../styles/CommonStyles', () => ({
-  CommonStyles: {markIconEnabled: {}, markIconDisabled: {}, markWishIconEnabled: {}},
+  CommonStyles: {
+    markIconEnabled: {},
+    markIconDisabled: {},
+    markWishIconEnabled: {},
+  },
   bdovored: 'red',
   bdovorlightred: 'red',
 }));
@@ -50,20 +58,42 @@ const labels = tree =>
 
 it('shows own, wish, exclude and more buttons when there is enough room', () => {
   const tree = render(
-    <AlbumMarkers item={album} gridMode showExclude availableWidth={500} onMorePress={jest.fn()} />,
+    <AlbumMarkers
+      item={album}
+      gridMode
+      showExclude
+      availableWidth={500}
+      onMorePress={jest.fn()}
+    />,
   );
-  expect(labels(tree)).toEqual(["J'ai", 'Je veux', 'Ignorer', "Plus d'actions"]);
-  expect(tree.root.findAllByType(GridMarkerButton).every(b => b.props.onPress)).toBe(true);
+  expect(labels(tree)).toEqual([
+    "J'ai",
+    'Je veux',
+    'Ignorer',
+    "Plus d'actions",
+  ]);
+  expect(
+    tree.root.findAllByType(GridMarkerButton).every(b => b.props.onPress),
+  ).toBe(true);
   act(() => tree.unmount());
 });
 
 it('only keeps a status badge and the more button when the cover is too narrow', () => {
   album.FLG_ACHAT = 'O';
   const tree = render(
-    <AlbumMarkers item={album} gridMode showExclude availableWidth={gridPillWidth(3)} onMorePress={jest.fn()} />,
+    <AlbumMarkers
+      item={album}
+      gridMode
+      showExclude
+      availableWidth={gridPillWidth(3)}
+      onMorePress={jest.fn()}
+    />,
   );
   const buttons = tree.root.findAllByType(GridMarkerButton);
-  expect(buttons.map(b => b.props.label)).toEqual(['Je veux', "Plus d'actions"]);
+  expect(buttons.map(b => b.props.label)).toEqual([
+    'Je veux',
+    "Plus d'actions",
+  ]);
   // The badge is not interactive in compact mode
   expect(buttons[0].props.onPress).toBeUndefined();
   album.FLG_ACHAT = 'N';
@@ -72,11 +102,15 @@ it('only keeps a status badge and the more button when the cover is too narrow',
 
 it('hides wish for owned albums and own when requested', () => {
   CollectionManager.isAlbumInCollection.mockReturnValue(true);
-  let tree = render(<AlbumMarkers item={album} gridMode availableWidth={500} />);
+  let tree = render(
+    <AlbumMarkers item={album} gridMode availableWidth={500} />,
+  );
   expect(labels(tree)).toEqual(["J'ai"]);
   act(() => tree.unmount());
   CollectionManager.isAlbumInCollection.mockReturnValue(false);
-  tree = render(<AlbumMarkers item={album} gridMode showOwn={false} availableWidth={500} />);
+  tree = render(
+    <AlbumMarkers item={album} gridMode showOwn={false} availableWidth={500} />,
+  );
   expect(labels(tree)).toEqual(['Je veux']);
   act(() => tree.unmount());
 });
@@ -84,7 +118,12 @@ it('hides wish for owned albums and own when requested', () => {
 it('opens the full markers panel from the more button and on long press', () => {
   const refresh = jest.fn();
   const tree = render(
-    <AlbumGridItem navigation={{push: jest.fn()}} item={album} width={150} refreshCallback={refresh} />,
+    <AlbumGridItem
+      navigation={{push: jest.fn()}}
+      item={album}
+      width={150}
+      refreshCallback={refresh}
+    />,
   );
   expect(tree.root.findAllByType('BottomSheet')).toHaveLength(0);
   act(() => tree.root.findByType(GridMoreButton).props.onPress());

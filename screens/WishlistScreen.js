@@ -26,27 +26,37 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, Text, View} from 'react-native';
 
-import { AlbumGridItem } from '../components/AlbumGridItem';
-import { albumGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
-import { AlbumItem } from '../components/AlbumItem';
-import { PresentationToggle } from '../components/PresentationToggle';
-import { IconButton } from '../components/IconButton';
-import { SearchField } from '../components/SearchField';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { OfflineBanner } from '../components/OfflineBanner';
-import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
-import { AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
+import {AlbumGridItem} from '../components/AlbumGridItem';
+import {
+  albumGridDetailCount,
+  ListSearchHeaderHeight,
+} from '../components/GridLayout';
+import {AlbumItem} from '../components/AlbumItem';
+import {PresentationToggle} from '../components/PresentationToggle';
+import {IconButton} from '../components/IconButton';
+import {SearchField} from '../components/SearchField';
+import {SegmentedControl} from '../components/SegmentedControl';
+import {OfflineBanner} from '../components/OfflineBanner';
+import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
+import {Icon} from '../components/Icon';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
-
-function WishlistScreen({ route, navigation }) {
-
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
+function WishlistScreen({route, navigation}) {
+  const {
+    gridMode,
+    numColumns,
+    itemWidth,
+    listKey,
+    onLayout,
+    togglePresentation,
+    getGridItemLayout,
+    getListTuning,
+  } = useAlbumPresentation();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
   const [filterByDate, setFilterByDate] = useState(true);
@@ -74,7 +84,11 @@ function WishlistScreen({ route, navigation }) {
 
   useEffect(() => {
     navigation.setOptions({
-      title: ('Mes envies' + (collectionGenre > 0 ? (' - ' + CollectionManager.CollectionGenres[collectionGenre][0]) : '')),
+      title:
+        'Mes envies' +
+        (collectionGenre > 0
+          ? ' - ' + CollectionManager.CollectionGenres[collectionGenre][0]
+          : ''),
     });
     refreshData();
     scrollToTop();
@@ -83,43 +97,69 @@ function WishlistScreen({ route, navigation }) {
   const refreshData = () => {
     const collec = CollectionManager.getWishes(collectionGenre);
     setFilteredData(filterByDate ? Helpers.sliceSortByDate(collec) : collec);
-  }
+  };
   refreshDataRef.current = refreshData;
   // Called by the rows once an album is removed from (or added to) the wishlist
   const onAlbumChanged = useCallback(() => refreshDataRef.current(), []);
 
   const toggleFilterByDate = () => {
     setFilterByDate(previousState => !previousState);
-  }
+  };
 
   const scrollToTop = (offset = 40) => {
-    Helpers.safeScrollToOffset(flatList, { offset, animated: false });
-  }
+    Helpers.safeScrollToOffset(flatList, {offset, animated: false});
+  };
 
-  const onSearchChanged = (searchText) => {
+  const onSearchChanged = searchText => {
     setKeywords(searchText);
-  }
+  };
 
-  const renderItem = useCallback(({ item, index }) =>
-    Helpers.isValid(item) &&
-    <AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} refreshCallback={onAlbumChanged} />, []);
+  const renderItem = useCallback(
+    ({item, index}) =>
+      Helpers.isValid(item) && (
+        <AlbumItem
+          navigation={navigation}
+          item={Helpers.toDict(item)}
+          index={index}
+          refreshCallback={onAlbumChanged}
+        />
+      ),
+    [],
+  );
 
-  const renderGridItem = useCallback(({ item }) =>
-    Helpers.isValid(item) &&
-    <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} refreshCallback={onAlbumChanged} />,
-    [navigation, itemWidth]);
+  const renderGridItem = useCallback(
+    ({item}) =>
+      Helpers.isValid(item) && (
+        <AlbumGridItem
+          navigation={navigation}
+          item={Helpers.toDict(item)}
+          width={itemWidth}
+          refreshCallback={onAlbumChanged}
+        />
+      ),
+    [navigation, itemWidth],
+  );
 
   const gridDetails = albumGridDetailCount(false);
-  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
+  const gridItemLayout = useMemo(
+    () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
+    [getGridItemLayout, gridDetails],
+  );
 
-  const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index), []);
+  const keyExtractor = useCallback(
+    (item, index) =>
+      String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
+    [],
+  );
 
-  const getItemLayout = useCallback((data, index) => ({
-    length: AlbumItemHeight,
-    offset: 40 + AlbumItemHeight * index,
-    index
-  }), []);
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: AlbumItemHeight,
+      offset: 40 + AlbumItemHeight * index,
+      index,
+    }),
+    [],
+  );
 
   return (
     <View style={CommonStyles.screenStyle}>
@@ -127,54 +167,101 @@ function WishlistScreen({ route, navigation }) {
 
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
-          style={{ flex: 1 }}
+          style={{flex: 1}}
           selectedIndex={0}
-          segments={[Helpers.pluralWord(filteredData ?
-            filteredData.length :
-            CollectionManager.numberOfWishAlbums(collectionGenre > 0 ? CollectionManager.CollectionGenres[collectionGenre][0] : null), 'album')]}
+          segments={[
+            Helpers.pluralWord(
+              filteredData
+                ? filteredData.length
+                : CollectionManager.numberOfWishAlbums(
+                    collectionGenre > 0
+                      ? CollectionManager.CollectionGenres[collectionGenre][0]
+                      : null,
+                  ),
+              'album',
+            ),
+          ]}
         />
-        <IconButton icon='sort-calendar-descending' active={filterByDate} onPress={toggleFilterByDate}
-          accessibilityLabel={'Tri par date d\'ajout'} />
+        <IconButton
+          icon="sort-calendar-descending"
+          active={filterByDate}
+          onPress={toggleFilterByDate}
+          accessibilityLabel={"Tri par date d'ajout"}
+        />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
-      {CollectionManager.numberOfWishAlbums(collectionGenre > 0 ? CollectionManager.CollectionGenres[collectionGenre][0] : null) == 0 ?
-        <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-          <View style={{ flex: 1 }}></View>
-          <Text style={CommonStyles.defaultText}>Aucun album{CollectionManager.CollectionGenres[collectionGenre][1]} dans la wishlist.{'\n'}</Text>
-          <Text style={CommonStyles.defaultText}>Ajoutez les albums que vous souhaitez</Text>
+      {CollectionManager.numberOfWishAlbums(
+        collectionGenre > 0
+          ? CollectionManager.CollectionGenres[collectionGenre][0]
+          : null,
+      ) == 0 ? (
+        <View
+          style={[
+            CommonStyles.screenStyle,
+            {alignItems: 'center', height: '50%', flexDirection: 'column'},
+          ]}>
+          <View style={{flex: 1}} />
+          <Text style={CommonStyles.defaultText}>
+            Aucun album{CollectionManager.CollectionGenres[collectionGenre][1]}{' '}
+            dans la wishlist.{'\n'}
+          </Text>
+          <Text style={CommonStyles.defaultText}>
+            Ajoutez les albums que vous souhaitez
+          </Text>
           <Text style={CommonStyles.defaultText}>acquérir via les boutons</Text>
-          <View style={{ flexDirection: 'column' }}>
-            <Icon name='heart-outline' size={25} color={CommonStyles.markIconDisabled.color} style={CommonStyles.markerIconStyle} />
-            <Text style={[CommonStyles.markerTextStyle, CommonStyles.markIconDisabled]}>Je veux</Text>
+          <View style={{flexDirection: 'column'}}>
+            <Icon
+              name="heart-outline"
+              size={25}
+              color={CommonStyles.markIconDisabled.color}
+              style={CommonStyles.markerIconStyle}
+            />
+            <Text
+              style={[
+                CommonStyles.markerTextStyle,
+                CommonStyles.markIconDisabled,
+              ]}>
+              Je veux
+            </Text>
           </View>
-          <View style={{ flex: 1 }}></View>
+          <View style={{flex: 1}} />
         </View>
-        :
+      ) : (
         <FlatList
           key={listKey}
           numColumns={numColumns}
           onLayout={onLayout}
           ref={flatList}
-          style={{ flex: 1, marginHorizontal: 1 }}
+          style={{flex: 1, marginHorizontal: 1}}
           maxToRenderPerBatch={10}
           windowSize={10}
           {...getListTuning(gridDetails)}
           data={Helpers.filterAlbumsWithSearchKeywords(filteredData, keywords)}
           keyExtractor={keyExtractor}
           renderItem={gridMode ? renderGridItem : renderItem}
-          ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
+          ItemSeparatorComponent={
+            gridMode ? undefined : Helpers.renderSeparator
+          }
           getItemLayout={gridMode ? gridItemLayout : getItemLayout}
           ListHeaderComponent={
-            <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+            <View
+              style={[
+                CommonStyles.listSearchHeaderStyle,
+                {height: ListSearchHeaderHeight},
+              ]}>
               <SearchField
-                placeholder='Rechercher dans les albums...'
+                placeholder="Rechercher dans les albums..."
                 onChangeText={onSearchChanged}
-                onClear={() => { onSearchChanged(''); scrollToTop(); }}
-                value={keywords} />
+                onClear={() => {
+                  onSearchChanged('');
+                  scrollToTop();
+                }}
+                value={keywords}
+              />
             </View>
           }
         />
-      }
+      )}
     </View>
   );
 }

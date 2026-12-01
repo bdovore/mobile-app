@@ -26,62 +26,81 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Dimensions, SectionList, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { format } from 'react-string-format';
-import { useFocusEffect } from '@react-navigation/native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  Alert,
+  Dimensions,
+  SectionList,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {format} from 'react-string-format';
+import {useFocusEffect} from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import sectionListGetItemLayout from 'react-native-section-list-get-item-layout';
 
-import { AlbumGridItem } from '../components/AlbumGridItem';
-import { AlbumItem } from '../components/AlbumItem';
-import { GridRow } from '../components/CoverGridItem';
-import { albumGridDetailCount } from '../components/GridLayout';
-import { chunkSections, useAlbumPresentation } from '../hooks/useAlbumPresentation';
-import { CollapsableSection } from '../components/CollapsableSection';
-import { CommonStyles, AlbumItemHeight } from '../styles/CommonStyles';
-import { CoverImage } from '../components/CoverImage';
-import { ExpandableText } from '../components/ExpandableText';
-import { Icon } from '../components/Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { LoadingIndicator } from '../components/LoadingIndicator';
-import { SerieMarkers } from '../components/SerieMarkers';
-import { SectionHeader, SectionHeaderColors, SectionHeaderHeight } from '../components/SectionHeader';
+import {AlbumGridItem} from '../components/AlbumGridItem';
+import {AlbumItem} from '../components/AlbumItem';
+import {GridRow} from '../components/CoverGridItem';
+import {albumGridDetailCount} from '../components/GridLayout';
+import {
+  chunkSections,
+  useAlbumPresentation,
+} from '../hooks/useAlbumPresentation';
+import {CollapsableSection} from '../components/CollapsableSection';
+import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
+import {CoverImage} from '../components/CoverImage';
+import {ExpandableText} from '../components/ExpandableText';
+import {Icon} from '../components/Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {LoadingIndicator} from '../components/LoadingIndicator';
+import {SerieMarkers} from '../components/SerieMarkers';
+import {
+  SectionHeader,
+  SectionHeaderColors,
+  SectionHeaderHeight,
+} from '../components/SectionHeader';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
-import { openAuthor } from '../api/OpenScreens';
+import {openAuthor} from '../api/OpenScreens';
 import CollectionManager from '../api/CollectionManager';
 
-
-function SerieScreen({ route, navigation }) {
-
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning } = useAlbumPresentation();
+function SerieScreen({route, navigation}) {
+  const {gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning} =
+    useAlbumPresentation();
 
   const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
   const [serie] = useState(route.params.item);
   const [serieAlbums, setSerieAlbums] = useState([]);
   const [showAllAuthors, setShowAllAuthors] = useState(false);
-  const [showExcludedAlbums, setShowExcludedAlbums] = useState(global.showExcludedAlbums);
+  const [showExcludedAlbums, setShowExcludedAlbums] = useState(
+    global.showExcludedAlbums,
+  );
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
   const toggle = () => {
     setToggleElement(Date.now());
-  }
+  };
 
-  useFocusEffect(useCallback(() => {
-     toggle();
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      toggle();
+    }, []),
+  );
 
   const refreshDataIfNeeded = (force = false) => {
     if (force) {
-      console.debug("refresh data serie " + serie.ID_SERIE);
+      console.debug('refresh data serie ' + serie.ID_SERIE);
       fetchData();
     } else {
       toggle();
     }
-  }
+  };
 
   useEffect(() => {
     refreshDataIfNeeded(true);
@@ -90,10 +109,12 @@ function SerieScreen({ route, navigation }) {
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
-      AsyncStorage.getItem('showExcludedAlbums').then((value) => {
-        setShowExcludedAlbums(value != 0);
-        toggle();
-      }).catch(() => { });
+      AsyncStorage.getItem('showExcludedAlbums')
+        .then(value => {
+          setShowExcludedAlbums(value != 0);
+          toggle();
+        })
+        .catch(() => {});
     });
     return willFocusSubscription;
   }, []);
@@ -108,24 +129,25 @@ function SerieScreen({ route, navigation }) {
       setErrortext('');
       APIManager.fetchSerieAlbums(serie.ID_SERIE, onSerieAlbumsFetched);
     } else {
-      onSerieAlbumsFetched({ items: CollectionManager.getAlbumsInSerie(serie.ID_SERIE), error: '' });
+      onSerieAlbumsFetched({
+        items: CollectionManager.getAlbumsInSerie(serie.ID_SERIE),
+        error: '',
+      });
     }
-  }
+  };
 
-  const onSerieAlbumsFetched = async (result) => {
-
-    console.debug("serie albums fetched");
+  const onSerieAlbumsFetched = async result => {
+    console.debug('serie albums fetched');
 
     if (!result.error) {
-
       const CreateSerieSections = () => {
         return [
-          { title: 'Album', data: [] },
-          { title: 'Intégrale', data: [] },
-          { title: 'Coffret', data: [] },
-          { title: 'Edition spéciale', data: [] },
-        ]
-      }
+          {title: 'Album', data: []},
+          {title: 'Intégrale', data: []},
+          {title: 'Coffret', data: []},
+          {title: 'Edition spéciale', data: []},
+        ];
+      };
       let newdata = CreateSerieSections();
 
       // Sort/split albums by type
@@ -133,7 +155,11 @@ function SerieScreen({ route, navigation }) {
         let album = result.items[i];
         const section = CollectionManager.getAlbumType(album);
         //album = CollectionManager.getFirstAlbumEditionOfSerieInCollection(album);
-        if (newdata[section].data.findIndex((it) => (it.ID_EDITION == album.ID_EDITION)) == -1) {
+        if (
+          newdata[section].data.findIndex(
+            it => it.ID_EDITION == album.ID_EDITION,
+          ) == -1
+        ) {
           newdata[section].data.push(Helpers.toDict(album));
         }
       }
@@ -147,16 +173,22 @@ function SerieScreen({ route, navigation }) {
 
       if (global.isConnected) {
         // Now fetch the exclude status of the albums of the serie
-        APIManager.fetchExcludeStatusOfSerieAlbums(serie.ID_SERIE, (result) => {
+        APIManager.fetchExcludeStatusOfSerieAlbums(serie.ID_SERIE, result => {
           if (!result.error) {
             // Transform the result array into a dictionary for fast&easy access
-            let dict = result.items.reduce((a, x) => ({ ...a, [parseInt(x)]: 1 }), {});
+            let dict = result.items.reduce(
+              (a, x) => ({...a, [parseInt(x)]: 1}),
+              {},
+            );
             // Save all albums in all sections and set their exclude flag
             newdata.forEach(section => {
               section.data.forEach(album => {
-                CollectionManager.setAlbumExcludedFlag(album, dict[parseInt(album.ID_TOME)] == 1);
-              })
-            })
+                CollectionManager.setAlbumExcludedFlag(
+                  album,
+                  dict[parseInt(album.ID_TOME)] == 1,
+                );
+              });
+            });
           }
         });
       }
@@ -164,89 +196,143 @@ function SerieScreen({ route, navigation }) {
 
     setErrortext(result.error);
     setLoading(false);
-  }
+  };
 
   const onToggleShowExcludedAlbums = () => {
     Helpers.setAndSaveGlobal('showExcludedAlbums', !showExcludedAlbums);
     setShowExcludedAlbums(global.showExcludedAlbums);
-  }
+  };
 
   const onShowSerieImage = () => {
-    navigation.push('Image', { source: APIManager.getSerieCoverURL(serie) });
-  }
+    navigation.push('Image', {source: APIManager.getSerieCoverURL(serie)});
+  };
 
   const getAlbums = () => {
     return serieAlbums.map(serie => serie.data).flat();
-  }
+  };
 
- const onShowNumberOfAlbums = () => {
+  const onShowNumberOfAlbums = () => {
     if (serieAlbums[0] && serieAlbums[0].data.length > 0) {
       const nbAlbums = Math.max(serie.NB_TOME ?? 0, serie.NB_ALBUM);
-      const nbOwnTomes = CollectionManager.getNbOfTomesInCollection(serie.ID_SERIE);
-      Alert.alert(serie.NOM_SERIE,
+      const nbOwnTomes = CollectionManager.getNbOfTomesInCollection(
+        serie.ID_SERIE,
+      );
+      Alert.alert(
+        serie.NOM_SERIE,
         format(
           '{0} album{1} possédé{1} sur un total de {2} paru{3}.\n',
-          nbOfUserAlbums, Helpers.plural(nbOfUserAlbums), nbAlbums, Helpers.plural(nbAlbums))
-        +
-        ((serie.NB_TOME && nbOwnTomes) ? format(
-          '{0} tome{1} possédé{1} sur {2}.',
-          nbOwnTomes, Helpers.plural(nbOwnTomes), serie.NB_TOME) : ''));
+          nbOfUserAlbums,
+          Helpers.plural(nbOfUserAlbums),
+          nbAlbums,
+          Helpers.plural(nbAlbums),
+        ) +
+          (serie.NB_TOME && nbOwnTomes
+            ? format(
+                '{0} tome{1} possédé{1} sur {2}.',
+                nbOwnTomes,
+                Helpers.plural(nbOwnTomes),
+                serie.NB_TOME,
+              )
+            : ''),
+      );
     }
-  }
+  };
 
   const getAuthorsLabel = () => {
     let authors = Helpers.getAuthors(getAlbums());
     let len = authors.length;
-    if (len == 1 && authors.name == 'Collectif') len++;
-    return Helpers.pluralize(len, 'Auteur')
-  }
+    if (len == 1 && authors.name == 'Collectif') {
+      len++;
+    }
+    return Helpers.pluralize(len, 'Auteur');
+  };
 
-  const onPressAuteur = (auteur) => openAuthor(navigation, auteur);
+  const onPressAuteur = auteur => openAuthor(navigation, auteur);
 
-  const renderAlbum = useCallback(({ item, index }) =>
-    Helpers.isValid(item) && (global.showExcludedAlbums || (!global.showExcludedAlbums && !CollectionManager.isAlbumExcluded(item))) &&
-    <AlbumItem navigation={navigation}
-      item={Helpers.toDict(CollectionManager.getFirstAlbumEditionOfSerieInCollection(item))}
-      index={index}
-      dontShowSerieScreen={true}
-      showExclude={true}
-      refreshCallback={toggle} />, []);
+  const renderAlbum = useCallback(
+    ({item, index}) =>
+      Helpers.isValid(item) &&
+      (global.showExcludedAlbums ||
+        (!global.showExcludedAlbums &&
+          !CollectionManager.isAlbumExcluded(item))) && (
+        <AlbumItem
+          navigation={navigation}
+          item={Helpers.toDict(
+            CollectionManager.getFirstAlbumEditionOfSerieInCollection(item),
+          )}
+          index={index}
+          dontShowSerieScreen={true}
+          showExclude={true}
+          refreshCallback={toggle}
+        />
+      ),
+    [],
+  );
 
   // Latest toggle, so that memoized render callbacks never call a stale closure
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
 
-  const renderGridAlbum = useCallback(({ item: row }) =>
-    <GridRow items={row} width={itemWidth} renderCell={(album) =>
-      <AlbumGridItem navigation={navigation}
-        item={Helpers.toDict(CollectionManager.getFirstAlbumEditionOfSerieInCollection(album))}
+  const renderGridAlbum = useCallback(
+    ({item: row}) => (
+      <GridRow
+        items={row}
         width={itemWidth}
-        dontShowSerieScreen={true}
-        showExclude={true}
-        refreshCallback={() => toggleRef.current()} />} />,
-    [itemWidth, navigation]);
+        renderCell={album => (
+          <AlbumGridItem
+            navigation={navigation}
+            item={Helpers.toDict(
+              CollectionManager.getFirstAlbumEditionOfSerieInCollection(album),
+            )}
+            width={itemWidth}
+            dontShowSerieScreen={true}
+            showExclude={true}
+            refreshCallback={() => toggleRef.current()}
+          />
+        )}
+      />
+    ),
+    [itemWidth, navigation],
+  );
 
-  const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index), []);
+  const keyExtractor = useCallback(
+    (item, index) =>
+      String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
+    [],
+  );
 
-  const gridKeyExtractor = useCallback((row, index) =>
-    row.map(album => Helpers.getAlbumUID(album)).join('-') || String(index), []);
+  const gridKeyExtractor = useCallback(
+    (row, index) =>
+      row.map(album => Helpers.getAlbumUID(album)).join('-') || String(index),
+    [],
+  );
 
   // Sections are only rebuilt when their content may have changed (toggleElement
   // is bumped whenever an album flag changes, e.g. excluded)
   const sections = useMemo(() => {
     const sections = serieAlbums
       .filter(s => s.data.length > 0)
-      .map((section, index) => ({ ...section, index, count: section.data.length }));
+      .map((section, index) => ({
+        ...section,
+        index,
+        count: section.data.length,
+      }));
     if (!gridMode) {
       return sections;
     }
     // Excluded albums are filtered beforehand so that they do not leave holes in the grid
-    return chunkSections(sections.map(section => ({
-      ...section,
-      data: section.data.filter(album => Helpers.isValid(album) &&
-        (global.showExcludedAlbums || !CollectionManager.isAlbumExcluded(album))),
-    })), numColumns);
+    return chunkSections(
+      sections.map(section => ({
+        ...section,
+        data: section.data.filter(
+          album =>
+            Helpers.isValid(album) &&
+            (global.showExcludedAlbums ||
+              !CollectionManager.isAlbumExcluded(album)),
+        ),
+      })),
+      numColumns,
+    );
   }, [serieAlbums, gridMode, numColumns, showExcludedAlbums, toggleElement]);
 
   const getItemLayout = sectionListGetItemLayout({
@@ -259,115 +345,225 @@ function SerieScreen({ route, navigation }) {
     listHeaderHeight: 0, // The height of your list header
   });
 
-  const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
+  const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(
+    serie.ID_SERIE,
+  );
 
   const renderAuthors = () => {
-
     const authors = Helpers.getAuthors(getAlbums());
     const nbOfAuthors = authors.length;
     if (!showAllAuthors && nbOfAuthors > 6) {
       return (
         <Text style={[CommonStyles.defaultText, styles.authors]}>
-          <Text onPress={() => setShowAllAuthors(true)} style={CommonStyles.linkText}>Collectif</Text>
-        </Text>);
+          <Text
+            onPress={() => setShowAllAuthors(true)}
+            style={CommonStyles.linkText}>
+            Collectif
+          </Text>
+        </Text>
+      );
     }
-    return (nbOfAuthors > 0 ?
+    return nbOfAuthors > 0 ? (
       <Text style={[CommonStyles.defaultText, styles.authors]}>
-        {nbOfAuthors > 6 ? <Text onPress={() => setShowAllAuthors(false)} style={CommonStyles.linkText}>Collectif : </Text> : null}
+        {nbOfAuthors > 6 ? (
+          <Text
+            onPress={() => setShowAllAuthors(false)}
+            style={CommonStyles.linkText}>
+            Collectif :{' '}
+          </Text>
+        ) : null}
         {authors.map((auteur, index, array) => {
           if (auteur.name == 'Collectif') {
-            return nbOfAuthors == 1 ? <Text key={index * 2} style={CommonStyles.defaultText}>{auteur.name}{index != (array.length - 1) ? ' / ' : ''}</Text> : null;
+            return nbOfAuthors == 1 ? (
+              <Text key={index * 2} style={CommonStyles.defaultText}>
+                {auteur.name}
+                {index != array.length - 1 ? ' / ' : ''}
+              </Text>
+            ) : null;
           }
           return (
             <Text key={index * 2 + 1} style={CommonStyles.defaultText}>
-              <Text onPress={() => onPressAuteur(auteur)} style={global.isConnected ? CommonStyles.linkText : CommonStyles.defaultText}>{Helpers.reverseAuteurName(auteur.name)}</Text>
-              {index != (array.length - 1) ? ' / ' : ''}
-            </Text>)
+              <Text
+                onPress={() => onPressAuteur(auteur)}
+                style={
+                  global.isConnected
+                    ? CommonStyles.linkText
+                    : CommonStyles.defaultText
+                }>
+                {Helpers.reverseAuteurName(auteur.name)}
+              </Text>
+              {index != array.length - 1 ? ' / ' : ''}
+            </Text>
+          );
         })}
-      </Text> : null
-    )
-  }
+      </Text>
+    ) : null;
+  };
 
   const ignoredSwitch = () => {
     return (
       <View style={styles.ignoredSwitch}>
-        <Text style={[styles.ignoredSwitchText, { color: SectionHeaderColors.text }]}>Voir ignorés</Text>
-        <Switch value={showExcludedAlbums} onValueChange={onToggleShowExcludedAlbums}
-          thumbColor='white'
+        <Text
+          style={[styles.ignoredSwitchText, {color: SectionHeaderColors.text}]}>
+          Voir ignorés
+        </Text>
+        <Switch
+          value={showExcludedAlbums}
+          onValueChange={onToggleShowExcludedAlbums}
+          thumbColor="white"
           ios_backgroundColor={SectionHeaderColors.switchOff}
-          trackColor={{ false: SectionHeaderColors.switchOff, true: SectionHeaderColors.switchOn }}
-          style={{ transform: [{ scaleX: .8 }, { scaleY: .8 }] }} />
-      </View>);
-  }
+          trackColor={{
+            false: SectionHeaderColors.switchOff,
+            true: SectionHeaderColors.switchOn,
+          }}
+          style={{transform: [{scaleX: 0.8}, {scaleY: 0.8}]}}
+        />
+      </View>
+    );
+  };
 
   const theme = getMenuTheme();
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <CollapsableSection sectionName='Infos Série' icon='information-outline' isCollapsed={false} style={{ marginTop: 0 }} onCollapse={toggle} noAnimation={true} >
+      <CollapsableSection
+        sectionName="Infos Série"
+        icon="information-outline"
+        isCollapsed={false}
+        style={{marginTop: 0}}
+        onCollapse={toggle}
+        noAnimation={true}>
         <View style={styles.infoRow}>
           <TouchableOpacity onPress={onShowSerieImage} style={styles.cover}>
-            <CoverImage item={serie} category={0} style={styles.coverImage} noResize={false} />
+            <CoverImage
+              item={serie}
+              category={0}
+              style={styles.coverImage}
+              noResize={false}
+            />
           </TouchableOpacity>
           <View style={styles.infoContent}>
             <View style={styles.infoHeader}>
               {/* Rating as a compact pill, like the album header (rating on 10 shown on 5) */}
-              {serie.NOTE_SERIE > 0 ?
-                <View style={[styles.ratingPill, { backgroundColor: theme.chip }]}>
-                  <Icon name='star' size={14} color={CommonStyles.ratingStarColor.color} />
-                  <Text style={[styles.ratingValue, { color: theme.text }]}>{(parseFloat(serie.NOTE_SERIE) / 2).toFixed(1)}</Text>
-                  {serie.NB_NOTE_SERIE > 0 ?
-                    <Text style={[styles.ratingCount, { color: theme.muted }]}>({serie.NB_NOTE_SERIE})</Text> : null}
-                </View> : null}
-              <View style={{ flex: 1 }} />
-              <TouchableOpacity onPress={onShowNumberOfAlbums}
-                style={[styles.countPill, { backgroundColor: nbOfUserAlbums > 0 ? theme.successBg : theme.chip }]}>
-                <Icon name='bookshelf' size={14} color={nbOfUserAlbums > 0 ? theme.success : theme.muted} />
-                <Text style={[styles.countText, { color: nbOfUserAlbums > 0 ? theme.success : theme.text }]}>
-                  {nbOfUserAlbums + ' / ' + Math.max(serie.NB_TOME, serie.NB_ALBUM)}
+              {serie.NOTE_SERIE > 0 ? (
+                <View
+                  style={[styles.ratingPill, {backgroundColor: theme.chip}]}>
+                  <Icon
+                    name="star"
+                    size={14}
+                    color={CommonStyles.ratingStarColor.color}
+                  />
+                  <Text style={[styles.ratingValue, {color: theme.text}]}>
+                    {(parseFloat(serie.NOTE_SERIE) / 2).toFixed(1)}
+                  </Text>
+                  {serie.NB_NOTE_SERIE > 0 ? (
+                    <Text style={[styles.ratingCount, {color: theme.muted}]}>
+                      ({serie.NB_NOTE_SERIE})
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              <View style={{flex: 1}} />
+              <TouchableOpacity
+                onPress={onShowNumberOfAlbums}
+                style={[
+                  styles.countPill,
+                  {
+                    backgroundColor:
+                      nbOfUserAlbums > 0 ? theme.successBg : theme.chip,
+                  },
+                ]}>
+                <Icon
+                  name="bookshelf"
+                  size={14}
+                  color={nbOfUserAlbums > 0 ? theme.success : theme.muted}
+                />
+                <Text
+                  style={[
+                    styles.countText,
+                    {color: nbOfUserAlbums > 0 ? theme.success : theme.text},
+                  ]}>
+                  {nbOfUserAlbums +
+                    ' / ' +
+                    Math.max(serie.NB_TOME, serie.NB_ALBUM)}
                 </Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.tags}>
-              {serie.NOM_GENRE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{serie.NOM_GENRE}</Text> : null}
-              {serie.ORIGINE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{serie.ORIGINE}</Text> : null}
-              {serie.LIB_FLG_FINI_SERIE ?
-                <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
-                  {serie.LIB_FLG_FINI_SERIE}{serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + Helpers.pluralWord(serie.NB_TOME, 'tome') : ''}
-                </Text> : null}
+              {serie.NOM_GENRE ? (
+                <Text
+                  style={[
+                    styles.tag,
+                    {backgroundColor: theme.chip, color: theme.text},
+                  ]}>
+                  {serie.NOM_GENRE}
+                </Text>
+              ) : null}
+              {serie.ORIGINE ? (
+                <Text
+                  style={[
+                    styles.tag,
+                    {backgroundColor: theme.chip, color: theme.text},
+                  ]}>
+                  {serie.ORIGINE}
+                </Text>
+              ) : null}
+              {serie.LIB_FLG_FINI_SERIE ? (
+                <Text
+                  style={[
+                    styles.tag,
+                    {backgroundColor: theme.chip, color: theme.text},
+                  ]}>
+                  {serie.LIB_FLG_FINI_SERIE}
+                  {serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot'
+                    ? ' · ' + Helpers.pluralWord(serie.NB_TOME, 'tome')
+                    : ''}
+                </Text>
+              ) : null}
             </View>
 
             <View style={styles.infoFooter}>
               <View style={styles.infoFooterText}>
-                {Helpers.getAuthors(getAlbums()).length > 0 ?
-                  <Text style={[styles.label, { color: theme.muted }]}>{getAuthorsLabel().toUpperCase()}</Text> : null}
+                {Helpers.getAuthors(getAlbums()).length > 0 ? (
+                  <Text style={[styles.label, {color: theme.muted}]}>
+                    {getAuthorsLabel().toUpperCase()}
+                  </Text>
+                ) : null}
                 {renderAuthors()}
-                {global.showBDovoreIds ?
-                  <Text style={[styles.id, { color: theme.muted }]}>ID-BDovore : {serie.ID_SERIE}</Text> : null}
+                {global.showBDovoreIds ? (
+                  <Text style={[styles.id, {color: theme.muted}]}>
+                    ID-BDovore : {serie.ID_SERIE}
+                  </Text>
+                ) : null}
               </View>
-              <SerieMarkers item={serie}
+              <SerieMarkers
+                item={serie}
                 reduceMode={true}
                 showExclude={true}
                 serieAlbums={getAlbums()}
-                refreshCallback={toggle} />
+                refreshCallback={toggle}
+              />
             </View>
           </View>
         </View>
-        {serie.HISTOIRE_SERIE ?
-          <ExpandableText text={Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)}
-            maxExpandedHeight={Dimensions.get('window').height * 0.35} /> : null}
+        {serie.HISTOIRE_SERIE ? (
+          <ExpandableText
+            text={Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)}
+            maxExpandedHeight={Dimensions.get('window').height * 0.35}
+          />
+        ) : null}
       </CollapsableSection>
       {errortext != '' ? (
-        <Text style={CommonStyles.errorTextStyle}>
-          {errortext}
-        </Text>
+        <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
       ) : null}
-      {loading ? <LoadingIndicator /> : (
+      {loading ? (
+        <LoadingIndicator />
+      ) : (
         <SectionList
           key={listKey}
           onLayout={onLayout}
-          style={{ flex: 1, marginTop: 5, marginHorizontal: 1 }}
+          style={{flex: 1, marginTop: 5, marginHorizontal: 1}}
           ref={sectionListRef}
           maxToRenderPerBatch={10}
           // Virtualization is disabled in list mode to avoid an end of list glitch
@@ -379,27 +575,31 @@ function SerieScreen({ route, navigation }) {
           sections={sections}
           keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
           renderItem={gridMode ? renderGridAlbum : renderAlbum}
-          renderSectionHeader={({ section: { title, count, index } }) => (
+          renderSectionHeader={({section: {title, count, index}}) => (
             <SectionHeader
               title={Helpers.pluralize(count, title)}
               icon={SerieSectionIcons[title] ?? 'book-outline'}
               count={count}
-              right={index == 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null} />)}
+              right={index == 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null}
+            />
+          )}
           extraData={toggleElement}
           stickySectionHeadersEnabled={true}
-          ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
+          ItemSeparatorComponent={
+            gridMode ? undefined : Helpers.renderSeparator
+          }
           getItemLayout={gridMode ? undefined : getItemLayout}
         />
       )}
-    </View >
+    </View>
   );
 }
 
 // Icons of the album types sections of the serie
 const SerieSectionIcons = {
-  'Album': 'book-open-variant',
-  'Intégrale': 'book-multiple',
-  'Coffret': 'package-variant-closed',
+  Album: 'book-open-variant',
+  Intégrale: 'book-multiple',
+  Coffret: 'package-variant-closed',
   'Edition spéciale': 'star-four-points-outline',
 };
 

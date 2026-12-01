@@ -26,17 +26,26 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, Share, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { createStackNavigator } from '@react-navigation/stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import React, {useEffect, useState} from 'react';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {createStackNavigator} from '@react-navigation/stack';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {useRoute, getFocusedRouteNameFromRoute} from '@react-navigation/native';
 import SplashScreen from 'react-native-splash-screen';
 
-import { bdovored, bdovorlightred } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
-import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
+import {bdovored, bdovorlightred} from '../styles/CommonStyles';
+import {Icon} from '../components/Icon';
+import {getMenuTheme, TabBarHeight} from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import SettingsManager from '../api/SettingsManager';
@@ -53,14 +62,18 @@ import LoginScreenBase from '../screens/LoginScreen';
 import BurgerMenuPanel from '../panels/BurgerMenuPanel';
 import NewsScreenBase from '../screens/NewsScreen';
 import SearchScreenBase from '../screens/SearchScreen';
-import { HeaderPresentationToggle } from '../components/PresentationToggle';
-import { HeaderButton } from '../components/IconButton';
+import {HeaderPresentationToggle} from '../components/PresentationToggle';
+import {HeaderButton} from '../components/IconButton';
 import SerieScreenBase from '../screens/SerieScreen';
 import CollectionStatScreenBase from '../screens/CollectionStatScreen';
 import ToCompleteScreenBase from '../screens/ToCompleteScreen';
 import WishlistScreenBase from '../screens/WishlistScreen';
-import { getAlbumScreenId, getAuteurScreenId, getSerieScreenId } from './ScreenIds';
-import { withScreenContainer } from '../components/ScreenContainer';
+import {
+  getAlbumScreenId,
+  getAuteurScreenId,
+  getSerieScreenId,
+} from './ScreenIds';
+import {withScreenContainer} from '../components/ScreenContainer';
 
 // Screens content is kept away from the system bars in landscape, and follows
 // the system theme (see ScreenContainer)
@@ -79,7 +92,6 @@ const CollectionStatScreen = withScreenContainer(CollectionStatScreenBase);
 const ToCompleteScreen = withScreenContainer(ToCompleteScreenBase);
 const WishlistScreen = withScreenContainer(WishlistScreenBase);
 
-
 // The main tab navigator
 const Tab = createBottomTabNavigator();
 
@@ -92,97 +104,138 @@ const SearchStack = createStackNavigator();
 const StatsStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
 
-const ShareIconName = Platform.OS == 'ios' ? 'Ionicons/share-outline' : 'Ionicons/share-social-outline';
+const ShareIconName =
+  Platform.OS == 'ios'
+    ? 'Ionicons/share-outline'
+    : 'Ionicons/share-social-outline';
 
-const shareUrl = (url) => {
+const shareUrl = url => {
   Share.share({
     message: url,
-    url: url
+    url: url,
   });
-}
+};
 
 // Share the public page of the collection or of the wishlist: it can only be
 // seen by others once the collection is open (Compte > Mon profil)
 const sharePublicPage = (path, title, closedMessage) => {
-  const share = () => shareUrl(APIManager.bdovoreBaseURL + path + '?user=' + Helpers.getLoggedUserid());
+  const share = () =>
+    shareUrl(
+      APIManager.bdovoreBaseURL + path + '?user=' + Helpers.getLoggedUserid(),
+    );
 
   if (global.openCollection) {
     share();
   } else {
-    Alert.alert(title, closedMessage,
-      [{
-        text: "Oui",
-        onPress: share
-      }, {
-        text: "Annuler",
-        onPress: () => { },
-        style: "cancel"
-      }],
-      { cancelable: true });
+    Alert.alert(
+      title,
+      closedMessage,
+      [
+        {
+          text: 'Oui',
+          onPress: share,
+        },
+        {
+          text: 'Annuler',
+          onPress: () => {},
+          style: 'cancel',
+        },
+      ],
+      {cancelable: true},
+    );
   }
-}
+};
 
-const onShareCollectionPress = () => sharePublicPage('/guest', 'Partager ma collection',
-  'Le lien partagé ne fonctionnera qu\'après avoir autorisé la consultation de ' +
-  'votre collection par d\'autres utilisateurs dans Compte > Mon profil.');
+const onShareCollectionPress = () =>
+  sharePublicPage(
+    '/guest',
+    'Partager ma collection',
+    "Le lien partagé ne fonctionnera qu'après avoir autorisé la consultation de " +
+      "votre collection par d'autres utilisateurs dans Compte > Mon profil.",
+  );
 
-const onShareWishlistPress = () => sharePublicPage('/guest/wishlist', 'Partager ma wishlist',
-  'Le lien partagé ne fonctionnera que si vous avez autorisé la consultation de ' +
-  'votre collection par d\'autres utilisateurs dans Compte > Mon profil.');
+const onShareWishlistPress = () =>
+  sharePublicPage(
+    '/guest/wishlist',
+    'Partager ma wishlist',
+    'Le lien partagé ne fonctionnera que si vous avez autorisé la consultation de ' +
+      "votre collection par d'autres utilisateurs dans Compte > Mon profil.",
+  );
 
 // Buttons on the right of a header
-const HeaderButtons = ({ children }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+const HeaderButtons = ({children}) => (
+  <View style={{flexDirection: 'row', alignItems: 'center', marginRight: 12}}>
     {children}
   </View>
 );
 
-const shareAlbumButton = (item) => {
+const shareAlbumButton = item => {
   return (
-    <HeaderButton icon={ShareIconName} onPress={() => shareUrl(APIManager.bdovoreBaseURL + '/Album?id_tome=' + item.ID_TOME)}
-      accessibilityLabel='Partager' style={{ marginRight: 12 }} />
+    <HeaderButton
+      icon={ShareIconName}
+      onPress={() =>
+        shareUrl(APIManager.bdovoreBaseURL + '/Album?id_tome=' + item.ID_TOME)
+      }
+      accessibilityLabel="Partager"
+      style={{marginRight: 12}}
+    />
   );
-}
+};
 
 const shareCollectionButton = () => {
   return (
-    <HeaderButton icon={ShareIconName} onPress={onShareCollectionPress} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
+    <HeaderButton
+      icon={ShareIconName}
+      onPress={onShareCollectionPress}
+      accessibilityLabel="Partager"
+      style={{marginRight: 12}}
+    />
   );
-}
+};
 
-const shareSerieButton = (item) => {
+const shareSerieButton = item => {
   return (
     <HeaderButtons>
       <HeaderPresentationToggle />
-      <HeaderButton icon={ShareIconName} onPress={() => shareUrl(APIManager.bdovoreBaseURL + '/serie-bd-' + item.ID_SERIE)}
-        accessibilityLabel='Partager' />
+      <HeaderButton
+        icon={ShareIconName}
+        onPress={() =>
+          shareUrl(APIManager.bdovoreBaseURL + '/serie-bd-' + item.ID_SERIE)
+        }
+        accessibilityLabel="Partager"
+      />
     </HeaderButtons>
   );
-}
+};
 
-const authorScreenButtons = (item) => {
+const authorScreenButtons = item => {
   return (
     <HeaderButtons>
       <HeaderPresentationToggle />
-      <HeaderButton icon={ShareIconName} onPress={() => shareUrl(APIManager.bdovoreBaseURL + '/auteur-bd-' + item.ID_AUTEUR)}
-        accessibilityLabel='Partager' />
+      <HeaderButton
+        icon={ShareIconName}
+        onPress={() =>
+          shareUrl(APIManager.bdovoreBaseURL + '/auteur-bd-' + item.ID_AUTEUR)
+        }
+        accessibilityLabel="Partager"
+      />
     </HeaderButtons>
   );
-}
+};
 
 const headerCommonOptions = {
   headerTruncatedBackTitle: '',
   headerShadowVisible: false,
-  headerTitleStyle: { fontWeight: '700' },
+  headerTitleStyle: {fontWeight: '700'},
   // Le titre se réduit pour laisser toute leur place aux boutons : sur iOS,
   // les deux côtés doivent garder leur largeur, sinon le libellé du bouton
   // retour déborde sur le titre centré.
   // il vaut mieux masquer le label sur ios sinon le titre n'est quasiment pas affiché dans la plupart des cas
   headerBackTitleVisible: Platform.OS === 'ios' ? false : undefined,
 
-  headerTitleContainerStyle: { flexShrink: 1 },
-  headerLeftContainerStyle: { flexBasis: 'auto' },
-  headerRightContainerStyle: { flexBasis: 'auto' },
+  headerTitleContainerStyle: {flexShrink: 1},
+  headerLeftContainerStyle: {flexBasis: 'auto'},
+  headerRightContainerStyle: {flexBasis: 'auto'},
 };
 
 // Every stack navigator uses detachInactiveScreens={false}: on Android with the
@@ -199,26 +252,39 @@ const darkStackOptions = {
   headerTintColor: bdovorlightred,
 };
 
-const stackOptions = () => global.isDarkMode ? darkStackOptions : defaultStackOptions;
+const stackOptions = () =>
+  global.isDarkMode ? darkStackOptions : defaultStackOptions;
 
 // Screens of a serie, an album and an author, which can be opened from every tab
-const detailScreens = (Stack) => (
+const detailScreens = Stack => (
   <>
-    <Stack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-      options={({ route }) => ({
+    <Stack.Screen
+      name="Serie"
+      component={SerieScreen}
+      getId={getSerieScreenId}
+      options={({route}) => ({
         title: route.params.item?.NOM_SERIE,
-        headerRight: () => shareSerieButton(route.params.item)
-      })} />
-    <Stack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-      options={({ route }) => ({
+        headerRight: () => shareSerieButton(route.params.item),
+      })}
+    />
+    <Stack.Screen
+      name="Album"
+      component={AlbumScreen}
+      getId={getAlbumScreenId}
+      options={({route}) => ({
         title: route.params.item?.TITRE_TOME,
-        headerRight: () => shareAlbumButton(route.params.item)
-      })} />
-    <Stack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-      options={({ route }) => ({
+        headerRight: () => shareAlbumButton(route.params.item),
+      })}
+    />
+    <Stack.Screen
+      name="Auteur"
+      component={AuteurScreen}
+      getId={getAuteurScreenId}
+      options={({route}) => ({
         title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-        headerRight: () => authorScreenButtons(route.params.author)
-      })} />
+        headerRight: () => authorScreenButtons(route.params.author),
+      })}
+    />
   </>
 );
 
@@ -230,75 +296,111 @@ function useCollectionGenre(initialGenre = 0, noAllEntry = false) {
 
   const genreButton = (route, navigation) => (
     <>
-      <HeaderButton icon='Ionicons/library-outline' onPress={() => setShowCollectionChooser(show => !show)}
-        active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
-      <CollectionPanel route={route}
+      <HeaderButton
+        icon="Ionicons/library-outline"
+        onPress={() => setShowCollectionChooser(show => !show)}
+        active={collectionGenre != 0}
+        accessibilityLabel="Collection à afficher"
+      />
+      <CollectionPanel
+        route={route}
         navigation={navigation}
         isVisible={showCollectionChooser}
         visibleSetter={setShowCollectionChooser}
         collectionGenre={collectionGenre}
         setCollectionGenre={setCollectionGenre}
-        noAllEntry={noAllEntry} />
+        noAllEntry={noAllEntry}
+      />
     </>
   );
 
   return [collectionGenre, genreButton];
 }
 
-function CollectionScreens({ navigation }) {
+function CollectionScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   const [collectionGenre, genreButton] = useCollectionGenre();
 
   return (
-    <CollectionStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <CollectionStack.Screen name='Ma collection '
+    <CollectionStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <CollectionStack.Screen
+        name="Ma collection "
         component={CollectionScreen}
-        options={({ route }) => {
-          route.params = { collectionGenre: collectionGenre };
+        options={({route}) => {
+          route.params = {collectionGenre: collectionGenre};
           return {
             headerRight: () => (
               <HeaderButtons>
-                <HeaderButton icon='AntDesign/dashboard' onPress={() => navigation.push('Dashboard')} accessibilityLabel='Tableau de bord' />
-                <HeaderButton icon='Ionicons/stats-chart-outline' onPress={() => navigation.push('CollectionStat')} accessibilityLabel='Statistiques' />
+                <HeaderButton
+                  icon="AntDesign/dashboard"
+                  onPress={() => navigation.push('Dashboard')}
+                  accessibilityLabel="Tableau de bord"
+                />
+                <HeaderButton
+                  icon="Ionicons/stats-chart-outline"
+                  onPress={() => navigation.push('CollectionStat')}
+                  accessibilityLabel="Statistiques"
+                />
                 {genreButton(route, navigation)}
-              </HeaderButtons>),
+              </HeaderButtons>
+            ),
           };
-        }} />
-      <CollectionStack.Screen name='Dashboard' component={DashboardScreen}
+        }}
+      />
+      <CollectionStack.Screen
+        name="Dashboard"
+        component={DashboardScreen}
         options={{
           title: 'Tableau de bord',
-          headerRight: () => shareCollectionButton()
-        }} />
-      <CollectionStack.Screen name='CollectionStat' component={CollectionStatScreen}
+          headerRight: () => shareCollectionButton(),
+        }}
+      />
+      <CollectionStack.Screen
+        name="CollectionStat"
+        component={CollectionStatScreen}
         options={{
           title: 'Statistiques de la collection',
-          headerRight: () => shareCollectionButton()
-        }} />
+          headerRight: () => shareCollectionButton(),
+        }}
+      />
       {detailScreens(CollectionStack)}
-      <CollectionStack.Screen name='BarcodeScanner' component={BarcodeScanner}
-        options={({ title: 'Scan code-barre' })} />
+      <CollectionStack.Screen
+        name="BarcodeScanner"
+        component={BarcodeScanner}
+        options={{title: 'Scan code-barre'}}
+      />
     </CollectionStack.Navigator>
   );
 }
 
-function WishlistScreens({ navigation }) {
+function WishlistScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   const [collectionGenre, genreButton] = useCollectionGenre();
 
   return (
-    <WishlistStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <WishlistStack.Screen name='Mes envies'
+    <WishlistStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <WishlistStack.Screen
+        name="Mes envies"
         component={WishlistScreen}
-        options={({ route }) => {
-          route.params = { collectionGenre: collectionGenre };
+        options={({route}) => {
+          route.params = {collectionGenre: collectionGenre};
           return {
             headerRight: () => (
               <HeaderButtons>
-                <HeaderButton icon={ShareIconName} onPress={onShareWishlistPress} accessibilityLabel='Partager' />
+                <HeaderButton
+                  icon={ShareIconName}
+                  onPress={onShareWishlistPress}
+                  accessibilityLabel="Partager"
+                />
                 {genreButton(route, navigation)}
-              </HeaderButtons>),
+              </HeaderButtons>
+            ),
           };
         }}
       />
@@ -307,41 +409,54 @@ function WishlistScreens({ navigation }) {
   );
 }
 
-function ToCompleteScreens({ navigation }) {
+function ToCompleteScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   const [collectionGenre, genreButton] = useCollectionGenre();
 
   return (
-    <ToCompleteStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <ToCompleteStack.Screen name='Albums manquants'
+    <ToCompleteStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <ToCompleteStack.Screen
+        name="Albums manquants"
         component={ToCompleteScreen}
-        options={({ route }) => {
-          route.params = { collectionGenre: collectionGenre };
+        options={({route}) => {
+          route.params = {collectionGenre: collectionGenre};
           return {
-            headerRight: () => <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>,
+            headerRight: () => (
+              <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>
+            ),
           };
-        }} />
+        }}
+      />
       {detailScreens(ToCompleteStack)}
     </ToCompleteStack.Navigator>
   );
 }
 
-function NewsScreens({ navigation }) {
+function NewsScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   // The news are always about a genre: BD by default, no "all" entry
   const [collectionGenre, genreButton] = useCollectionGenre(1, true);
 
   return (
-    <NewsStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <NewsStack.Screen name='Actualité ' component={NewsScreen}
-        options={({ route }) => {
-          route.params = { collectionGenre: collectionGenre };
+    <NewsStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <NewsStack.Screen
+        name="Actualité "
+        component={NewsScreen}
+        options={({route}) => {
+          route.params = {collectionGenre: collectionGenre};
           return {
-            headerRight: () => <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>,
+            headerRight: () => (
+              <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>
+            ),
           };
-        }} />
+        }}
+      />
       {detailScreens(NewsStack)}
     </NewsStack.Navigator>
   );
@@ -351,11 +466,16 @@ function SearchScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <SearchStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <SearchStack.Screen name='Rechercher ' component={SearchScreen} />
+    <SearchStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <SearchStack.Screen name="Rechercher " component={SearchScreen} />
       {detailScreens(SearchStack)}
-      <SearchStack.Screen name='BarcodeScanner' component={BarcodeScanner}
-        options={({ title: 'Scan code-barre' })} />
+      <SearchStack.Screen
+        name="BarcodeScanner"
+        component={BarcodeScanner}
+        options={{title: 'Scan code-barre'}}
+      />
     </SearchStack.Navigator>
   );
 }
@@ -364,8 +484,13 @@ function CollectionStatScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <StatsStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <StatsStack.Screen name='Statistiques de la Collection' component={CollectionStatScreen} />
+    <StatsStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <StatsStack.Screen
+        name="Statistiques de la Collection"
+        component={CollectionStatScreen}
+      />
     </StatsStack.Navigator>
   );
 }
@@ -374,12 +499,17 @@ function CommentsScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <CommentsStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
-      <CommentsStack.Screen name='Comments' component={CommentsScreen}
-        options={{ title: 'Dernières critiques' }} />
+    <CommentsStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <CommentsStack.Screen
+        name="Comments"
+        component={CommentsScreen}
+        options={{title: 'Dernières critiques'}}
+      />
       {detailScreens(CommentsStack)}
     </CommentsStack.Navigator>
-  )
+  );
 }
 
 function CoreTab() {
@@ -390,9 +520,10 @@ function CoreTab() {
   const route = useRoute();
   const routeName = getFocusedRouteNameFromRoute(route) ?? '';
 
-
   const isMoreItemEnabled = () => {
-    if (showBurgerMenuPanel) return true;
+    if (showBurgerMenuPanel) {
+      return true;
+    }
     switch (routeName) {
       case 'Critiques':
       case 'CollectionStat':
@@ -401,7 +532,7 @@ function CoreTab() {
         break;
     }
     return false;
-  }
+  };
 
   const onToggleBurgerMenuPanel = () => {
     setShowBurgerMenuPanel(prevState => !prevState); // Inverse l'état actuel
@@ -410,131 +541,169 @@ function CoreTab() {
   const insets = useSafeAreaInsets();
 
   // Tab icon: outlined when inactive, filled on a tinted pill when active
-  const getIcon = (icon, params, activeIcon = icon, active = params.focused) => (
-    <View style={[tabStyles.iconPill, active && { backgroundColor: theme.activeBg }]}>
-      <Icon name={active ? activeIcon : icon} color={active ? theme.accent : theme.muted} size={22} />
+  const getIcon = (
+    icon,
+    params,
+    activeIcon = icon,
+    active = params.focused,
+  ) => (
+    <View
+      style={[tabStyles.iconPill, active && {backgroundColor: theme.activeBg}]}>
+      <Icon
+        name={active ? activeIcon : icon}
+        color={active ? theme.accent : theme.muted}
+        size={22}
+      />
     </View>
   );
 
   return (
-    <View style={{ flex: 1 }}>
-    <Tab.Navigator
-      initialRouteName='Ma collection'
-      screenOptions={{
-        gestureEnabled: false,
-        headerShown: false,
-        tabBarActiveTintColor: theme.accent,
-        tabBarInactiveTintColor: theme.muted,
-        tabBarLabel: ({ focused, color, children }) =>
-          <Text numberOfLines={1} style={[tabStyles.label, { color, fontWeight: focused ? '600' : '500' }]}>{children}</Text>,
-        tabBarItemStyle: tabStyles.item,
-        tabBarStyle: {
-          display: 'flex',
-          height: TabBarHeight + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: insets.bottom + 6,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.separator,
-          elevation: 0,
-        },
-      }}
-      animationEnabled={true}
-    >
+    <View style={{flex: 1}}>
+      <Tab.Navigator
+        initialRouteName="Ma collection"
+        screenOptions={{
+          gestureEnabled: false,
+          headerShown: false,
+          tabBarActiveTintColor: theme.accent,
+          tabBarInactiveTintColor: theme.muted,
+          tabBarLabel: ({focused, color, children}) => (
+            <Text
+              numberOfLines={1}
+              style={[
+                tabStyles.label,
+                {color, fontWeight: focused ? '600' : '500'},
+              ]}>
+              {children}
+            </Text>
+          ),
+          tabBarItemStyle: tabStyles.item,
+          tabBarStyle: {
+            display: 'flex',
+            height: TabBarHeight + insets.bottom,
+            paddingTop: 6,
+            paddingBottom: insets.bottom + 6,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.separator,
+            elevation: 0,
+          },
+        }}
+        animationEnabled={true}>
         <Tab.Screen
-          name='Ma collection'
+          name="Ma collection"
           component={CollectionScreens}
           options={{
             headerShown: false,
-            tabBarIcon: (p) => {
+            tabBarIcon: p => {
               return getIcon('Ionicons/home-outline', p, 'Ionicons/home');
-            }
+            },
           }}
         />
         <Tab.Screen
-          name='Wishlist'
+          name="Wishlist"
           component={WishlistScreens}
           options={{
             headerShown: false,
-            tabBarIcon: (p) => {
+            tabBarIcon: p => {
               return getIcon('Ionicons/heart-outline', p, 'Ionicons/heart');
-            }
+            },
           }}
         />
         <Tab.Screen
-          name='A compléter'
+          name="A compléter"
           component={ToCompleteScreens}
           options={{
             headerShown: false,
             title: 'À compléter',
-            tabBarIcon: (p) => {
+            tabBarIcon: p => {
               return getIcon('puzzle-outline', p, 'puzzle');
-            }
+            },
           }}
         />
         <Tab.Screen
-          name='Actualité'
+          name="Actualité"
           component={NewsScreens}
           options={{
             headerShown: false,
-            tabBarIcon: (p) => {
-              return getIcon('Ionicons/megaphone-outline', p, 'Ionicons/megaphone');
-            }
+            tabBarIcon: p => {
+              return getIcon(
+                'Ionicons/megaphone-outline',
+                p,
+                'Ionicons/megaphone',
+              );
+            },
           }}
         />
         <Tab.Screen
-          name='Rechercher'
+          name="Rechercher"
           component={SearchScreens}
           options={{
             headerShown: false,
-            tabBarIcon: (p) => {
+            tabBarIcon: p => {
               return getIcon('Ionicons/search-outline', p, 'Ionicons/search');
-            }
+            },
           }}
         />
 
         {/***** HAMBURGER TABS *****/}
 
         <Tab.Screen
-          name='Plus'
+          name="Plus"
           component={SearchScreens}
           options={{
-            tabBarButton: ({ onPress, onLongPress, ...props }) => <Pressable {...props}
-              onLongPress={onToggleBurgerMenuPanel}
-              onPress={onToggleBurgerMenuPanel} />,
-            tabBarLabel: () => <Text style={[tabStyles.label, {
-              color: isMoreItemEnabled() ? theme.accent : theme.muted,
-              fontWeight: isMoreItemEnabled() ? '600' : '500',
-            }]}>Plus</Text>,
-            tabBarIcon: (p) => {
-              return getIcon('dots-horizontal-circle-outline', p, 'dots-horizontal-circle', isMoreItemEnabled());
-            }
+            tabBarButton: ({onPress, onLongPress, ...props}) => (
+              <Pressable
+                {...props}
+                onLongPress={onToggleBurgerMenuPanel}
+                onPress={onToggleBurgerMenuPanel}
+              />
+            ),
+            tabBarLabel: () => (
+              <Text
+                style={[
+                  tabStyles.label,
+                  {
+                    color: isMoreItemEnabled() ? theme.accent : theme.muted,
+                    fontWeight: isMoreItemEnabled() ? '600' : '500',
+                  },
+                ]}>
+                Plus
+              </Text>
+            ),
+            tabBarIcon: p => {
+              return getIcon(
+                'dots-horizontal-circle-outline',
+                p,
+                'dots-horizontal-circle',
+                isMoreItemEnabled(),
+              );
+            },
           }}
         />
         <Tab.Screen
-          name='CollectionStat'
+          name="CollectionStat"
           component={CollectionStatScreens}
           options={{
             // Hidden tab, only reached from the Plus menu
             tabBarButton: () => null,
-            tabBarItemStyle: { display: 'none' },
+            tabBarItemStyle: {display: 'none'},
           }}
         />
         <Tab.Screen
-          name='Critiques'
+          name="Critiques"
           component={CommentsScreens}
           options={{
             headerShown: false,
             // Hidden tab, only reached from the Plus menu
             tabBarButton: () => null,
-            tabBarItemStyle: { display: 'none' },
+            tabBarItemStyle: {display: 'none'},
           }}
         />
       </Tab.Navigator>
 
       <BurgerMenuPanel
         isVisible={showBurgerMenuPanel}
-        visibleSetter={setShowBurgerMenuPanel} />
-
+        visibleSetter={setShowBurgerMenuPanel}
+      />
     </View>
   );
 }
@@ -563,7 +732,7 @@ const RootStack = createStackNavigator();
 // the offline mode was not chosen), so that the local collection of a
 // disconnected account is never shown before it.
 export function getInitialRouteName() {
-  return (AuthManager.hasSession() || global.forceOffline) ? 'CoreTab' : 'Login';
+  return AuthManager.hasSession() || global.forceOffline ? 'CoreTab' : 'Login';
 }
 
 function MainTab() {
@@ -576,7 +745,9 @@ function MainTab() {
         setInitialRouteName(getInitialRouteName());
       }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -591,8 +762,9 @@ function MainTab() {
   }
 
   return (
-    <RootStack.Navigator initialRouteName={initialRouteName} screenOptions={{ presentation: "modal", headerShown: false }} >
-
+    <RootStack.Navigator
+      initialRouteName={initialRouteName}
+      screenOptions={{presentation: 'modal', headerShown: false}}>
       <RootStack.Screen name="CoreTab" component={CoreTab} />
       <RootStack.Screen name="Login" component={LoginScreen} />
       <RootStack.Screen name="Image" component={ImageScreen} />

@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { useCallback, useState } from 'react';
+import {useCallback, useState} from 'react';
 
 // Names of the actions in progress (e.g. the markers of an album waiting for
 // the server), to show a spinner on their button
@@ -48,7 +48,7 @@ export function useProcessingFlags() {
     });
   }, []);
 
-  const isProcessing = (name) => processing.has(name);
+  const isProcessing = name => processing.has(name);
 
   return [isProcessing, setProcessingBit];
 }

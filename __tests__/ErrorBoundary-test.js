@@ -23,7 +23,11 @@ afterEach(() => console.error.mockRestore());
 it('shows a message instead of the failing screen, then renders it again on retry', () => {
   let tree;
   act(() => {
-    tree = renderer.create(<ErrorBoundary><Screen /></ErrorBoundary>);
+    tree = renderer.create(
+      <ErrorBoundary>
+        <Screen />
+      </ErrorBoundary>,
+    );
   });
   const texts = () => tree.root.findAllByType(Text).map(t => t.props.children);
   expect(texts()).toContain('Une erreur est survenue');

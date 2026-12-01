@@ -14,27 +14,40 @@ class FakeResults extends Array {
         throw new Error('Unsupported query term: ' + term);
       }
       const [, field, op, rawValue] = m;
-      const value = rawValue.startsWith('$') ? args[parseInt(rawValue.slice(1))] : JSON.parse(rawValue);
+      const value = rawValue.startsWith('$')
+        ? args[parseInt(rawValue.slice(1))]
+        : JSON.parse(rawValue);
       const fieldValue = obj[field];
       switch (op) {
-        case '==': return fieldValue == value;
-        case '!=': return fieldValue != value;
-        case '>': return fieldValue > value;
-        case '<': return fieldValue < value;
-        default: return String(fieldValue ?? '').toLowerCase().includes(String(value).toLowerCase());
+        case '==':
+          return fieldValue == value;
+        case '!=':
+          return fieldValue != value;
+        case '>':
+          return fieldValue > value;
+        case '<':
+          return fieldValue < value;
+        default:
+          return String(fieldValue ?? '')
+            .toLowerCase()
+            .includes(String(value).toLowerCase());
       }
     };
-    const match = (obj) => query.split('||').some(orPart =>
-      orPart.split('&&').every(term => evalTerm(obj, term)));
+    const match = obj =>
+      query
+        .split('||')
+        .some(orPart => orPart.split('&&').every(term => evalTerm(obj, term)));
     return FakeResults.from(this.filter(match));
   }
 }
 
 export class FakeRealm {
   constructor(primaryKeys) {
-    this.primaryKeys = primaryKeys;   // { tableName: primaryKeyName }
+    this.primaryKeys = primaryKeys; // { tableName: primaryKeyName }
     this.tables = {};
-    Object.keys(primaryKeys).forEach(name => { this.tables[name] = new Map(); });
+    Object.keys(primaryKeys).forEach(name => {
+      this.tables[name] = new Map();
+    });
     this.inWrite = false;
   }
 
@@ -52,7 +65,9 @@ export class FakeRealm {
 
   checkWrite() {
     if (!this.inWrite) {
-      throw new Error('Cannot modify managed objects outside of a write transaction.');
+      throw new Error(
+        'Cannot modify managed objects outside of a write transaction.',
+      );
     }
   }
 
@@ -67,12 +82,18 @@ export class FakeRealm {
     const existing = table.get(key);
     if (existing) {
       if (updateMode === 'never') {
-        throw new Error("Attempting to create an object of type '" + name + "' with an existing primary key value '" + key + "'.");
+        throw new Error(
+          "Attempting to create an object of type '" +
+            name +
+            "' with an existing primary key value '" +
+            key +
+            "'.",
+        );
       }
       Object.assign(existing, values);
       return existing;
     }
-    const obj = { ...values };
+    const obj = {...values};
     table.set(key, obj);
     return obj;
   }

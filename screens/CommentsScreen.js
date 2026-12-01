@@ -26,28 +26,34 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  Dimensions,
+  FlatList,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
-import { CommonStyles } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { CoverImage } from '../components/CoverImage';
-import { ReviewCard } from '../components/ReviewCard';
-import { Icon } from '../components/Icon';
-import { OfflineMessage } from '../components/OfflineMessage';
-import { useConnectivity } from '../hooks/useConnectivity';
-import { useRetryLater } from '../hooks/useRetryLater';
+import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {CoverImage} from '../components/CoverImage';
+import {ReviewCard} from '../components/ReviewCard';
+import {Icon} from '../components/Icon';
+import {OfflineMessage} from '../components/OfflineMessage';
+import {useConnectivity} from '../hooks/useConnectivity';
+import {useRetryLater} from '../hooks/useRetryLater';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
-import { openAlbumOfTome } from '../api/OpenScreens';
-import { LoadingIndicator } from '../components/LoadingIndicator';
+import {openAlbumOfTome} from '../api/OpenScreens';
+import {LoadingIndicator} from '../components/LoadingIndicator';
 
-
-
-function CommentsScreen({ route, navigation }) {
-
+function CommentsScreen({route, navigation}) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
   const flatList = useRef();
@@ -66,7 +72,10 @@ function CommentsScreen({ route, navigation }) {
         fetchData();
       }
     };
-    const willFocusSubscription = navigation.addListener('focus', fetchIfNeeded);
+    const willFocusSubscription = navigation.addListener(
+      'focus',
+      fetchIfNeeded,
+    );
     // The screen is rebuilt when the theme changes: no focus event in that case
     if (navigation.isFocused?.()) {
       fetchIfNeeded();
@@ -76,7 +85,7 @@ function CommentsScreen({ route, navigation }) {
     };
   }, []);
 
-  const { isConnected } = useConnectivity();
+  const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
   // Fetch the data as soon as the connection is back
@@ -101,123 +110,180 @@ function CommentsScreen({ route, navigation }) {
       }
       retryFetchLater();
     }
-  }
+  };
 
   const fetchComments = () => {
     setComments([]);
     APIManager.fetchAlbumComments(null, onCommentsFetched)
-      .then().catch((error) => console.debug(error));
-  }
+      .then()
+      .catch(error => console.debug(error));
+  };
 
-  const onCommentsFetched = async (result) => {
-    console.debug(result.items.length + ' comments fetched')
+  const onCommentsFetched = async result => {
+    console.debug(result.items.length + ' comments fetched');
     if (!result.error) {
       fetchedToken.current = global.token ?? '';
     }
     setComments(result.items);
     setLoading(false);
-  }
+  };
 
-  const onAlbumPress = (item) => openAlbumOfTome(navigation, item);
+  const onAlbumPress = item => openAlbumOfTome(navigation, item);
 
-  const onSeriePress = (item) => {
+  const onSeriePress = item => {
     if (global.isConnected) {
       // No loading indicator: it would replace the list of reviews, which
       // would then restart at the first review when coming back
-      APIManager.fetchSerie(item.ID_SERIE, (result) => Helpers.openFetchedItem(navigation, 'Serie', result));
+      APIManager.fetchSerie(item.ID_SERIE, result =>
+        Helpers.openFetchedItem(navigation, 'Serie', result),
+      );
     } else {
       const serie = CollectionManager.getSerieInCollection(item.ID_SERIE);
       if (serie) {
-        navigation.push('Serie', { item: Helpers.toDict(serie) });
+        navigation.push('Serie', {item: Helpers.toDict(serie)});
       }
     }
-  }
+  };
 
-  const onBrowseToComment = (index) => {
+  const onBrowseToComment = index => {
     let offset = index * Dimensions.get('window').width;
-    Helpers.safeScrollToOffset(flatList, { offset, animated: true });
-  }
+    Helpers.safeScrollToOffset(flatList, {offset, animated: true});
+  };
 
-  const getItemLayout = useCallback((data, index) => ({
-    length: windowWidth,
-    offset: windowWidth * index,
-    index
-  }), []);
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: windowWidth,
+      offset: windowWidth * index,
+      index,
+    }),
+    [],
+  );
 
   const theme = getMenuTheme();
-  const canShowCoverBackground = global.isConnected && !(global.imageOnWifi && !SettingsManager.isWifiConnected());
+  const canShowCoverBackground =
+    global.isConnected &&
+    !(global.imageOnWifi && !SettingsManager.isWifiConnected());
 
-  const renderComment = ({ item, index }) => {
+  const renderComment = ({item, index}) => {
     return (
-      <View style={{ width: windowWidth }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
-
+      <View style={{width: windowWidth}}>
+        <ScrollView style={{flex: 1}} contentContainerStyle={styles.page}>
           {/* Album: cover over a blurred copy of itself, title and serie */}
           <View style={styles.hero}>
-            {canShowCoverBackground ?
-              <Image source={{ uri: APIManager.getAlbumCoverURL(item) }} blurRadius={25} style={StyleSheet.absoluteFill} /> : null}
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.screen, opacity: canShowCoverBackground ? 0.72 : 1 }]} />
+            {canShowCoverBackground ? (
+              <Image
+                source={{uri: APIManager.getAlbumCoverURL(item)}}
+                blurRadius={25}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: theme.screen,
+                  opacity: canShowCoverBackground ? 0.72 : 1,
+                },
+              ]}
+            />
 
             <View style={styles.coverRow}>
-              <NavButton icon='chevron-left' visible={index > 0} onPress={() => onBrowseToComment(index - 1)} />
-              <TouchableOpacity onPress={() => onAlbumPress(item)} style={styles.cover}>
-                <CoverImage item={item} category={1} style={styles.coverImage} />
+              <NavButton
+                icon="chevron-left"
+                visible={index > 0}
+                onPress={() => onBrowseToComment(index - 1)}
+              />
+              <TouchableOpacity
+                onPress={() => onAlbumPress(item)}
+                style={styles.cover}>
+                <CoverImage
+                  item={item}
+                  category={1}
+                  style={styles.coverImage}
+                />
               </TouchableOpacity>
-              <NavButton icon='chevron-right' visible={index < comments.length - 1} onPress={() => onBrowseToComment(index + 1)} />
+              <NavButton
+                icon="chevron-right"
+                visible={index < comments.length - 1}
+                onPress={() => onBrowseToComment(index + 1)}
+              />
             </View>
 
             <TouchableOpacity onPress={() => onAlbumPress(item)}>
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>{Helpers.getAlbumName(item)}</Text>
+              <Text
+                style={[styles.title, {color: theme.text}]}
+                numberOfLines={2}>
+                {Helpers.getAlbumName(item)}
+              </Text>
             </TouchableOpacity>
-            {item.TITRE_TOME != item.NOM_SERIE ?
-              <TouchableOpacity onPress={() => onSeriePress(item)} style={styles.serie}>
-                <Text style={[styles.serieText, { color: theme.accent }]} numberOfLines={1}>{item.NOM_SERIE}</Text>
-                <Icon name='chevron-right' size={18} color={theme.accent} />
-              </TouchableOpacity> : null}
-            <Text style={[styles.counter, { color: theme.muted }]}>Critique {index + 1} / {comments.length}</Text>
+            {item.TITRE_TOME != item.NOM_SERIE ? (
+              <TouchableOpacity
+                onPress={() => onSeriePress(item)}
+                style={styles.serie}>
+                <Text
+                  style={[styles.serieText, {color: theme.accent}]}
+                  numberOfLines={1}>
+                  {item.NOM_SERIE}
+                </Text>
+                <Icon name="chevron-right" size={18} color={theme.accent} />
+              </TouchableOpacity>
+            ) : null}
+            <Text style={[styles.counter, {color: theme.muted}]}>
+              Critique {index + 1} / {comments.length}
+            </Text>
           </View>
 
           {/* Review card */}
           <ReviewCard review={item} style={styles.card} />
-
         </ScrollView>
-      </View>);
+      </View>
+    );
   };
 
   // Round button to browse to the previous/next review (keeps its place when hidden)
-  const NavButton = ({ icon, visible, onPress }) => (
-    <TouchableOpacity onPress={onPress} disabled={!visible} hitSlop={10}
-      style={[styles.navButton, { backgroundColor: theme.chip, opacity: visible ? 1 : 0 }]}>
+  const NavButton = ({icon, visible, onPress}) => (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={!visible}
+      hitSlop={10}
+      style={[
+        styles.navButton,
+        {backgroundColor: theme.chip, opacity: visible ? 1 : 0},
+      ]}>
       <Icon name={icon} size={26} color={theme.text} />
-    </TouchableOpacity>);
+    </TouchableOpacity>
+  );
 
   const keyExtractor = useCallback((item, index) =>
-    Helpers.isValid(item) ? item.DTE_POST : index);
+    Helpers.isValid(item) ? item.DTE_POST : index,
+  );
 
   return (
     <View style={CommonStyles.screenStyle}>
-      {!isConnected ?
+      {!isConnected ? (
         <OfflineMessage
-          title='Critiques indisponibles hors connexion'
+          title="Critiques indisponibles hors connexion"
           navigation={navigation}
-          onRetry={() => SettingsManager.getConnectionStatus()} />
-        :
-        (loading ?
-          <LoadingIndicator /> :
-          <FlatList
-            ref={flatList}
-            horizontal
-            initialNumToRender={2}
-            maxToRenderPerBatch={4}
-            windowSize={5}
-            showsHorizontalScrollIndicator={false}
-            legacyImplementation={false}
-            data={comments}
-            renderItem={renderComment}
-            keyExtractor={keyExtractor}
-            pagingEnabled
-            getItemLayout={getItemLayout}
-          />)}
+          onRetry={() => SettingsManager.getConnectionStatus()}
+        />
+      ) : loading ? (
+        <LoadingIndicator />
+      ) : (
+        <FlatList
+          ref={flatList}
+          horizontal
+          initialNumToRender={2}
+          maxToRenderPerBatch={4}
+          windowSize={5}
+          showsHorizontalScrollIndicator={false}
+          legacyImplementation={false}
+          data={comments}
+          renderItem={renderComment}
+          keyExtractor={keyExtractor}
+          pagingEnabled
+          getItemLayout={getItemLayout}
+        />
+      )}
     </View>
   );
 }

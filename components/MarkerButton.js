@@ -27,16 +27,24 @@
  */
 
 import React from 'react';
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import {ActivityIndicator, Text, TouchableOpacity, View} from 'react-native';
 
-import { Icon } from './Icon';
-import { CommonStyles } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-
+import {Icon} from './Icon';
+import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Marqueur de collection : pastille arrondie teintée quand il est coché, neutre sinon.
 // 'tone' vaut 'success' (vert) ou 'accent' (rouge, ex. Je veux, Ignorer).
-export function MarkerButton({ icon, checkedIcon, text, checked = false, tone = 'success', processing = false, onPress, iconStyle }) {
+export function MarkerButton({
+  icon,
+  checkedIcon,
+  text,
+  checked = false,
+  tone = 'success',
+  processing = false,
+  onPress,
+  iconStyle,
+}) {
   const theme = getMenuTheme();
   const isRed = tone === 'accent';
   const color = checked ? (isRed ? theme.accent : theme.success) : theme.text;
@@ -44,24 +52,48 @@ export function MarkerButton({ icon, checkedIcon, text, checked = false, tone = 
   if (processing) {
     return (
       <View style={CommonStyles.markerStyle}>
-        <View style={[CommonStyles.markerChipStyle, { backgroundColor: theme.chip }]}>
-          <ActivityIndicator size='small' color={theme.accent} />
+        <View
+          style={[CommonStyles.markerChipStyle, {backgroundColor: theme.chip}]}>
+          <ActivityIndicator size="small" color={theme.accent} />
         </View>
-        <Text style={CommonStyles.markerTextStyle}>{' '}</Text>
-      </View>);
+        <Text style={CommonStyles.markerTextStyle}> </Text>
+      </View>
+    );
   }
 
   return (
-    <TouchableOpacity onPress={onPress} title={text} style={CommonStyles.markerStyle}>
-      <View style={[CommonStyles.markerChipStyle, {
-        backgroundColor: checked ? (isRed ? theme.activeChip : theme.successBg) : theme.chip,
-        borderColor: checked ? color : 'transparent',
-      }]}>
-        <Icon name={checked && checkedIcon ? checkedIcon : icon} size={20} color={color}
-          style={checked ? iconStyle : null} />
+    <TouchableOpacity
+      onPress={onPress}
+      title={text}
+      style={CommonStyles.markerStyle}>
+      <View
+        style={[
+          CommonStyles.markerChipStyle,
+          {
+            backgroundColor: checked
+              ? isRed
+                ? theme.activeChip
+                : theme.successBg
+              : theme.chip,
+            borderColor: checked ? color : 'transparent',
+          },
+        ]}>
+        <Icon
+          name={checked && checkedIcon ? checkedIcon : icon}
+          size={20}
+          color={color}
+          style={checked ? iconStyle : null}
+        />
       </View>
-      <Text numberOfLines={1} style={[CommonStyles.markerTextStyle, { color: checked ? color : theme.muted }, checked && { fontWeight: '600' }]}>
+      <Text
+        numberOfLines={1}
+        style={[
+          CommonStyles.markerTextStyle,
+          {color: checked ? color : theme.muted},
+          checked && {fontWeight: '600'},
+        ]}>
         {text}
       </Text>
-    </TouchableOpacity>);
+    </TouchableOpacity>
+  );
 }

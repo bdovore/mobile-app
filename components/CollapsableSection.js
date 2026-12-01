@@ -26,14 +26,22 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useState } from 'react';
-import { LayoutAnimation, View } from 'react-native';
+import React, {useState} from 'react';
+import {LayoutAnimation, View} from 'react-native';
 
-import { SectionHeader } from './SectionHeader';
+import {SectionHeader} from './SectionHeader';
 
-
-export function CollapsableSection({ props, sectionName, icon, isCollapsed = false, style = null, collapsable = true, children, onCollapse = (v) =>{}, noAnimation = false }) {
-
+export function CollapsableSection({
+  props,
+  sectionName,
+  icon,
+  isCollapsed = false,
+  style = null,
+  collapsable = true,
+  children,
+  onCollapse = v => {},
+  noAnimation = false,
+}) {
   const [collasped, setCollapsed] = useState(isCollapsed);
 
   const onCollapsePress = () => {
@@ -46,15 +54,21 @@ export function CollapsableSection({ props, sectionName, icon, isCollapsed = fal
         onCollapse(isCollapsed => !isCollapsed);
       }
     }
-  }
+  };
 
   return (
-    <View style={[{ marginTop: 10 }, style]}>
+    <View style={[{marginTop: 10}, style]}>
       <SectionHeader
         title={sectionName}
         icon={icon}
         onPress={collapsable ? onCollapsePress : undefined}
-        collapsed={collapsable ? collasped : undefined} />
-      {!collasped ? <View style={{ marginVertical: 5, marginHorizontal: 10 }}>{children}</View> : null}
-    </View>);
+        collapsed={collapsable ? collasped : undefined}
+      />
+      {!collasped ? (
+        <View style={{marginVertical: 5, marginHorizontal: 10}}>
+          {children}
+        </View>
+      ) : null}
+    </View>
+  );
 }
