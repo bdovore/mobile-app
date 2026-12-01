@@ -356,6 +356,36 @@ it('keeps all 2192 missing albums across pages and remounts when switching from 
   }
 });
 
+it('ignores the late results of a missing albums fetch superseded by a refresh', () => {
+  global.isConnected = true;
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  try {
+    // Two refreshes in a row: the first fetch is superseded by the second one
+    act(() => list().props.refreshControl.props.onRefresh());
+    const firstOnSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+
+    const page = [{ID_SERIE: 1}, {ID_SERIE: 2}];
+    act(() => onSeries({items: page, error: '', totalItems: 2, done: true}));
+    // The late answer of the first fetch must not add the series twice
+    act(() => firstOnSeries({items: page, error: '', totalItems: 2, done: true}));
+
+    expect(list().props.data).toHaveLength(2);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
 it.each([false, true])(
   'hides ownership only in forthcoming news (grid=%s)',
   gridMode => {

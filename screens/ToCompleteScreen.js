@@ -72,7 +72,11 @@ function ToCompleteScreen({ route, navigation }) {
 
   useEffect(() => { setScrollPos([0, 0]); }, [listKey]);
 
-  let [cachedToken, setCachedToken] = useState('');
+  // Token for which the missing albums were fetched ('fetching' meanwhile)
+  const fetchedToken = useRef('');
+  // Identifies the last fetch: the results of a fetch superseded by a new one
+  // (refresh, reconnection) are ignored, so that they are not added twice
+  const fetchRequest = useRef(0);
 
   const { isConnected } = useConnectivity();
   const wasConnected = useRef(isConnected);
@@ -85,12 +89,12 @@ function ToCompleteScreen({ route, navigation }) {
       series = [];
     }
 
-    if ((global.autoSync || force) && cachedToken != 'fetching' && !global.forceOffline && (cachedToken != global.token || !global.collectionManquantsUpdated)) {
-      const savedCachedToken = cachedToken;
-      cachedToken = 'fetching';
+    if ((global.autoSync || force) && fetchedToken.current != 'fetching' && !global.forceOffline && (fetchedToken.current != global.token || !global.collectionManquantsUpdated)) {
+      const savedToken = fetchedToken.current;
+      fetchedToken.current = 'fetching';
       APIManager.onConnected(navigation, () => {
         fetchData();
-      }, () => { cachedToken = savedCachedToken; });
+      }, () => { fetchedToken.current = savedToken; });
     }
 
     applyAlbumsFilters();
@@ -144,11 +148,12 @@ function ToCompleteScreen({ route, navigation }) {
         Helpers.showToast(false, 'Téléchargement des albums/séries manquants...');
       }
       global.collectionManquantsUpdated = true;
+      fetchedToken.current = 'fetching';
       setLoading(true);
       setProgressRate(0);
       setErrortext('');
       setScrollPos([0, 0]);
-      fetchSeries();
+      fetchSeries(++fetchRequest.current);
     } else if (series.length == 0 && albums.length == 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch tocomplete again in 2sec.');
@@ -157,14 +162,19 @@ function ToCompleteScreen({ route, navigation }) {
     }
   }
 
-  const fetchSeries = () => {
+  // Only the results of the current fetch are taken into account
+  const ifCurrent = (requestId, callback) => (result) => {
+    if (requestId === fetchRequest.current) callback(result, requestId);
+  };
+
+  const fetchSeries = (requestId) => {
     series = [];
     loadedSeries = 0;
-    APIManager.fetchSeriesManquants({ navigation: navigation }, onSeriesFetched)
+    APIManager.fetchSeriesManquants({ navigation: navigation }, ifCurrent(requestId, onSeriesFetched))
       .then().catch((error) => console.debug(error));
   }
 
-  const onSeriesFetched = async (result) => {
+  const onSeriesFetched = async (result, requestId) => {
     console.debug('series ' + (result.done ? 'done' : 'in progress'));
     console.debug(result.items.length + ' series to complete fetched')
     series.push(...result.items);
@@ -176,14 +186,14 @@ function ToCompleteScreen({ route, navigation }) {
     setProgressRate(parseFloat(loadedSeries) / parseFloat(result.totalItems ?? 1));
 
     if (result.done) {
-      fetchAlbums();
+      fetchAlbums(requestId);
     }
   }
 
-  const fetchAlbums = () => {
+  const fetchAlbums = (requestId) => {
     albums = [];
     loadedAlbums = 0;
-    APIManager.fetchAlbumsManquants({ navigation: navigation }, onAlbumsFetched)
+    APIManager.fetchAlbumsManquants({ navigation: navigation }, ifCurrent(requestId, onAlbumsFetched))
       .then().catch((error) => console.debug(error));
   }
 
@@ -200,7 +210,8 @@ function ToCompleteScreen({ route, navigation }) {
 
     if (result.done) {
       setLoading(false);
-      cachedToken = global.token;
+      // On error, the fetch will be done again next time
+      fetchedToken.current = result.error ? '' : global.token;
     }
   }
 
