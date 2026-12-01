@@ -41,6 +41,7 @@ import { getMenuTheme } from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
+import { openAuthor } from '../api/OpenScreens';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
@@ -200,15 +201,7 @@ function AlbumScreen({ route, navigation }) {
   }
 
 
-  const onPressAuteur = (auteur) => {
-    if (auteur != 'Collectif' && global.isConnected) {
-      APIManager.fetchAuteur(auteur.id, (result) => {
-        if (!result.error && result.items.length > 0) {
-          navigation.push('Auteur', { author: result.items[0] });
-        }
-      });
-    }
-  }
+  const onPressAuteur = (auteur) => openAuthor(navigation, auteur);
 
   const onSaveBorrower = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;

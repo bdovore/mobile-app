@@ -49,6 +49,7 @@ import { SerieMarkers } from '../components/SerieMarkers';
 import { SectionHeader, SectionHeaderColors, SectionHeaderHeight } from '../components/SectionHeader';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
+import { openAuthor } from '../api/OpenScreens';
 import CollectionManager from '../api/CollectionManager';
 
 
@@ -200,15 +201,7 @@ function SerieScreen({ route, navigation }) {
     return Helpers.pluralize(len, 'Auteur')
   }
 
-  const onPressAuteur = (auteur) => {
-    if (auteur != 'Collectif' && global.isConnected) {
-      APIManager.fetchAuteur(auteur.id, (result) => {
-        if (!result.error && result.items.length > 0) {
-          navigation.push('Auteur', { author: result.items[0] });
-        }
-      });
-    }
-  }
+  const onPressAuteur = (auteur) => openAuthor(navigation, auteur);
 
   const renderAlbum = useCallback(({ item, index }) =>
     Helpers.isValid(item) && (global.showExcludedAlbums || (!global.showExcludedAlbums && !CollectionManager.isAlbumExcluded(item))) &&

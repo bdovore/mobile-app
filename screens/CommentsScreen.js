@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { CommonStyles } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
@@ -41,6 +41,7 @@ import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
+import { openAlbumOfTome } from '../api/OpenScreens';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 
 
@@ -117,21 +118,7 @@ function CommentsScreen({ route, navigation }) {
     setLoading(false);
   }
 
-  const onAlbumPress = (item) => {
-    const colAlb = CollectionManager.getAlbumInCollection(item);
-    if (colAlb) {
-      navigation.push('Album', { item: colAlb });
-    } else if (global.isConnected) {
-      APIManager.fetchAlbum((result) => {
-        if (result.error == '' && result.items.length > 0) {
-          navigation.push('Album', { item: result.items[0] })
-        } else {
-          Alert.alert(
-            "Album introuvable !");
-        }
-      }, { id_tome: item.ID_TOME, id_serie: item.ID_SERIE });
-    }
-  }
+  const onAlbumPress = (item) => openAlbumOfTome(navigation, item);
 
   const onSeriePress = (item) => {
     if (global.isConnected) {

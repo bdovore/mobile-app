@@ -36,10 +36,10 @@ import { Icon } from '../components/Icon';
 import { OfflineMessage } from '../components/OfflineMessage';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useRetryLater } from '../hooks/useRetryLater';
-import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
+import { openAlbumOfTome } from '../api/OpenScreens';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { SectionHeader } from '../components/SectionHeader';
 
@@ -118,18 +118,7 @@ function DashboardScreen({ route, navigation }) {
     setErrortext(isValid ? '' : (result.error || 'Informations reçues invalides.'));
   }
 
-  const onAlbumPress = (item) => {
-    const colAlb = CollectionManager.getAlbumInCollection(item);
-    if (colAlb) {
-      navigation.push('Album', { item: colAlb });
-    } else if (global.isConnected) {
-      APIManager.fetchAlbum((result) => {
-        if (result.error == '' && result.items.length > 0) {
-          navigation.push('Album', { item: result.items[0] })
-        }
-      }, { id_tome: item.ID_TOME, id_serie: item.ID_SERIE });
-    }
-  }
+  const onAlbumPress = (item) => openAlbumOfTome(navigation, item);
 
   const theme = getMenuTheme();
   const { width } = useWindowDimensions();
