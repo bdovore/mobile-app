@@ -45,7 +45,6 @@ import { ExpandableText } from '../components/ExpandableText';
 import { Icon } from '../components/Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
 import { LoadingIndicator } from '../components/LoadingIndicator';
-import { RatingStars } from '../components/RatingStars';
 import { SerieMarkers } from '../components/SerieMarkers';
 import { SectionHeader, SectionHeaderColors, SectionHeaderHeight } from '../components/SectionHeader';
 import * as APIManager from '../api/APIManager';
@@ -319,8 +318,15 @@ function SerieScreen({ route, navigation }) {
           </TouchableOpacity>
           <View style={styles.infoContent}>
             <View style={styles.infoHeader}>
+              {/* Rating as a compact pill, like the album header (rating on 10 shown on 5) */}
               {serie.NOTE_SERIE > 0 ?
-                <RatingStars note={serie.NOTE_SERIE} showRate style={styles.rating} /> : <View style={{ flex: 1 }} />}
+                <View style={[styles.ratingPill, { backgroundColor: theme.chip }]}>
+                  <Icon name='star' size={14} color={CommonStyles.ratingStarColor.color} />
+                  <Text style={[styles.ratingValue, { color: theme.text }]}>{(parseFloat(serie.NOTE_SERIE) / 2).toFixed(1)}</Text>
+                  {serie.NB_NOTE_SERIE > 0 ?
+                    <Text style={[styles.ratingCount, { color: theme.muted }]}>({serie.NB_NOTE_SERIE})</Text> : null}
+                </View> : null}
+              <View style={{ flex: 1 }} />
               <TouchableOpacity onPress={onShowNumberOfAlbums}
                 style={[styles.countPill, { backgroundColor: nbOfUserAlbums > 0 ? theme.successBg : theme.chip }]}>
                 <Icon name='bookshelf' size={14} color={nbOfUserAlbums > 0 ? theme.success : theme.muted} />
@@ -434,8 +440,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 28,
   },
-  rating: {
-    flex: 1,
+  ratingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  ratingValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  ratingCount: {
+    fontSize: 12,
+    marginLeft: 4,
   },
   countPill: {
     flexDirection: 'row',
