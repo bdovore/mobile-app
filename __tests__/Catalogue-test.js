@@ -59,3 +59,25 @@ it('ajoute une page à son groupe en conservant les autres', async () => {
   await act(async () => latest.load(1, 'alb'));
   expect(latest.page.groups).toEqual({ aut: author, alb: { rows: [{ id: 2 }, { id: 3 }], more: false } });
 });
+it('ne plante pas sur une réponse mal formée', async () => {
+  // groups vide renvoyé comme un tableau par PHP, rows absent ou null, label numérique
+  catalogueRequest.mockResolvedValueOnce({ groups: { ser: { rows: null, more: true }, alb: { rows: [{ id: 5, label: 1984 }, null], more: true }, aut: [] } });
+  await render({ scope: 'all', q: 'Orwell' });
+  await act(async () => jest.advanceTimersByTime(300));
+  expect(latest.error).toBe('');
+  expect(latest.page.groups.ser).toEqual({ rows: [], more: false });
+  expect(latest.page.groups.alb.rows).toEqual([{ id: 5, label: '1984' }]);
+
+  // La page suivante ne contient pas le groupe demandé
+  catalogueRequest.mockResolvedValueOnce({ groups: [] });
+  await act(async () => latest.load(1, 'alb'));
+  expect(latest.page.groups.alb).toEqual({ rows: [{ id: 5, label: '1984' }], more: false });
+});
+it('n’ajoute pas deux fois les lignes déjà affichées', async () => {
+  catalogueRequest.mockResolvedValueOnce({ groups: { alb: { rows: [{ id: 1 }, { id: 2 }], more: true } } });
+  await render({ scope: 'alb', q: 'Tintin' });
+  await act(async () => jest.advanceTimersByTime(300));
+  catalogueRequest.mockResolvedValueOnce({ groups: { alb: { rows: [{ id: 2 }, { id: 3 }], more: false } } });
+  await act(async () => latest.load(2, 'alb'));
+  expect(latest.page.groups.alb.rows.map(row => row.id)).toEqual([1, 2, 3]);
+});
