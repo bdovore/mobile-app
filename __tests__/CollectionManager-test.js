@@ -142,6 +142,30 @@ describe('collection synchronization', () => {
     expect(global.collectionFetched).toBe(false);
   });
 
+  it('ignores the late pages of a sync superseded by a new one', () => {
+    addLocal('Series', [serie(100), serie(200)]);
+    // The first sync receives its first page of series, then waits
+    const firstSyncPages = [];
+    APIManager.fetchCollectionData.mockImplementationOnce((request, context, callback) => {
+      firstSyncPages.push(callback);
+      callback(page([serie(100)], false));
+      return Promise.resolve();
+    });
+    const firstSteps = [];
+    CollectionManager.fetchCollection(null, (result, type) => firstSteps.push(type));
+
+    // A second sync starts and completes (serie 200 was deleted on the server)
+    mockServer({ series: [page([serie(100), serie(300)])], albums: [page([])], wishes: [page([])] });
+    CollectionManager.fetchCollection(null, () => { });
+    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
+
+    // The last page of the first sync arrives late: it must not change anything
+    firstSyncPages[0](page([serie(200)]));
+    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
+    expect(firstSteps).toEqual([0]);
+    expect(Helpers.saveTimestamp).toHaveBeenCalledTimes(1);
+  });
+
   it('does not save the timestamp before the end of the whole sync', () => {
     const calls = mockServer({
       series: [page([serie(100)])],
