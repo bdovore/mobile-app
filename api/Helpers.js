@@ -179,18 +179,20 @@ export function sortByUserRating(data, field = 'USER_NOTE') {
   return data;
 }
 
+// Albums deleted from the database meanwhile (e.g. removed from the wishlist
+// from a list row) are skipped: reading their fields would throw.
 export function filterAlbumsWithSearchKeywords(albums, keywords = '') {
-  if (keywords == '') return albums;
+  if (keywords == '' || !albums) return albums;
   const kw = lowerCaseNoAccentuatedChars(keywords);
-  return albums.filter(album =>
+  return albums.filter(album => isValid(album) && (
     lowerCaseNoAccentuatedChars(album.TITRE_TOME).includes(kw) ||
-    lowerCaseNoAccentuatedChars(album.NOM_SERIE).includes(kw));
+    lowerCaseNoAccentuatedChars(album.NOM_SERIE).includes(kw)));
 }
 
 export function filterSeriesWithSearchKeywords(series, keywords = '') {
-  if (keywords == '') return series;
+  if (keywords == '' || !series) return series;
   const kw = lowerCaseNoAccentuatedChars(keywords);
-  return series.filter(serie =>
+  return series.filter(serie => isValid(serie) &&
     lowerCaseNoAccentuatedChars(serie.NOM_SERIE).includes(kw));
 }
 

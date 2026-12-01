@@ -54,6 +54,8 @@ function WishlistScreen({ route, navigation }) {
   const [filteredData, setFilteredData] = useState(null);
   const [keywords, setKeywords] = useState('');
   const flatList = useRef();
+  // The focus listener and the list rows must use the current genre and sort
+  const refreshDataRef = useRef();
 
   if (route.params.collectionGenre != collectionGenre) {
     setCollectionGenre(route.params.collectionGenre);
@@ -62,7 +64,7 @@ function WishlistScreen({ route, navigation }) {
   useEffect(() => {
     // Make sure data is refreshed when screen get focus again
     const willFocusSubscription = navigation.addListener('focus', () => {
-      refreshData();
+      refreshDataRef.current();
     });
     return willFocusSubscription;
   }, []);
@@ -83,6 +85,9 @@ function WishlistScreen({ route, navigation }) {
     const collec = CollectionManager.getWishes(collectionGenre);
     setFilteredData(filterByDate ? Helpers.sliceSortByDate(collec) : collec);
   }
+  refreshDataRef.current = refreshData;
+  // Called by the rows once an album is removed from (or added to) the wishlist
+  const onAlbumChanged = useCallback(() => refreshDataRef.current(), []);
 
   const toggleFilterByDate = () => {
     setFilterByDate(previousState => !previousState);
@@ -98,11 +103,11 @@ function WishlistScreen({ route, navigation }) {
 
   const renderItem = useCallback(({ item, index }) =>
     Helpers.isValid(item) &&
-    <AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} />, []);
+    <AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} refreshCallback={onAlbumChanged} />, []);
 
   const renderGridItem = useCallback(({ item }) =>
     Helpers.isValid(item) &&
-    <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} />,
+    <AlbumGridItem navigation={navigation} item={Helpers.toDict(item)} width={itemWidth} refreshCallback={onAlbumChanged} />,
     [navigation, itemWidth]);
 
   const gridDetails = albumGridDetailCount(false);
