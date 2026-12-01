@@ -185,6 +185,10 @@ const headerCommonOptions = {
   headerRightContainerStyle: { flexBasis: 'auto' },
 };
 
+// Every stack navigator uses detachInactiveScreens={false}: on Android with the
+// new architecture, the screen revealed by a back navigation is re-attached
+// after the transition and goes black for a moment.
+
 const defaultStackOptions = {
   ...headerCommonOptions,
   headerTintColor: bdovored,
@@ -235,7 +239,7 @@ function CollectionScreens({ route, navigation }) {
   }
 
   return (
-    <CollectionStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <CollectionStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <CollectionStack.Screen name='Ma collection '
         component={CollectionScreen}
         options={({ route }) => {
@@ -333,7 +337,7 @@ function WishlistScreens({ navigation }) {
   }
 
   return (
-    <WishlistStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <WishlistStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <WishlistStack.Screen name='Mes envies'
         component={WishlistScreen}
         options={({ route }) => {
@@ -389,7 +393,7 @@ function ToCompleteScreens({ navigation }) {
   }
 
   return (
-    <ToCompleteStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <ToCompleteStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <ToCompleteStack.Screen name='Albums manquants'
         component={ToCompleteScreen}
         options={({ route }) => {
@@ -445,7 +449,7 @@ function NewsScreens({ navigation }) {
   }
 
   return (
-    <NewsStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <NewsStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <NewsStack.Screen name='Actualité ' component={NewsScreen}
         options={({ route }) => {
           route.params = { collectionGenre: collectionGenre };
@@ -476,7 +480,7 @@ function SearchScreens({ navigation }) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <SearchStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <SearchStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <SearchStack.Screen name='Rechercher ' component={SearchScreen} />
       <SearchStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
         options={({ route }) => ({
@@ -503,7 +507,7 @@ function CollectionStatScreens({ navigation }) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <StatsStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <StatsStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <StatsStack.Screen name='Statistiques de la Collection' component={CollectionStatScreen} />
     </StatsStack.Navigator>
   );
@@ -513,7 +517,7 @@ function CommentsScreens({ navigation }) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <CommentsStack.Navigator screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <CommentsStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
       <CommentsStack.Screen name='Comments' component={CommentsScreen}
         options={({ route }) => ({
           title: 'Dernières critiques',
