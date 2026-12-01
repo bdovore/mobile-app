@@ -27,17 +27,27 @@
  */
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { AlbumMarkers } from './AlbumMarkers';
-import { CommonStyles, AlbumImageWidth, bdovored, bdovorlightred } from '../styles/CommonStyles';
+import { CommonStyles, AlbumImageHeight, AlbumImageWidth } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from './CoverImage';
 import { Icon } from './Icon';
-import { RatingStars } from './RatingStars';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 
+
+// États d'un album de la collection, avec les icônes des marqueurs
+const AlbumStatusFlags = [
+  { field: 'FLG_LU', icon: 'book', label: 'Lu' },
+  { field: 'FLG_PRET', icon: 'handshake', label: 'Prêté' },
+  { field: 'FLG_NUM', icon: 'devices', label: 'Édition numérique' },
+  { field: 'FLG_CADEAU', icon: 'gift', label: 'Cadeau' },
+  { field: 'FLG_DEDICACE', icon: 'Custom/dedicace', label: 'Dédicacé' },
+  { field: 'FLG_TETE', icon: 'FontAwesome/diamond', label: 'Édition originale' },
+];
 
 export function AlbumItem({ navigation, item, index, collectionMode, dontShowSerieScreen, showEditionDate = false, showExclude, showOwn = true, refreshCallback }) {
 
@@ -45,37 +55,59 @@ export function AlbumItem({ navigation, item, index, collectionMode, dontShowSer
     navigation.push('Album', { item: Helpers.toDict(item), dontShowSerieScreen });
   }
 
-  const showDate = () => {
+  const theme = getMenuTheme();
+  // Notes sur 10 : affichées sur 5, la note de l'utilisateur prime sur la moyenne
+  const note = parseFloat(item.USER_NOTE || item.MOYENNE_NOTE_TOME) || 0;
+  const isUserNote = !!item.USER_NOTE;
+
+  const renderDate = () => {
     const albumDate = item.DATE_PARUTION_EDITION ?? item.DTE_PARUTION;
-    if (albumDate) {
-      const now = Helpers.getNowDateString().substring(0, 10);
-      if (albumDate > now || showEditionDate) {
-        return (
-          <View style={{ flexDirection: 'row' }}>
-            <Icon name={albumDate > now ? 'calendar-clock' : 'calendar-check'} size={20} style={[CommonStyles.itemText]} />
-            <Text style={[CommonStyles.itemText, { marginLeft: 6 }]}>{Helpers.convertDate(albumDate)}</Text>
-          </View>);
-      }
-    }
-    return null;
+    if (!albumDate) { return null; }
+    const now = Helpers.getNowDateString().substring(0, 10);
+    const upcoming = albumDate > now;
+    if (!upcoming && !showEditionDate) { return null; }
+    return (
+      <View style={[styles.pill, { backgroundColor: upcoming ? theme.activeBg : theme.chip }]}>
+        <Icon name={upcoming ? 'calendar-clock' : 'calendar-check'} size={14} color={upcoming ? theme.accent : theme.muted} />
+        <Text style={[styles.pillText, { color: upcoming ? theme.accent : theme.text }]}>
+          {upcoming ? 'Parution le ' : ''}{Helpers.convertDate(albumDate)}
+        </Text>
+      </View>);
   }
+
+  // États de l'album dans la collection (affichés à la place des marqueurs)
+  const statusFlags = collectionMode ? AlbumStatusFlags.filter(flag => item[flag.field] == 'O') : [];
+  const serieName = (dontShowSerieScreen || !item.NOM_SERIE) ? null : item.NOM_SERIE;
 
   return (
     <TouchableOpacity key={index} onPress={onPressAlbum} style={{ flexDirection: 'row' }}>
       <View style={{ width: AlbumImageWidth, alignItems: 'center' }}>
         <CoverImage item={item} category={1} />
       </View>
-      <View style={[CommonStyles.itemTextContent, { marginRight: 0 }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[CommonStyles.largerText, CommonStyles.itemTitleText]} numberOfLines={1} textBreakStrategy='balanced'>
-            {item.TITRE_TOME}
-          </Text>
-          <RatingStars note={item.USER_NOTE || item.MOYENNE_NOTE_TOME} style={{ marginTop: 5 }} starColor={item.USER_NOTE ? (global.isDarkMode ? bdovorlightred : bdovored) : undefined} />
-          <Text style={[CommonStyles.itemTextWidth, CommonStyles.itemText, { marginTop: 5 }]}>
-            {(dontShowSerieScreen || !item.NUM_TOME || item.NUM_TOME == 0) ? '' : (item.NOM_SERIE + ' ')}{(item.NUM_TOME > 0) ? "Tome " + item.NUM_TOME : ''}{'\n\n'}
-            {(item.DATE_PARUTION_EDITION || item.DTE_PARUTION) ? showDate() : null}
-          </Text>
+      <View style={[styles.content, { height: AlbumImageHeight - 16 }]}>
+        <Text style={[styles.title, { color: theme.text }]} numberOfLines={2} textBreakStrategy='balanced'>
+          {item.TITRE_TOME}
+        </Text>
+        {serieName ?
+          <Text style={[styles.serie, { color: theme.muted }]} numberOfLines={1}>{serieName}</Text> : null}
+
+        <View style={[styles.tags, !collectionMode && styles.tagsWithMarkers]}>
+          {item.NUM_TOME > 0 ?
+            <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>Tome {item.NUM_TOME}</Text> : null}
+          {note > 0 ?
+            <View style={[styles.pill, { backgroundColor: isUserNote ? theme.activeBg : theme.chip }]}>
+              <Icon name='star' size={14} color={isUserNote ? theme.accent : CommonStyles.ratingStarColor.color} />
+              <Text style={[styles.pillText, { color: isUserNote ? theme.accent : theme.text }]}>{(note / 2).toFixed(1)}</Text>
+            </View> : null}
+          {statusFlags.map(flag =>
+            <View key={flag.field} style={[styles.statusChip, { backgroundColor: theme.successBg }]}
+              accessible accessibilityLabel={flag.label}>
+              <Icon name={flag.icon} size={14} color={theme.success} />
+            </View>)}
         </View>
+
+        <View style={styles.spacer} />
+        {renderDate()}
       </View>
       {collectionMode ? null :
         <AlbumMarkers item={item}
@@ -89,3 +121,62 @@ export function AlbumItem({ navigation, item, index, collectionMode, dontShowSer
     </TouchableOpacity>
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    flex: 1,
+    overflow: 'hidden',
+    marginLeft: 12,
+    marginRight: 10,
+    marginVertical: 8,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  serie: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  tagsWithMarkers: {
+    marginRight: 8,
+  },
+  tag: {
+    fontSize: 12,
+    fontWeight: '600',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  statusChip: {
+    width: 24,
+    height: 22,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spacer: {
+    flex: 1,
+  },
+});
