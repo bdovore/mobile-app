@@ -36,8 +36,9 @@ import { getMenuTheme } from '../styles/MenuTheme';
 export const SectionHeaderHeight = 32;
 
 // En-tête de section : bandeau rouge arrondi en haut, petite barre (couleur du fond : noire en sombre, blanche en clair), titre en gras, compteur optionnel et élément à droite.
+// 'icon' (optionnelle) est affichée en blanc devant le titre.
 // 'collapsed' (true/false) affiche un chevron de repli ; 'navigable' un chevron vers la droite.
-export function SectionHeader({ title, count, right, onPress, collapsed, navigable = false, style }) {
+export function SectionHeader({ title, icon, count, right, onPress, collapsed, navigable = false, style }) {
   const theme = getMenuTheme();
   const chevron = collapsed !== undefined ? (collapsed ? 'chevron-down' : 'chevron-up') : (navigable ? 'chevron-right' : null);
 
@@ -48,6 +49,7 @@ export function SectionHeader({ title, count, right, onPress, collapsed, navigab
         disabled={!onPress}
         style={({ pressed }) => [styles.header, { backgroundColor: theme.accent }, pressed && { opacity: 0.85 }]}>
         <View style={[styles.accent, { backgroundColor: theme.screen }]} />
+        {icon ? <Icon name={icon} size={16} color={SectionHeaderColors.text} style={styles.icon} /> : null}
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         {count !== undefined && count !== null ?
           <Text style={styles.count}>{count}</Text> : null}
@@ -97,6 +99,9 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 2,
     marginRight: 9,
+  },
+  icon: {
+    marginRight: 6,
   },
   title: {
     flexShrink: 1,

@@ -81,7 +81,7 @@ describe('DashboardScreen', () => {
       },
     }));
     const tree = render(DashboardScreen);
-    expect(texts(tree)).toContain("Nombre d'albums : 12 dont 1 intégrale.");
+    expect(texts(tree)).toEqual(expect.arrayContaining(['12', ' · 1 intégrale', '3', 'Séries suivies', '5', '6']));
   });
 });
 
