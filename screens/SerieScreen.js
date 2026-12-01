@@ -1,4 +1,4 @@
-/* Copyright 2021-2025 Joachim Pouderoux, Thomas Cohu & Association BDovore
+/* Copyright 2021-2026 Joachim Pouderoux, Thomas Cohu & Association BDovore
  *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
@@ -355,7 +355,7 @@ function SerieScreen({ route, navigation }) {
           </View>
         </View>
         {serie.HISTOIRE_SERIE ?
-          <ExpandableText text={Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)} 
+          <ExpandableText text={Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)}
             maxExpandedHeight={Dimensions.get('window').height * 0.35} /> : null}
       </CollapsableSection>
       {errortext != '' ? (
