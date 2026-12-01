@@ -72,6 +72,7 @@ buck-out/
 
 # Bundle artifact
 *.jsbundle
+android/app/src/main/assets/index.android.bundle
 
 # CocoaPods
 /ios/Pods/
@@ -85,3 +86,6 @@ ios/.xcode.env.local
 .expo
 dist/
 web-build/
+
+# Local Realm database created when running Node scripts or tests
+default.realm*
