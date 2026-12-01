@@ -168,6 +168,13 @@ const SyncedTables = {
   Wishes: '_id',
 };
 
+// Values of the personal attributes of an album that is not owned
+const ResetAlbumValues = {
+  comment: '', cote: '', DATE_ACHAT: '', EMAIL_PRET: '', NOM_PRET: '',
+  FLG_ACHAT: 'N', FLG_CADEAU: 'N', FLG_DEDICACE: 'N', FLG_LU: 'N',
+  FLG_NUM: 'N', FLG_PRET: 'N', FLG_TETE: 'N',
+};
+
 class CCollectionManager {
 
   CollectionTypes = {
@@ -747,42 +754,23 @@ class CCollectionManager {
     });
   }
 
+  // Clear the personal attributes of an album (e.g. once removed from the
+  // collection), and of its copy in the collection if any. Never throws: the
+  // album given may be a Realm object that has just been deleted.
   resetAlbumFlags(album) {
-    const colAlb = this.getAlbumInCollection(album) ?? album;
-    if (!colAlb) {
-      console.debug('Error: unable to find album ' + album.ID_TOME + ' of serie ' + album.ID_SERIE + ' in collection!');
-      return;
-    }
     try {
+      const colAlb = this.getAlbumInCollection(album);
       global.db.write(() => {
-        album.comment = '';
-        album.cote = '';
-        album.DATE_ACHAT = '';
-        album.EMAIL_PRET = '';
-        album.FLG_ACHAT = 'N';
-        album.FLG_CADEAU = 'N';
-        album.FLG_DEDICACE = 'N';
-        album.FLG_LU = 'N';
-        album.FLG_NUM = 'N';
-        album.FLG_PRET = 'N';
-        album.FLG_TETE = 'N';
-        album.NOM_PRET = '';
-
-        colAlb.comment = '';
-        colAlb.cote = '';
-        colAlb.DATE_ACHAT = '';
-        colAlb.EMAIL_PRET = '';
-        colAlb.FLG_ACHAT = 'N';
-        colAlb.FLG_CADEAU = 'N';
-        colAlb.FLG_DEDICACE = 'N';
-        colAlb.FLG_LU = 'N';
-        colAlb.FLG_NUM = 'N';
-        colAlb.FLG_PRET = 'N';
-        colAlb.FLG_TETE = 'N';
-        colAlb.NOM_PRET = '';
+        for (const target of new Set([album, colAlb])) {
+          if (target && (typeof target.isValid !== 'function' || target.isValid())) {
+            Object.assign(target, ResetAlbumValues);
+          }
+        }
       });
+      return true;
     } catch (error) {
-      result.error = "Erreur inattendue lors de la mise à jour de l'album";
+      console.debug('Unable to reset the flags of album ' + album?.ID_TOME + ': ' + error);
+      return false;
     }
   }
 

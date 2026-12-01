@@ -242,6 +242,20 @@ describe('album updates', () => {
     expect(sentParams()).toMatchObject({ flg_pret: 'O', flg_lu: 'O' });
   });
 
+  it('resets the personal attributes of an album that is no longer owned', () => {
+    const screenAlbum = album(1, 10, 100, { FLG_LU: 'O', NOM_PRET: 'Paul', comment: 'mémo' });
+
+    expect(CollectionManager.resetAlbumFlags(screenAlbum)).toBe(true);
+    expect(screenAlbum).toMatchObject({ FLG_LU: 'N', NOM_PRET: '', comment: '', FLG_ACHAT: 'N' });
+  });
+
+  it('does not throw when the flags of an album cannot be reset', () => {
+    global.db.inWrite = true;   // make the next write transaction fail
+
+    expect(() => CollectionManager.resetAlbumFlags(album(1, 10, 100))).not.toThrow();
+    expect(CollectionManager.resetAlbumFlags(album(1, 10, 100))).toBe(false);
+  });
+
   it('reports an error instead of crashing on an unexpected failure', () => {
     addLocal('Albums', [album(1, 10, 100)]);
     global.db.inWrite = true;   // make the next write transaction fail
