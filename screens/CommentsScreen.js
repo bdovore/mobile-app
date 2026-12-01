@@ -139,13 +139,9 @@ function CommentsScreen({ route, navigation }) {
 
   const onSeriePress = (item) => {
     if (global.isConnected) {
-      setLoading(true);
-      APIManager.fetchSerie(item.ID_SERIE, (result) => {
-        setLoading(false);
-        if (result.error == '') {
-          navigation.push('Serie', { item: result.items[0] });
-        }
-      });
+      // No loading indicator: it would replace the list of reviews, which
+      // would then restart at the first review when coming back
+      APIManager.fetchSerie(item.ID_SERIE, (result) => Helpers.openFetchedItem(navigation, 'Serie', result));
     } else {
       const serie = CollectionManager.getSerieInCollection(item.ID_SERIE);
       if (serie) {

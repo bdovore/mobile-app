@@ -439,9 +439,22 @@ export function noteToString(rate) {
   if (rate <= 5.0) { return 'Excellent'; }
 }
 
+// Open the screen of the first item fetched from the server, or tell that it
+// is unavailable (e.g. a serie deleted meanwhile): the screens cannot be
+// opened without their item.
+export function openFetchedItem(navigation, screen, result, param = 'item') {
+  const item = result?.items?.[0];
+  if (!result?.error && item) {
+    navigation.push(screen, { [param]: item });
+    return true;
+  }
+  showToast(true, 'Cette fiche est indisponible.', result?.error || '');
+  return false;
+}
+
 export function reverseAuteurName(name) {
-  const names = name.split(', ');
-  return (names.length >= 2) ? names[1] + ' ' + names[0] : name;
+  const names = (name ?? '').split(', ');
+  return (names.length >= 2) ? names[1] + ' ' + names[0] : names[0];
 }
 
 export function capitalize(str) {

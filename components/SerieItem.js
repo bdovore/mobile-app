@@ -49,11 +49,7 @@ export function SerieItem({ navigation, item, index, collectionMode, showExclude
     const nbtomes = Math.max(item.NB_TOME, item.NB_ALBUM);
 
     if (isNaN(nbtomes)) {
-      APIManager.fetchSerie(item.ID_SERIE, (result) => {
-        if (result.error == '') {
-          navigation.push('Serie', { item: result.items[0] });
-        }
-      });
+      APIManager.fetchSerie(item.ID_SERIE, (result) => Helpers.openFetchedItem(navigation, 'Serie', result));
     } else {
       navigation.push('Serie', { item: Helpers.toDict(item) });
     }

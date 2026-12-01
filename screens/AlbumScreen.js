@@ -200,9 +200,7 @@ function AlbumScreen({ route, navigation }) {
       setLoading(true);
       APIManager.fetchSerie(album.ID_SERIE, (result) => {
         setLoading(false);
-        if (result.error == '') {
-          navigation.push('Serie', { item: result.items[0] });
-        }
+        Helpers.openFetchedItem(navigation, 'Serie', result);
       });
     } else {
       const serie = CollectionManager.getSerieInCollection(album.ID_SERIE);

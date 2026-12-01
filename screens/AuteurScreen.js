@@ -254,11 +254,7 @@ function AuteurScreen({ route, navigation }) {
     navigation.push('Image', { source: APIManager.getAuteurCoverURL(author) });
 
   const onPressSerie = (id) => {
-    APIManager.fetchSerie(id, (result) => {
-      if (result.error == '') {
-        navigation.push('Serie', { item: result.items[0] });
-      }
-    });
+    APIManager.fetchSerie(id, (result) => Helpers.openFetchedItem(navigation, 'Serie', result));
   }
 
   const name = author.PRENOM && author.NOM ? (author.PRENOM + ' ' + author.NOM) : '';
