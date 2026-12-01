@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -100,10 +100,14 @@ function LoginScreen({navigation}) {
     setConnected(false);
     changeMode('login');
   }, [changeMode]);
+  // A ref, not the busy state: a double tap calls execute twice before the
+  // screen is rendered again, so the state would still be false
+  const actionInFlight = useRef(false);
   const execute = async action => {
-    if (busy) {
+    if (actionInFlight.current) {
       return;
     }
+    actionInFlight.current = true;
     setBusy(true);
     setError('');
     setMessage('');
@@ -115,6 +119,7 @@ function LoginScreen({navigation}) {
       }
       setError(err.message);
     } finally {
+      actionInFlight.current = false;
       setBusy(false);
     }
   };

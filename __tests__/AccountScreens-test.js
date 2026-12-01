@@ -250,6 +250,26 @@ it('connexion impossible hors ligne sans fabriquer de faux jeton', async () => {
   expect(Auth.login).not.toHaveBeenCalled();
 });
 
+it('un double appui sur « Se connecter » n’envoie qu’une connexion', async () => {
+  let finishLogin;
+  Auth.login.mockImplementation(() => new Promise(resolve => {
+    finishLogin = resolve;
+  }));
+  await act(async () => {
+    tree = renderer.create(<LoginScreen navigation={navigation} />);
+  });
+  await type('Pseudo ou e-mail', 'tom');
+  await type('Mot de passe', 'secret');
+  // Deux appuis avant que l'écran ne soit rendu à nouveau
+  await act(async () => {
+    const onPress = button('Se connecter').props.onPress;
+    onPress();
+    onPress();
+  });
+  expect(Auth.login).toHaveBeenCalledTimes(1);
+  await act(async () => finishLogin());
+});
+
 it('consulte hors ligne la collection enregistrée', async () => {
   global.collectionOwnerLogin = 'tom';
   global.collectionFetched = true;
