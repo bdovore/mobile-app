@@ -27,7 +27,7 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Camera, useCameraDevice, useCodeScanner } from 'react-native-vision-camera';
 import { useIsFocused } from '@react-navigation/native';
 import CollectionManager from '../api/CollectionManager';
@@ -55,6 +55,9 @@ function BarcodeScanner({ route, navigation }) {
   const [lastScannedEan, setLastScannedEan] = useState('');
   const [lastAddedAlbum, setLastAddedAlbum] = useState('');
   const [hasPermission, setHasPermission] = useState(null);
+  // The camera access was asked and refused: the system no longer shows its
+  // dialog (always on iOS), the access must be given in the settings
+  const [permissionRefused, setPermissionRefused] = useState(false);
 
 
   // FIX 1 - Écran noir : délai d'activation + état "caméra prête"
@@ -75,6 +78,7 @@ function BarcodeScanner({ route, navigation }) {
     let status = await getCameraPermissionStatus();
     if (status !== 'granted' && requestIfNeeded) {
       status = await requestCameraPermission();
+      setPermissionRefused(status !== 'granted');
     }
     const granted = status === 'granted';
     setHasPermission(granted);
@@ -163,6 +167,8 @@ function BarcodeScanner({ route, navigation }) {
             albumName);
         }
       } else {
+        // The same code can be scanned again (e.g. after a network error)
+        setLastEan('');
         Helpers.showToast(true,
           "Aucun album trouvé avec ce code",
           "Essayez la recherche textuelle avec le nom de la série ou de l'album",
@@ -265,10 +271,15 @@ function BarcodeScanner({ route, navigation }) {
   if (!hasPermission) {
     return renderMessage('camera-off-outline', 'Accès à la caméra requis',
       'La caméra est utilisée pour lire le code-barre des albums.',
-      <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} onPress={() => syncCameraPermission(true)}>
-        <Icon name='camera-outline' size={18} color='white' />
-        <Text style={styles.primaryButtonText}>Autoriser la caméra</Text>
-      </TouchableOpacity>);
+      permissionRefused ?
+        <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} onPress={() => Linking.openSettings()}>
+          <Icon name='cog-outline' size={18} color='white' />
+          <Text style={styles.primaryButtonText}>Ouvrir les réglages</Text>
+        </TouchableOpacity> :
+        <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} onPress={() => syncCameraPermission(true)}>
+          <Icon name='camera-outline' size={18} color='white' />
+          <Text style={styles.primaryButtonText}>Autoriser la caméra</Text>
+        </TouchableOpacity>);
   }
 
   // ── Pas de device caméra trouvé ──
