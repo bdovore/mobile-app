@@ -337,7 +337,7 @@ export let CommonStyles = EStyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    gap: 6,
+    gap: 8,
     backgroundColor: '$bg',
   },
 

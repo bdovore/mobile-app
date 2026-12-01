@@ -27,70 +27,54 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { SearchBar } from 'react-native-elements';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from './Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
 
+// Same height and corner radius as the segmented controls and icon buttons
+export const SearchFieldHeight = 36;
 
-// Champ de recherche arrondi, aux couleurs des menus.
-// 'onClear' est appelé par le bouton d'effacement et par « Annuler ».
+// Rounded search field, in the menus colors.
+// 'onClear' is called by the clear button (defaults to emptying the text).
 export function SearchField({ value, onChangeText, onClear, placeholder, style, ...props }) {
   const theme = getMenuTheme();
   const clear = () => (onClear ? onClear() : onChangeText?.(''));
   return (
-    <View style={[styles.container, style]}>
-      <SearchBar
-        platform='ios'
+    <View style={[styles.field, { backgroundColor: theme.chip }, style]}>
+      <Icon name='magnify' size={20} color={theme.muted} />
+      <TextInput
+        style={[styles.input, { color: theme.text }]}
         value={value}
         onChangeText={onChangeText}
-        onCancel={clear}
-        onClear={clear}
         placeholder={placeholder}
         placeholderTextColor={theme.muted}
         autoCapitalize='none'
         autoCorrect={false}
-        cancelButtonTitle='Annuler'
-        cancelButtonProps={{ color: theme.accent, buttonTextStyle: styles.cancel }}
-        containerStyle={styles.searchContainer}
-        inputContainerStyle={[styles.inputContainer, { backgroundColor: theme.chip }]}
-        inputStyle={[styles.input, { color: theme.text }]}
-        leftIconContainerStyle={styles.leftIcon}
-        searchIcon={<Icon name='magnify' size={20} color={theme.muted} />}
-        clearIcon={value ?
-          <Pressable onPress={clear} hitSlop={8}>
-            <Icon name='close-circle' size={18} color={theme.muted} />
-          </Pressable> : null}
+        returnKeyType='search'
+        underlineColorAndroid='transparent'
         {...props} />
+      {value ?
+        <Pressable onPress={clear} hitSlop={8} accessibilityLabel='Effacer'>
+          <Icon name='close-circle' size={18} color={theme.muted} />
+        </Pressable> : null}
     </View>);
 }
 
 const styles = StyleSheet.create({
-  container: {
+  field: {
     flex: 1,
-  },
-  searchContainer: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-    margin: 0,
-  },
-  inputContainer: {
-    height: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: SearchFieldHeight,
     borderRadius: 12,
-    marginLeft: 0,
+    paddingHorizontal: 10,
   },
   input: {
+    flex: 1,
+    height: '100%',
     fontSize: 14,
-    marginLeft: 4,
-  },
-  leftIcon: {
-    marginLeft: 8,
-  },
-  cancel: {
-    fontSize: 14,
+    marginLeft: 6,
+    paddingVertical: 0,
   },
 });

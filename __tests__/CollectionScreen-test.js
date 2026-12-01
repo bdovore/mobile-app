@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Dimensions, FlatList} from 'react-native';
-import {SearchBar} from 'react-native-elements';
+import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionScreen from '../screens/CollectionScreen';
 import NewsScreen from '../screens/NewsScreen';
@@ -174,10 +174,10 @@ it('preserves the series filter on focus', () => {
 it('preserves search and album sort on focus', () => {
   showAlbums();
   selectFilter(2, 0);
-  act(() => screen.root.findByType(SearchBar).props.onChangeText('Alpha'));
+  act(() => screen.root.findByType(SearchField).props.onChangeText('Alpha'));
   act(() => focus());
   expect(data()).toEqual([albums[0]]);
-  act(() => screen.root.findByType(SearchBar).props.onChangeText(''));
+  act(() => screen.root.findByType(SearchField).props.onChangeText(''));
   expect(data()).toEqual(albums);
 });
 
