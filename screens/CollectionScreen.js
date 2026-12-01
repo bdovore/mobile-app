@@ -58,6 +58,9 @@ const sortModes = {
   3: 'Tri par date d\'achat',
 }
 
+// Order of the sort modes in the sort chooser
+const sortModesOrder = [0, 2, 1, 3];
+
 const sortAlbums = (albums, mode) => {
   switch (parseInt(mode)) {
     case 1: return Helpers.sliceSortByDate(albums);
@@ -71,6 +74,7 @@ const sortIcons = {
   0: 'sort-alphabetical-ascending',
   1: 'calendar-clock',
   2: 'star-outline',
+  3: 'cart-outline',
 }
 
 const serieFilterModes = {
@@ -508,7 +512,7 @@ function CollectionScreen({ route, navigation }) {
         isVisible={showSortChooser}
         visibleSetter={setShowSortChooser}
         title='Trier'
-        options={Object.entries(sortModes).map(([mode, title]) => ({ key: mode, label: title, icon: sortIcons[mode] }))}
+        options={sortModesOrder.map((mode) => ({ key: String(mode), label: sortModes[mode], icon: sortIcons[mode] }))}
         selectedKey={sortMode}
         onSelect={(mode) => { setSortMode(mode); setShowSortChooser(false); }} />
     </View>
