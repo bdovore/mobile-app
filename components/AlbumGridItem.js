@@ -27,15 +27,32 @@
  */
 
 import React, {useRef, useState} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {AlbumMarkers} from './AlbumMarkers';
-import {BottomSheet} from './BottomSheet';
 import {CoverImage} from './CoverImage';
 import {Icon} from './Icon';
+import {MenuCard, MenuSectionTitle, MenuSheet} from './MenuSheet';
 import {CommonStyles} from '../styles/CommonStyles';
-import {CoverGridItem, CoverGridDetail, getCoverWidth} from './CoverGridItem';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {
+  CoverGridBadge,
+  CoverGridItem,
+  CoverGridDetail,
+  getCoverWidth,
+} from './CoverGridItem';
+import {GridColors} from './GridMarkers';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+
+// États d'un album de la collection, avec les icônes des marqueurs
+const AlbumStatusFlags = [
+  {field: 'FLG_LU', icon: 'book'},
+  {field: 'FLG_PRET', icon: 'handshake'},
+  {field: 'FLG_NUM', icon: 'devices'},
+  {field: 'FLG_CADEAU', icon: 'gift'},
+  {field: 'FLG_DEDICACE', icon: 'Custom/dedicace'},
+  {field: 'FLG_TETE', icon: 'FontAwesome/diamond'},
+];
 
 export function AlbumGridItem({
   navigation,
@@ -48,6 +65,7 @@ export function AlbumGridItem({
   dontShowSerieScreen,
   refreshCallback,
 }) {
+  const theme = getMenuTheme();
   const [sheetMounted, setSheetMounted] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   // Bumped to resync the cover markers with changes made in the panel.
@@ -55,6 +73,42 @@ export function AlbumGridItem({
   const sheetChanged = useRef(false);
 
   const editionDate = item.DATE_PARUTION_EDITION ?? item.DTE_PARUTION;
+  // Les albums à paraître ont leur date en rouge, comme en mode liste
+  const isUpcoming =
+    !!editionDate && editionDate > Helpers.getNowDateString().substring(0, 10);
+
+  // Note sur 10 affichée sur 5 ; la note de l'utilisateur prime et apparaît en rouge
+  const note = parseFloat(item.USER_NOTE || item.MOYENNE_NOTE_TOME) || 0;
+  const ratingBadge =
+    note > 0 ? (
+      <CoverGridBadge
+        icon="star"
+        iconColor={item.USER_NOTE ? GridColors.wish : '#ffb020'}
+        color="white"
+        text={(note / 2).toFixed(1)}
+      />
+    ) : null;
+  // États de l'album dans la collection, à la place des marqueurs (max 3 icônes)
+  const statusFlags = showMarkers
+    ? []
+    : AlbumStatusFlags.filter(flag => item[flag.field] == 'O');
+  const statusBadge =
+    statusFlags.length > 0 ? (
+      <CoverGridBadge>
+        {statusFlags.slice(0, 3).map(flag => (
+          <Icon
+            key={flag.field}
+            name={flag.icon}
+            size={12}
+            color={GridColors.own}
+            style={styles.statusIcon}
+          />
+        ))}
+        {statusFlags.length > 3 ? (
+          <Text style={styles.statusMore}>+{statusFlags.length - 3}</Text>
+        ) : null}
+      </CoverGridBadge>
+    ) : null;
 
   const onPress = () =>
     navigation.push('Album', {item: Helpers.toDict(item), dontShowSerieScreen});
@@ -93,6 +147,8 @@ export function AlbumGridItem({
         title={item.TITRE_TOME}
         onPress={onPress}
         onLongPress={openSheet}
+        badge={ratingBadge}
+        badgeRight={statusBadge}
         actions={
           <AlbumMarkers
             key={markersVersion}
@@ -106,21 +162,22 @@ export function AlbumGridItem({
           />
         }>
         <CoverGridDetail>
+          {item.NUM_TOME > 0 ? (
+            <Text style={[styles.tome, {color: theme.text}]}>
+              T{item.NUM_TOME}
+              {item.NOM_SERIE ? ' · ' : ''}
+            </Text>
+          ) : null}
           {item.NOM_SERIE}
-          {item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : ''}
         </CoverGridDetail>
         {showEditionDate ? (
-          <CoverGridDetail>
+          <CoverGridDetail style={isUpcoming ? {color: theme.accent, fontWeight: '600'} : null}>
             {editionDate ? (
               <>
                 <Icon
-                  name={
-                    editionDate > Helpers.getNowDateString().substring(0, 10)
-                      ? 'calendar-clock'
-                      : 'calendar-check'
-                  }
+                  name={isUpcoming ? 'calendar-clock' : 'calendar-check'}
                   size={14}
-                  style={CommonStyles.itemText}
+                  color={isUpcoming ? theme.accent : theme.muted}
                 />{' '}
                 {Helpers.convertDate(editionDate)}
               </>
@@ -131,40 +188,56 @@ export function AlbumGridItem({
         ) : null}
       </CoverGridItem>
       {sheetMounted ? (
-        <BottomSheet
+        <MenuSheet
           isVisible={sheetVisible}
           visibleSetter={setSheetVisible}
-          containerStyle={CommonStyles.bottomSheetContainerStyle}
+          title={item.TITRE_TOME}
+          subtitle={
+            item.NOM_SERIE + (item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : '')
+          }
           modalProps={{onModalHide: onSheetHidden}}>
-          <View style={[CommonStyles.modalViewStyle, styles.sheet]}>
-            {Helpers.renderAnchor()}
+          <MenuCard style={styles.sheetCard}>
             <View style={styles.sheetHeader}>
-              <CoverImage item={item} category={1} />
+              <CoverImage item={item} category={1} style={styles.sheetCover} />
               <View style={styles.sheetInfo}>
-                <Text
-                  style={[CommonStyles.largerText, CommonStyles.itemTitleText]}
-                  numberOfLines={2}>
-                  {item.TITRE_TOME}
-                </Text>
-                <Text style={CommonStyles.itemText} numberOfLines={1}>
-                  {item.NOM_SERIE}
-                  {item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : ''}
-                </Text>
                 {editionDate ? (
-                  <Text style={CommonStyles.itemText}>
-                    {Helpers.convertDate(editionDate)}
-                  </Text>
+                  <View style={styles.sheetDate}>
+                    <Icon
+                      name={isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'}
+                      size={16}
+                      color={isUpcoming ? theme.accent : theme.muted}
+                    />
+                    <Text
+                      style={[
+                        styles.sheetDateText,
+                        isUpcoming
+                          ? {color: theme.accent, fontWeight: '600'}
+                          : {color: theme.muted},
+                      ]}>
+                      {isUpcoming ? 'Parution le ' : ''}
+                      {Helpers.convertDate(editionDate)}
+                    </Text>
+                  </View>
                 ) : null}
-                <Text
-                  style={[CommonStyles.linkText, styles.link]}
-                  onPress={onOpenAlbum}>
-                  Voir la fiche de l'album
-                </Text>
+                <Pressable
+                  onPress={onOpenAlbum}
+                  style={({pressed}) => [
+                    styles.sheetButton,
+                    {backgroundColor: theme.activeBg},
+                    pressed && {opacity: 0.7},
+                  ]}>
+                  <Text style={[styles.sheetButtonText, {color: theme.accent}]}>
+                    Voir la fiche
+                  </Text>
+                  <Icon name="chevron-right" size={18} color={theme.accent} />
+                </Pressable>
               </View>
             </View>
+          </MenuCard>
+          <MenuSectionTitle title="Ma collection" />
+          <MenuCard style={styles.sheetMarkersCard}>
             <AlbumMarkers
               item={item}
-              style={styles.sheetMarkers}
               reduceMode={false}
               retractableButtons={false}
               showExpandButton={false}
@@ -175,22 +248,33 @@ export function AlbumGridItem({
               }
               refreshCallback={onSheetChange}
             />
-          </View>
-        </BottomSheet>
+          </MenuCard>
+        </MenuSheet>
       ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {flex: 0, paddingTop: 10, paddingBottom: 30, marginBottom: -10},
-  sheetHeader: {
+  tome: {fontWeight: '700'},
+  statusIcon: {marginHorizontal: 1},
+  statusMore: {color: 'white', fontSize: 10, fontWeight: '700', marginLeft: 2},
+  sheetCard: {marginTop: 12, padding: 12},
+  sheetHeader: {flexDirection: 'row', alignItems: 'center'},
+  sheetCover: {borderRadius: 6},
+  sheetInfo: {flex: 1, marginLeft: 14, justifyContent: 'center'},
+  sheetDate: {flexDirection: 'row', alignItems: 'center'},
+  sheetDateText: {fontSize: 14, marginLeft: 6},
+  sheetButton: {
     flexDirection: 'row',
-    alignSelf: 'stretch',
-    paddingHorizontal: 10,
-    marginTop: 10,
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    paddingVertical: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
+    borderRadius: 12,
   },
-  sheetInfo: {flex: 1, marginLeft: 5},
-  link: {marginTop: 10},
-  sheetMarkers: {alignSelf: 'stretch', marginTop: 10},
+  sheetButtonText: {fontSize: 14, fontWeight: '600', marginRight: 2},
+  sheetMarkersCard: {paddingVertical: 10},
 });

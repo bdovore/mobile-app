@@ -35,7 +35,9 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {CoverImage} from './CoverImage';
+import {Icon} from './Icon';
 import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 import {
   CoverRatio,
   GridCardPadding,
@@ -60,8 +62,11 @@ export function CoverGridItem({
   onLongPress,
   children,
   actions,
+  badge,
+  badgeRight,
 }) {
   const {fontScale} = useWindowDimensions();
+  const theme = getMenuTheme();
   const coverWidth = getCoverWidth(width);
   const coverStyle = {width: coverWidth, height: coverWidth * CoverRatio};
   // Each detail line is a direct child (null children are ignored)
@@ -75,18 +80,20 @@ export function CoverGridItem({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}>
-      <View style={coverStyle}>
+      <View style={[styles.coverContainer, coverStyle]}>
         <CoverImage
           item={item}
           category={category}
           style={[styles.cover, coverStyle]}
         />
+        {badge ? <View style={styles.coverBadge}>{badge}</View> : null}
+        {badgeRight ? <View style={styles.coverBadgeRight}>{badgeRight}</View> : null}
         {actions ? <View style={styles.coverActions}>{actions}</View> : null}
       </View>
       <Text
         style={[
-          CommonStyles.defaultText,
           styles.title,
+          {color: theme.text},
           {height: GridTitleHeight * fontScale},
         ]}
         numberOfLines={1}
@@ -98,14 +105,50 @@ export function CoverGridItem({
   );
 }
 
-export function CoverGridDetail({children}) {
+export function CoverGridDetail({children, style}) {
   const {fontScale} = useWindowDimensions();
+  const theme = getMenuTheme();
   return (
     <Text
-      style={[CommonStyles.itemText, styles.detail, {height: GridDetailHeight * fontScale}]}
+      style={[CommonStyles.itemText, styles.detail, {color: theme.muted, height: GridDetailHeight * fontScale}, style]}
       numberOfLines={1}>
       {children}
     </Text>
+  );
+}
+
+// Detail line with the number of owned albums and a progress bar (same height as CoverGridDetail)
+export function CoverGridProgress({owned, total}) {
+  const {fontScale} = useWindowDimensions();
+  const theme = getMenuTheme();
+  const complete = total > 0 && owned >= total;
+  const progress = total > 0 ? Math.min(1, owned / total) : 0;
+  return (
+    <View style={[styles.progress, {height: GridDetailHeight * fontScale}]}>
+      <Icon name="bookshelf" size={13} color={complete ? theme.success : theme.muted} />
+      <Text style={[styles.progressText, {color: complete ? theme.success : theme.text}]} numberOfLines={1}>
+        {owned} / {total}
+      </Text>
+      <View style={[styles.progressTrack, {backgroundColor: theme.chip}]}>
+        <View
+          style={[
+            styles.progressFill,
+            {width: `${Math.max(progress * 100, 4)}%`, backgroundColor: theme.success},
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
+// Small pill displayed over the cover (e.g. the rating)
+export function CoverGridBadge({icon, text, color, iconColor, children}) {
+  return (
+    <View style={styles.badge}>
+      {icon ? <Icon name={icon} size={12} color={iconColor ?? color} /> : null}
+      {text ? <Text style={[styles.badgeText, {color}]}>{text}</Text> : null}
+      {children}
+    </View>
   );
 }
 
@@ -129,7 +172,18 @@ const styles = StyleSheet.create({
     paddingVertical: GridCardVerticalPadding,
     overflow: 'hidden',
   },
+  coverContainer: {borderRadius: 8, overflow: 'hidden'},
   cover: {marginLeft: 0, marginRight: 0},
+  coverBadge: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+  },
+  coverBadgeRight: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+  },
   coverActions: {
     position: 'absolute',
     bottom: 4,
@@ -142,11 +196,49 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     marginTop: GridTitleMargin,
     lineHeight: GridTitleHeight,
+    fontSize: 15,
+    fontWeight: '600',
   },
   detail: {
     alignSelf: 'stretch',
     textAlign: 'left',
     fontSize: 12,
     lineHeight: GridDetailHeight,
+  },
+  progress: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  progressText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 4,
+    marginRight: 6,
+  },
+  progressTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 9,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginLeft: 3,
   },
 });

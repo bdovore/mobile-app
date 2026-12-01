@@ -28,7 +28,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
-import { ButtonGroup, ListItem, SearchBar } from 'react-native-elements';
 import * as Progress from 'react-native-progress';
 import { format } from 'react-string-format';
 
@@ -38,9 +37,11 @@ import { AlbumGridItem } from '../components/AlbumGridItem';
 import { albumGridDetailCount, serieGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
-import { BottomSheet } from '../components/BottomSheet';
+import { IconButton } from '../components/IconButton';
+import { OptionSheet } from '../components/MenuSheet';
+import { SearchField } from '../components/SearchField';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { Icon } from '../components/Icon';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { SerieItem } from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
@@ -53,6 +54,12 @@ const sortModes = {
   0: 'Tri par série',
   1: 'Tri par date d\'ajout',
   2: 'Tri par note'
+}
+
+const sortIcons = {
+  0: 'sort-alphabetical-ascending',
+  1: 'calendar-clock',
+  2: 'star-outline',
 }
 
 const serieFilterModes = {
@@ -357,27 +364,18 @@ function CollectionScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <View style={{ flexDirection: 'row', flex: 0 }}>
-        <ButtonGroup
+      <View style={CommonStyles.toolbarStyle}>
+        <SegmentedControl
+          style={{ flex: 1 }}
           onPress={onPressCollectionType}
           selectedIndex={collectionType}
-          buttons={[{
-            element: () => <Text style={CommonStyles.defaultText}>
-              {Helpers.pluralWord(CollectionManager.numberOfSeries(collectionGenre), 'série')}</Text>
-          }, {
-            element: () => <Text style={CommonStyles.defaultText}>
-              {Helpers.pluralWord(CollectionManager.numberOfAlbums(collectionGenre), 'album')}</Text>
-          }]}
-          containerStyle={[{ marginLeft: 8, flex: 1 }, CommonStyles.buttonGroupContainerStyle]}
-          buttonStyle={CommonStyles.buttonGroupButtonStyle}
-          selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
-          innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
+          segments={[
+            Helpers.pluralWord(CollectionManager.numberOfSeries(collectionGenre), 'série'),
+            Helpers.pluralWord(CollectionManager.numberOfAlbums(collectionGenre), 'album')]}
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {(!global.autoSync && global.serverTimestamp != global.localTimestamp) ?
-          <TouchableOpacity onPress={() => refreshDataIfNeeded(true)}>
-            <Icon name='refresh' size={25} style={{ marginTop: 6, marginRight: 10 }} />
-          </TouchableOpacity> : null}
+          <IconButton icon='refresh' onPress={() => refreshDataIfNeeded(true)} accessibilityLabel='Synchroniser' /> : null}
       </View>
       {loading ?
         <Progress.Bar animated={false} progress={progressRate} width={null} color={CommonStyles.progressBarStyle.color} style={CommonStyles.progressBarStyle} /> :
@@ -438,46 +436,25 @@ function CollectionScreen({ route, navigation }) {
               onRefresh={fetchData} />}
             onScroll={onScrollEvent}
             ListHeaderComponent={
-              <View style={{ flexDirection: 'row', marginTop: 0, height: 40 }}>
-                <SearchBar
+              <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+                <SearchField
                   placeholder={(collectionType == 0) ?
                     format(filterModesSeriesSearch[serieFilterMode], CollectionManager.CollectionGenres[collectionGenre][3]) :
                     format(filterModesAlbumsSearch[filterMode], CollectionManager.CollectionGenres[collectionGenre][2])}
                   onChangeText={onSearchChanged}
+                  onClear={() => setKeywords('')}
                   value={keywords}
-                  platform='ios'
-                  autoCapitalize='none'
-                  autoCorrect={false}
-                  inputContainerStyle={[{ height: 30 }, CommonStyles.searchContainerStyle]}
-                  containerStyle={[CommonStyles.screenStyle]}
-                  inputStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
-                  cancelButtonTitle='Annuler'
-                  searchIcon={<Ionicons
-                                    name="search"
-                                    size={20}
-                                    color="#888"
-                                  />}
-                   clearIcon={keywords ? (
-                      <TouchableOpacity onPress={() => setKeywords('')}>
-                        <Ionicons name="close-circle" size={20} color="#888" />
-                      </TouchableOpacity>
-                    ) : null}
                 />
                 {collectionType == 0 ?
-                  <View style={{ flexDirection: 'row', flex: 0, marginTop: 5, marginLeft: 0, marginRight: 5 }}>
-                    <TouchableOpacity onPress={onSerieFilterModePress} style={{ flex: 0, marginRight: 5 }}>
-                      <Icon name={serieFilterMode == 0 ? 'filter-outline' : 'filter-remove'} size={25} color={serieFilterMode == 0 ? CommonStyles.iconStyle.color : CommonStyles.iconEnabledStyle.color} />
-                    </TouchableOpacity>
-                  </View>
+                  <IconButton icon='filter-variant' active={serieFilterMode != 0}
+                    onPress={onSerieFilterModePress} accessibilityLabel='Filtrer les séries' />
                   :
-                  <View style={{ flexDirection: 'row', flex: 0, marginTop: 5, marginLeft: 0, marginRight: 5 }}>
-                    <TouchableOpacity onPress={onSortModePress} style={{ flex: 0 }}>
-                      <Icon name={sortMode == defaultSortMode ? 'sort-variant' : 'sort-variant-remove'} size={25} color={sortMode == defaultSortMode ? CommonStyles.iconStyle.color : CommonStyles.iconEnabledStyle.color} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={onFilterModePress} style={{ flex: 0, marginHorizontal: 5 }}>
-                      <Icon name={filterMode == 0 ? 'filter-outline' : 'filter-remove'} size={25} color={filterMode == 0 ? CommonStyles.iconStyle.color : CommonStyles.iconEnabledStyle.color} />
-                    </TouchableOpacity>
-                  </View>
+                  <>
+                    <IconButton icon='sort' active={sortMode != defaultSortMode}
+                      onPress={onSortModePress} accessibilityLabel='Trier' />
+                    <IconButton icon='filter-variant' active={filterMode != 0}
+                      onPress={onFilterModePress} accessibilityLabel='Filtrer les albums' />
+                  </>
                 }
               </View>
             }
@@ -485,79 +462,31 @@ function CollectionScreen({ route, navigation }) {
         </View>}
 
       {/* Serie filter chooser */}
-      <BottomSheet
+      <OptionSheet
         isVisible={showSerieFilterChooser}
         visibleSetter={setShowSerieFilterChooser}
-        containerStyle={CommonStyles.bottomSheetContainerStyle}>
-        <ListItem key='0' containerStyle={CommonStyles.bottomSheetTitleStyle}>
-          <ListItem.Content>
-            <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Filtrer</ListItem.Title>
-          </ListItem.Content>
-        </ListItem>
-        {Object.entries(serieFilterModes).map(([mode, title], index) => (
-          <ListItem key={index + 1}
-            containerStyle={serieFilterMode == mode ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle}
-            onPress={() => {
-              setSerieFilterMode(mode); setShowSerieFilterChooser(false);
-            }}>
-            <ListItem.Content>
-              <ListItem.Title style={serieFilterMode == mode ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle}>
-                {title}
-              </ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-        ))}
-      </BottomSheet>
+        title='Filtrer les séries'
+        options={Object.entries(serieFilterModes).map(([mode, title]) => ({ key: mode, label: title }))}
+        selectedKey={serieFilterMode}
+        onSelect={(mode) => { setSerieFilterMode(mode); setShowSerieFilterChooser(false); }} />
 
       {/* Filter chooser */}
-      <BottomSheet
+      <OptionSheet
         isVisible={showFilterChooser}
         visibleSetter={setShowFilterChooser}
-        containerStyle={CommonStyles.bottomSheetContainerStyle}>
-        <ListItem key='0' containerStyle={CommonStyles.bottomSheetTitleStyle}>
-          <ListItem.Content>
-            <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Filtrer</ListItem.Title>
-          </ListItem.Content>
-        </ListItem>
-        {Object.entries(filterModes).map(([mode, title], index) => (
-          <ListItem key={index + 1}
-            containerStyle={filterMode == mode ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle}
-            onPress={() => {
-              setFilterMode(mode); setShowFilterChooser(false);
-            }}>
-            <ListItem.Content>
-              <ListItem.Title style={filterMode == mode ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle}>
-                {title}
-              </ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-        ))}
-      </BottomSheet>
+        title='Filtrer les albums'
+        options={Object.entries(filterModes).map(([mode, title]) => ({ key: mode, label: title }))}
+        selectedKey={filterMode}
+        onSelect={(mode) => { setFilterMode(mode); setShowFilterChooser(false); }} />
 
       {/* Sort chooser */}
-      <BottomSheet
+      <OptionSheet
         isVisible={showSortChooser}
         visibleSetter={setShowSortChooser}
-        containerStyle={CommonStyles.bottomSheetContainerStyle}>
-        <ListItem key='0' containerStyle={CommonStyles.bottomSheetTitleStyle}>
-          <ListItem.Content>
-            <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Trier</ListItem.Title>
-          </ListItem.Content>
-        </ListItem>
-        {Object.entries(sortModes).map(([mode, title], index) => (
-          <ListItem key={index + 1}
-            containerStyle={sortMode == mode ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle}
-            onPress={() => {
-              setSortMode(mode); setShowSortChooser(false);
-            }}>
-            <ListItem.Content style={{ flexDirection: 'column' }}>
-              <ListItem.Title style={sortMode == mode ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle}>
-                {title}
-              </ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-        ))}
-      </BottomSheet>
+        title='Trier'
+        options={Object.entries(sortModes).map(([mode, title]) => ({ key: mode, label: title, icon: sortIcons[mode] }))}
+        selectedKey={sortMode}
+        onSelect={(mode) => { setSortMode(mode); setShowSortChooser(false); }} />
     </View>
   );
 }

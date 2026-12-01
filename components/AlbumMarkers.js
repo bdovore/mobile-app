@@ -27,13 +27,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { LayoutAnimation, ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, UIManager, View } from 'react-native';
+import { LayoutAnimation, Alert, ScrollView, Text, TouchableOpacity, UIManager, View } from 'react-native';
 
-import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
+import { CommonStyles } from '../styles/CommonStyles';
 import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import { Icon } from '../components/Icon';
+import { MarkerButton } from './MarkerButton';
 import { GridColors, GridMarkerButton, GridMarkerPill, GridMoreButton, gridPillWidth } from './GridMarkers';
 
 
@@ -329,23 +330,17 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     }
   }
 
-  const MarkerLoadingIndicator = () => (
-    <View style={[CommonStyles.markerStyle]}>
-      <ActivityIndicator size="small" color={global.isDarkMode ? bdovorlightred : bdovored} style={CommonStyles.markerIconStyle} />
-      <Text style={CommonStyles.markerTextStyle}>{' '}</Text>
-    </View>);
-
-  const Marker = ({ name, iconEnabled, iconDisabled, iconStyle, text, onPressCb, isCheckedCb = () => { }, enabledColor = CommonStyles.markIconEnabled }) => {
-    return (
-      isProcessing(name) ? <MarkerLoadingIndicator /> :
-        <TouchableOpacity onPress={onPressCb} title={text} style={CommonStyles.markerStyle}>
-          <Icon name={isCheckedCb() ? iconEnabled : iconDisabled} size={25}
-            color={isCheckedCb() ? enabledColor.color : CommonStyles.markIconDisabled.color}
-            style={[CommonStyles.markerIconStyle, isCheckedCb() ? iconStyle : null]} />
-          <Text style={[CommonStyles.markerTextStyle, isCheckedCb() ?
-            enabledColor : CommonStyles.markIconDisabled]}>{text}</Text>
-        </TouchableOpacity>);
-  }
+  // 'enabledColor' vaut CommonStyles.markWishIconEnabled pour les marqueurs rouges (Je veux, Ignorer).
+  const Marker = ({ name, iconEnabled, iconDisabled, iconStyle, text, onPressCb, isCheckedCb = () => { }, enabledColor = CommonStyles.markIconEnabled }) => (
+    <MarkerButton
+      icon={iconDisabled}
+      checkedIcon={iconEnabled}
+      text={text}
+      checked={!!isCheckedCb()}
+      tone={enabledColor === CommonStyles.markWishIconEnabled ? 'accent' : 'success'}
+      processing={!!isProcessing(name)}
+      onPress={onPressCb}
+      iconStyle={iconStyle} />);
 
   const switchExpandMarkers = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -395,7 +390,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     <View style={[{ flexDirection: 'column' }, style]}>
       {(showExpandButton && !reduceMode && isAlbumInCollection) ?
         <TouchableOpacity onLongPress={switchExpandMarkers} onPress={switchExpandMarkers} title='...'
-          style={[{ paddingVertical: 8, paddingLeft: 0, width: 25, position: 'absolute', right: retractableButtons ? 0 : null, left: !retractableButtons ? -10 : null }]} >
+          style={[{ paddingVertical: 8, paddingLeft: 0, width: 25, position: 'absolute', right: retractableButtons ? 0 : 4, zIndex: 3 }]} >
           <Icon name='MaterialIcons/more-vert' size={25}
             color={showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color}
             style={[CommonStyles.markerIconStyle, {
@@ -458,8 +453,9 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
             <Text style={[CommonStyles.markerTextStyle, CommonStyles.markIconDisabled]}>{' '}</Text>
           </TouchableOpacity>
           :
-          <View style={{ width: 25 }}/>}
-        <View style={{ width: 2 }}></View>
+          // Réserve la place du bouton "..." des listes ; inutile en mode complet, où les marqueurs sont centrés.
+          (reduceMode ? <View style={{ width: 25 }}/> : null)}
+        {reduceMode ? <View style={{ width: 2 }}></View> : null}
       </ScrollView>
     </View>);
 }

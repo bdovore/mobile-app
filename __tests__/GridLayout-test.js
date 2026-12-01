@@ -138,12 +138,12 @@ it.each(Object.keys(series))(
 );
 
 it('never leaves an empty line below the serie title', () => {
-  expect(serieDetails(series.collection)).toEqual(['Fini', '2 album sur 4']);
-  expect(serieDetails(series.search)).toEqual(['En cours', '2 album sur 4']);
+  expect(serieDetails(series.collection)).toEqual(['Fini', '2 / 4']);
+  expect(serieDetails(series.search)).toEqual(['En cours', '2 / 4']);
   // The status is not provided for the series to complete
   expect(serieDetails(series.toComplete)).toEqual(['2 album', '2 album manquant']);
   // The missing albums are preferred to the status when both are available
-  expect(serieDetails(series.both)).toEqual(['2 album sur 4', '2 album manquant']);
+  expect(serieDetails(series.both)).toEqual(['2 / 4', '2 album manquant']);
   // Missing information leaves an empty line at the bottom of the card only
   const bare = serieDetails(series.bare);
   expect(bare[0].trim()).not.toBe('');

@@ -27,24 +27,17 @@
  */
 
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, TouchableOpacity} from 'react-native';
-import {Icon} from './Icon';
-import {CommonStyles} from '../styles/CommonStyles';
+import {HeaderButton, IconButton} from './IconButton';
 import SettingsManager from '../api/SettingsManager';
 
 export function PresentationToggle({gridMode, onPress, style}) {
   return (
-    <TouchableOpacity
+    <IconButton
+      icon={gridMode ? 'view-list-outline' : 'view-grid-outline'}
       onPress={onPress}
-      accessibilityRole="button"
       accessibilityLabel={gridMode ? 'Afficher en liste' : 'Afficher en grille'}
-      style={[styles.button, style]}>
-      <Icon
-        name={gridMode ? 'view-list' : 'view-grid-outline'}
-        size={25}
-        color={CommonStyles.iconStyle.color}
-      />
-    </TouchableOpacity>
+      style={style}
+    />
   );
 }
 
@@ -55,18 +48,10 @@ export function HeaderPresentationToggle() {
   );
   useEffect(() => SettingsManager.subscribeToGridMode(setGridMode), []);
   return (
-    <PresentationToggle
-      gridMode={gridMode}
+    <HeaderButton
+      icon={gridMode ? 'view-list-outline' : 'view-grid-outline'}
       onPress={() => SettingsManager.toggleAlbumGridMode()}
+      accessibilityLabel={gridMode ? 'Afficher en liste' : 'Afficher en grille'}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    width: 40,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

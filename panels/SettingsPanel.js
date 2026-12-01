@@ -26,192 +26,113 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { ButtonGroup } from 'react-native-elements';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Switch, View } from 'react-native';
 import SettingsManager from '../api/SettingsManager';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { BottomSheet } from '../components/BottomSheet';
-import { CommonStyles } from '../styles/CommonStyles';
+import { MenuCard, MenuRow, MenuSectionTitle, MenuSheet } from '../components/MenuSheet';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { getMenuTheme } from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
 
 
 const GridSizeKeys = ['small', 'medium', 'large'];
 const GridSizeLabels = ['Petites', 'Moyennes', 'Grandes'];
 
+// Réglages booléens, regroupés par section. 'key' est le nom de la variable globale sauvegardée.
+const Sections = [
+  {
+    title: 'Affichage',
+    withGridSize: true,
+    items: [
+      { key: 'retractableButtons', icon: 'gesture-tap-button', title: 'Boutons albums rétractables', subtitle: 'Masque les actions secondaires' },
+      { key: 'showBDovoreIds', icon: 'pound', title: 'Identifiants BDovore', subtitle: 'Affiche les ID dans les fiches' },
+    ],
+  },
+  {
+    title: 'Collection & données',
+    items: [
+      { key: 'autoSync', icon: 'sync', title: 'Synchronisation automatique', subtitle: 'Met à jour la collection à l\'ouverture' },
+      { key: 'imageOnWifi', icon: 'wifi', title: 'Images uniquement en Wi-Fi', subtitle: 'Économise les données mobiles' },
+      { key: 'confirmDeletion', icon: 'delete-alert-outline', title: 'Confirmer les suppressions', subtitle: 'Demande avant de retirer un album' },
+    ],
+  },
+  {
+    title: 'Avancé',
+    items: [
+      { key: 'showConnectionMessages', icon: 'lan-connect', title: 'Messages de connexion', subtitle: 'Signale les changements de réseau' },
+      { key: 'verbose', icon: 'bug-outline', title: 'Informations de débogage', subtitle: 'Affiche des messages techniques' },
+    ],
+  },
+];
+
+const AllKeys = Sections.flatMap(section => section.items.map(item => item.key));
+
+const readGlobals = () => Object.fromEntries(AllKeys.map(key => [key, !!global[key]]));
+
+
 function SettingsPanel({ isVisible, visibleSetter }) {
 
+  const theme = getMenuTheme();
+
   const [gridSize, setGridSize] = useState(() => SettingsManager.getAlbumGridSize());
+  const [values, setValues] = useState(readGlobals);
 
   useEffect(() => SettingsManager.subscribeToGridSize(setGridSize), []);
 
-  const onGridSizeChanged = index => {
-    SettingsManager.setAlbumGridSize(GridSizeKeys[index]);
+  useFocusEffect(useCallback(() => {
+    setValues(readGlobals());
+  }, []));
+
+  const onToggle = (key, value) => {
+    setValues(prev => ({ ...prev, [key]: value }));
+    Helpers.setAndSaveGlobal(key, value);
   };
-
-  const [autoSync, setAutoSync] = useState(global.autoSync);
-  const [confirmDeletion, setConfirmDeletion] = useState(global.confirmDeletion);
-  const [imageOnWifi, setImageOnWifi] = useState(global.imageOnWifi);
-  const [retractableButtons, setRetractableButtons] = useState(global.retractableButtons);
-  const [showBDovoreIds, setShowBDovoreIds] = useState(global.showBDovoreIds);
-  const [showConnectionMessages, setShowConnectionMessages] = useState(global.showConnectionMessages);
-  const [verbose, setVerbose] = useState(global.verbose);
-
-  useFocusEffect(() => {
-    setAutoSync(global.autoSync);
-    setConfirmDeletion(global.confirmDeletion);
-    setImageOnWifi(global.imageOnWifi);
-    setRetractableButtons(global.retractableButtons);
-    setShowBDovoreIds(global.showBDovoreIds);
-    setShowConnectionMessages(global.showConnectionMessages);
-    setVerbose(global.verbose);
-  });
-
-  const onSwitchImageOnWifi = (value) => {
-    setImageOnWifi(value);
-    Helpers.setAndSaveGlobal('imageOnWifi', value);
-  };
-
-  const onSwitchAutoSync = (value) => {
-    setAutoSync(value);
-    Helpers.setAndSaveGlobal('autoSync', value);
-  }
-
-  const onSwitchRetractableButtons = (value) => {
-    setRetractableButtons(value);
-    Helpers.setAndSaveGlobal('retractableButtons', value);
-  }
-
-  const onSwitchVerbose = (value) => {
-    setVerbose(value);
-    Helpers.setAndSaveGlobal('verbose', value);
-  };
-
-  const onSwitchBDovoreIds = (value) => {
-    setShowBDovoreIds(value);
-    Helpers.setAndSaveGlobal('showBDovoreIds', value);
-  }
-
-  const onSwitchConfirmDeletion = (value) => {
-    setConfirmDeletion(value);
-    Helpers.setAndSaveGlobal('confirmDeletion', value);
-  }
-
-  const onSwitchConnectionMessages = (value) => {
-    setShowConnectionMessages(value);
-    Helpers.setAndSaveGlobal('showConnectionMessages', value);
-  }
 
   return (
-    <BottomSheet isVisible={isVisible} visibleSetter={visibleSetter} containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[CommonStyles.modalViewStyle, { height: '80%', paddingTop: 10, paddingBottom: 20, marginBottom: -10 }]}>
-
-        {Helpers.renderAnchor()}
-
-        {/* The size choice gets its own line, so that its labels are never wrapped */}
-        <View style={{ width: '80%', paddingVertical: 10, marginHorizontal: 10 }}>
-          <Text style={CommonStyles.defaultText}>Taille des vignettes en grille</Text>
-          <ButtonGroup
-            onPress={onGridSizeChanged}
-            selectedIndex={GridSizeKeys.indexOf(gridSize)}
-            buttons={GridSizeLabels}
-            containerStyle={[{ marginLeft: 0, marginRight: 0, marginTop: 8, height: 30 }, CommonStyles.buttonGroupContainerStyle]}
-            buttonStyle={CommonStyles.buttonGroupButtonStyle}
-            selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
-            innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
-            textStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
-            selectedTextStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
-          />
+    <MenuSheet isVisible={isVisible} visibleSetter={visibleSetter} title='Paramètres'>
+      {Sections.map(section =>
+        <View key={section.title}>
+          <MenuSectionTitle title={section.title} />
+          <MenuCard>
+            {section.withGridSize ?
+              <View>
+                <MenuRow icon='view-grid-outline' title='Taille des vignettes en grille' isLast />
+                <SegmentedControl
+                  style={styles.gridSize}
+                  segments={GridSizeLabels}
+                  selectedIndex={GridSizeKeys.indexOf(gridSize)}
+                  onPress={index => SettingsManager.setAlbumGridSize(GridSizeKeys[index])} />
+                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.separator, marginLeft: 58 }} />
+              </View> : null}
+            {section.items.map((item, index) =>
+              <MenuRow key={item.key}
+                icon={item.icon}
+                iconActive={values[item.key]}
+                title={item.title}
+                subtitle={item.subtitle}
+                isLast={index === section.items.length - 1}
+                onPress={() => onToggle(item.key, !values[item.key])}
+                right={
+                  <Switch
+                    value={values[item.key]}
+                    onValueChange={value => onToggle(item.key, value)}
+                    thumbColor='white'
+                    ios_backgroundColor={theme.switchOff}
+                    trackColor={{ false: theme.switchOff, true: theme.accent }} />} />)}
+          </MenuCard>
         </View>
-
-        <View style={{
-           flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-           borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor }}>
-          <Text style={CommonStyles.defaultText}>Images uniquement en Wifi</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={imageOnWifi} onValueChange={onSwitchImageOnWifi}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <View style={{
-          flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-          borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <Text style={CommonStyles.defaultText}>Synchronisation automatique</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={autoSync} onValueChange={onSwitchAutoSync}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <View style={{
-          flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-          borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <Text style={CommonStyles.defaultText}>Boutons albums retractables</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={retractableButtons} onValueChange={onSwitchRetractableButtons}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <View style={{
-          flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-          borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <Text style={CommonStyles.defaultText}>Informations de débogage</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={verbose} onValueChange={onSwitchVerbose}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <View style={{
-          flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-          borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <Text style={CommonStyles.defaultText}>Afficher les identifiants BDovore</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={showBDovoreIds} onValueChange={onSwitchBDovoreIds}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <View style={{
-          flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-          borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <Text style={CommonStyles.defaultText}>Confirmer les suppressions</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={confirmDeletion} onValueChange={onSwitchConfirmDeletion}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <View style={{
-          flexDirection: 'row', flex: 1, width: '80%', paddingVertical: 10, marginHorizontal: 10, justifyContent: 'space-between',
-          borderTopWidth: 1.0, borderTopColor: CommonStyles.separatorStyle.borderBottomColor
-        }}>
-          <Text style={CommonStyles.defaultText}>Afficher les messages de connexion</Text>
-          <View style={{ flex: 1 }}></View>
-          <Switch value={showConnectionMessages} onValueChange={onSwitchConnectionMessages}
-            style={{ marginTop: -5 }}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }} />
-        </View>
-
-        <Text style={[CommonStyles.linkText, CommonStyles.center, {marginTop: 20}]} onPress={() => visibleSetter(false)}>Fermer</Text>
-      </View>
-    </BottomSheet>
+      )}
+    </MenuSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  gridSize: {
+    marginHorizontal: 12,
+    marginBottom: 12,
+  },
+});
 
 export default SettingsPanel;

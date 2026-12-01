@@ -28,53 +28,73 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, Keyboard, Pressable,
-  SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+  SectionList, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Icon } from '../components/Icon';
+import { IconButton } from '../components/IconButton';
+import { SearchField } from '../components/SearchField';
+import { SectionHeader } from '../components/SectionHeader';
+import { SegmentedControl } from '../components/SegmentedControl';
 import * as API from '../api/APIManager';
 import { toDict } from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import { useCatalogue } from '../api/useCatalogue';
-import { bdovored, CommonStyles } from '../styles/CommonStyles';
+import { CommonStyles } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 
 const names = { ser: 'Séries', alb: 'Albums', aut: 'Auteurs' };
+const icons = { ser: 'bookshelf', alb: 'book-open-variant', aut: 'account-outline' };
 const details = {
   ser: ['Serie', 'id_serie', 1], alb: ['Album', 'id_tome', 2], aut: ['Auteur', 'id_auteur', 2],
 };
+const scopes = ['all', 'ser', 'alb', 'aut'];
+const scopeLabels = ['Tout', 'Séries', 'Albums', 'Auteurs'];
 
-function Button({ label, onPress, selected, disabled }) {
+// Rounded pill button: neutral, or filled with the accent color ('primary')
+function Button({ label, icon, onPress, primary, disabled }) {
+  const theme = getMenuTheme();
+  const color = primary ? 'white' : theme.accent;
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
-    accessibilityState={{ selected, disabled }} style={[styles.button, selected && styles.selected]}>
-    <Text style={[CommonStyles.defaultText, selected && styles.white]}>{label}</Text>
+    accessibilityState={{ disabled }}
+    style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.accent : theme.chip },
+      (pressed || disabled) && { opacity: 0.6 }]}>
+    {icon ? <Icon name={icon} size={16} color={color} /> : null}
+    <Text style={[styles.buttonText, { color }, icon && { marginLeft: 6 }]}>{label}</Text>
   </Pressable>;
 }
 
 function Cover({ row, large }) {
-  return <Image resizeMode="contain" style={large ? styles.largeCover : styles.cover}
+  return <Image resizeMode="cover" style={large ? styles.largeCover : styles.cover}
     source={{ uri: API.getAlbumCoverURL({ IMG_COUV: row.cover || 'default.png' }) }} />;
 }
 
 function SeriePreview({ serie, open }) {
+  const theme = getMenuTheme();
   const params = useMemo(() => ({ scope: 'alb', serie: serie.id }), [serie.id]);
   const { page, busy, error, load } = useCatalogue(params);
   const group = page?.groups.alb;
-  return <View style={[styles.preview, global.isDarkMode && styles.darkPreview]}>
-    <FlatList horizontal keyboardShouldPersistTaps="handled" data={group?.rows || []}
+  return <View style={[styles.preview, { backgroundColor: theme.chip }]}>
+    <FlatList horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" data={group?.rows || []}
       keyExtractor={row => String(row.id)} renderItem={({ item }) =>
         <Pressable accessibilityRole="button" onPress={() => open('alb', item)} style={styles.tile}>
           <Cover row={item} large />
-          <Text style={CommonStyles.defaultText} numberOfLines={2}>{item.number ? 'T. ' + item.number + ' · ' : ''}{item.label}</Text>
+          <Text style={[styles.tileText, { color: theme.text }]} numberOfLines={2}>
+            {item.number ? <Text style={styles.tileNumber}>{'T' + item.number + ' · '}</Text> : ''}{item.label}
+          </Text>
         </Pressable>}
       ListFooterComponent={group?.more && !busy ?
-        <Button label="Plus de tomes" onPress={() => load(group.rows.length)} /> : null} />
-    {busy && <ActivityIndicator />}
-    {!!error && <Button label="Réessayer les tomes" onPress={() => load(group?.rows.length || 0)} />}
-    <Button label="Voir la série" onPress={() => open('ser', serie)} />
+        <View style={styles.moreTomes}><Button label="Plus de tomes" icon="chevron-right" onPress={() => load(group.rows.length)} /></View> : null} />
+    {busy && <ActivityIndicator color={theme.accent} style={styles.spinner} />}
+    <View style={styles.previewActions}>
+      {!!error && <Button label="Réessayer les tomes" icon="refresh" onPress={() => load(group?.rows.length || 0)} />}
+      <Button primary label="Voir la série" icon="bookshelf" onPress={() => open('ser', serie)} />
+    </View>
   </View>;
 }
 
 function CatalogueList({ params, open }) {
+  const theme = getMenuTheme();
   const { page, busy, error, load } = useCatalogue(params);
   const [expanded, setExpanded] = useState(null);
   const sections = Object.entries(page?.groups || {}).filter(([, group]) => group.rows.length)
@@ -83,39 +103,60 @@ function CatalogueList({ params, open }) {
   return <SectionList sections={sections} keyboardShouldPersistTaps="handled" stickySectionHeadersEnabled={false}
     keyExtractor={item => String(item.id)} extraData={expanded}
     ListHeaderComponent={page?.sort === 'trending' && !params.q ?
-      <Text accessibilityRole="header" style={[CommonStyles.defaultText, styles.heading]}>Séries qui font l’actu</Text> :
-      page?.approximate ? <Text style={CommonStyles.defaultText}>Résultats proches de votre recherche</Text> : null}
+      <SectionHeader title="Séries qui font l’actu" icon="fire" /> :
+      page?.approximate ?
+        <View style={styles.notice}>
+          <Icon name="information-outline" size={16} color={theme.muted} />
+          <Text style={[styles.noticeText, { color: theme.muted }]}>Résultats proches de votre recherche</Text>
+        </View> : null}
     renderSectionHeader={({ section }) => params.scope === 'all' ?
-      <Text style={[CommonStyles.defaultText, styles.heading]}>{names[section.kind]}</Text> : null}
+      <SectionHeader title={names[section.kind]} icon={icons[section.kind]}
+        count={section.data.length + (section.more ? '+' : '')} /> : null}
     renderItem={({ item, section: { kind } }) => {
       const isSeries = kind === 'ser';
       const isOpen = isSeries && expanded === item.id;
       return <View>
-        <Pressable style={styles.row} accessibilityRole="button" accessibilityState={isSeries ? { expanded: isOpen } : {}}
+        <Pressable accessibilityRole="button" accessibilityState={isSeries ? { expanded: isOpen } : {}}
+          style={({ pressed }) => [styles.row, { borderBottomColor: theme.separator },
+            (pressed || isOpen) && { backgroundColor: theme.chip }]}
           onPress={() => {
             Keyboard.dismiss();
             if (isSeries) setExpanded(isOpen ? null : item.id);
             else open(kind, item);
           }}>
-          {kind !== 'aut' && <Cover row={item} />}
+          {kind !== 'aut' ? <Cover row={item} /> :
+            <View style={[styles.avatar, { backgroundColor: theme.activeChip }]}>
+              <Text style={[styles.avatarText, { color: theme.accent }]}>{(item.label || '?').trim().charAt(0).toUpperCase()}</Text>
+            </View>}
           <View style={styles.flex}>
-            <Text style={[CommonStyles.defaultText, styles.title]}>{item.label || 'Sans titre'}</Text>
-            {!!item.subtitle && <Text style={CommonStyles.defaultText}>{item.subtitle}{item.number ? ' · T. ' + item.number : ''}</Text>}
+            <Text style={[styles.title, { color: theme.text }]}>{item.label || 'Sans titre'}</Text>
+            {!!item.subtitle && <Text style={[styles.subtitle, { color: theme.muted }]} numberOfLines={1}>
+              {item.subtitle}{item.number ? ' · T' + item.number : ''}</Text>}
           </View>
-          <Text style={CommonStyles.defaultText}>{isOpen ? '⌄' : '›'}</Text>
+          <Icon name={isOpen ? 'chevron-up' : isSeries ? 'chevron-down' : 'chevron-right'} size={22}
+            color={isOpen ? theme.accent : theme.muted} />
         </Pressable>
         {isOpen && <SeriePreview serie={item} open={open} />}
       </View>;
     }}
     renderSectionFooter={({ section }) => section.more ?
-      <Button disabled={busy} label={'Afficher plus · ' + names[section.kind]}
-        onPress={() => load(section.data.length, section.kind)} /> : null}
-    ListEmptyComponent={!busy && !error ? <Text style={[CommonStyles.defaultText, styles.heading]}>Aucun résultat.</Text> : null}
-    ListFooterComponent={<View>
-      {busy && <ActivityIndicator style={styles.heading} />}
-      {!!error && <Text accessibilityRole="alert" style={CommonStyles.errorTextStyle}>{error}</Text>}
-      {!!error && !page && <Button label="Réessayer" onPress={() => load()} />}
-      {!!params.q && !busy && !error && <Button label="Proposer un ajout" onPress={() => API.addProposition(params.q)} />}
+      <View style={styles.footerButton}>
+        <Button disabled={busy} label={'Afficher plus · ' + names[section.kind]} icon="chevron-down"
+          onPress={() => load(section.data.length, section.kind)} />
+      </View> : null}
+    ListEmptyComponent={!busy && !error ?
+      <View style={styles.empty}>
+        <Icon name="magnify-close" size={40} color={theme.muted} />
+        <Text style={[styles.emptyText, { color: theme.muted }]}>Aucun résultat.</Text>
+      </View> : null}
+    ListFooterComponent={<View style={styles.listFooter}>
+      {busy && <ActivityIndicator color={theme.accent} style={styles.spinner} />}
+      {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: theme.accent }]}>{error}</Text>}
+      {!!error && !page && <Button label="Réessayer" icon="refresh" onPress={() => load()} />}
+      {!!params.q && !busy && !error && <>
+        <Text style={[styles.proposeText, { color: theme.muted }]}>Vous ne trouvez pas votre album ?</Text>
+        <Button label="Proposer un ajout" icon="book-plus-outline" onPress={() => API.addProposition(params.q)} />
+      </>}
     </View>} />;
 }
 
@@ -156,25 +197,27 @@ export default function SearchScreen({ navigation }) {
     }
   }
 
-  if (!online || global.forceOffline) return <View style={CommonStyles.screenStyle}>
-    <Text style={[CommonStyles.defaultText, styles.heading]}>Recherche indisponible hors connexion.</Text>
-    <Button label="Réessayer" onPress={refresh} />
-  </View>;
-  return <View style={CommonStyles.screenStyle}>
-    <View style={styles.toolbar}>
-      <TextInput value={text} onChangeText={setText} placeholder="Titre, auteur ou ISBN…"
-        accessibilityLabel="Rechercher dans le catalogue" placeholderTextColor="#888" maxLength={120}
-        autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={[CommonStyles.defaultText, styles.input]} />
-      {!!text && <Button label="Effacer" onPress={() => setText('')} />}
-      <Pressable style={styles.button} accessibilityLabel="Scanner un code-barres" accessibilityRole="button"
-        onPress={() => navigation.push('BarcodeScanner')}><Icon name="barcode-scan" size={30} color={CommonStyles.iconStyle.color} /></Pressable>
+  const theme = getMenuTheme();
+
+  if (!online || global.forceOffline) return <View style={[styles.offline, CommonStyles.screenStyle]}>
+    <View style={[styles.offlineIcon, { backgroundColor: theme.activeBg }]}>
+      <Icon name="wifi-off" size={36} color={theme.accent} />
     </View>
-    {!!query && <View style={[styles.toolbar, styles.typeBar]}>
-      <Button label="Tout" selected={scope === 'all'} onPress={() => setScope('all')} />
-      {Object.entries(names).map(([key, name]) =>
-        <Button key={key} label={name} selected={scope === key} onPress={() => setScope(key)} />)}
+    <Text style={[styles.offlineTitle, { color: theme.text }]}>Recherche indisponible hors connexion</Text>
+    <Button primary label="Réessayer" icon="refresh" onPress={refresh} />
+  </View>;
+  return <View style={[styles.flex, CommonStyles.screenStyle]}>
+    <View style={styles.toolbar}>
+      <SearchField value={text} onChangeText={setText} placeholder="Titre, auteur ou ISBN…"
+        accessibilityLabel="Rechercher dans le catalogue" maxLength={120} />
+      <IconButton icon="barcode-scan" accessibilityLabel="Scanner un code-barres"
+        onPress={() => navigation.push('BarcodeScanner')} />
+    </View>
+    {!!query && <View style={styles.typeBar}>
+      <SegmentedControl segments={scopeLabels} selectedIndex={scopes.indexOf(scope)}
+        onPress={index => setScope(scopes[index])} />
     </View>}
-    <View style={[styles.flex, styles.discovery, !!query && styles.hidden]}>
+    <View style={[styles.flex, !!query && styles.hidden]}>
       <CatalogueList key={JSON.stringify(browse)} params={browse} open={open} />
     </View>
     {!!query && <CatalogueList key={JSON.stringify(search)} params={search} open={open} />}
@@ -183,15 +226,35 @@ export default function SearchScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 }, hidden: { display: 'none' },
-  typeBar: { paddingVertical: 8 }, discovery: { paddingTop: 8 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
-  input: { flex: 1, minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: '#ad9f97', borderRadius: 8 },
-  button: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 6 },
-  selected: { backgroundColor: bdovored }, white: { color: 'white' },
-  heading: { padding: 10, fontWeight: '700' }, title: { fontWeight: '600' },
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#b7aaa1' },
-  cover: { width: 36, height: 48 }, largeCover: { width: 88, height: 118 },
-  preview: { padding: 8, backgroundColor: '#faf5ef' }, darkPreview: { backgroundColor: '#312b26' },
-  tile: { width: 96, marginRight: 8 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 6 },
+  typeBar: { paddingHorizontal: 8, paddingBottom: 6 },
+  button: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', minHeight: 36,
+    borderRadius: 18, paddingHorizontal: 14 },
+  buttonText: { fontSize: 14, fontWeight: '600' },
+  notice: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  noticeText: { fontSize: 13, marginLeft: 6 },
+  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth },
+  cover: { width: 40, height: 54, borderRadius: 4 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 17, fontWeight: '700' },
+  title: { fontSize: 15, fontWeight: '600' },
+  subtitle: { fontSize: 13, marginTop: 2 },
+  preview: { paddingVertical: 10, paddingLeft: 12 },
+  previewActions: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 10, paddingRight: 12 },
+  tile: { width: 96, marginRight: 10 },
+  largeCover: { width: 96, height: 130, borderRadius: 6 },
+  tileText: { fontSize: 12, marginTop: 4 },
+  tileNumber: { fontWeight: '700' },
+  moreTomes: { height: 130, justifyContent: 'center', paddingRight: 12 },
+  footerButton: { paddingVertical: 10 },
+  empty: { alignItems: 'center', paddingVertical: 40 },
+  emptyText: { fontSize: 14, marginTop: 8 },
+  listFooter: { paddingVertical: 16, alignItems: 'center' },
+  spinner: { marginVertical: 12 },
+  error: { fontSize: 14, textAlign: 'center', marginBottom: 10, paddingHorizontal: 16 },
+  proposeText: { fontSize: 13, marginBottom: 8 },
+  offline: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  offlineIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  offlineTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
 });

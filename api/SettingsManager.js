@@ -52,6 +52,7 @@ let globs = [
   ['showBDovoreIds',         false],
   ['showConnectionMessages', false],
   ['showExcludedAlbums',     true],
+  ['statGraphMode',          false],
   ['sponsorsList',           null],
   ['verbose',                false],
 ];

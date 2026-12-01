@@ -29,17 +29,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import * as Progress from 'react-native-progress';
-import { ButtonGroup } from 'react-native-elements';
-import { SearchBar } from 'react-native-elements';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { albumGridDetailCount, serieGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { PresentationToggle } from '../components/PresentationToggle';
+import { IconButton } from '../components/IconButton';
+import { SearchField } from '../components/SearchField';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { SerieItem } from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
@@ -239,25 +239,18 @@ function ToCompleteScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle} onLayout={onLayout}>
-      <View style={{ flexDirection: 'row' }}>
-        <ButtonGroup
+      <View style={CommonStyles.toolbarStyle}>
+        <SegmentedControl
+          style={{ flex: 1 }}
           onPress={onPressCollectionType}
           selectedIndex={collectionType}
-          buttons={[{
-            element: () => <Text style={CommonStyles.defaultText}>
-              {Helpers.pluralWord(global.isConnected ? filteredSeries.length : 0, 'série')}</Text>
-          }, {
-            element: () => <Text style={CommonStyles.defaultText}>
-              {Helpers.pluralWord(global.isConnected ? filteredAlbums.length : 0, 'album')}</Text>
-          }]}
-          containerStyle={[{ marginLeft: 8, flex: 1 }, CommonStyles.buttonGroupContainerStyle]}
-          buttonStyle={CommonStyles.buttonGroupButtonStyle}
-          selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
-          innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
+          segments={[
+            Helpers.pluralWord(global.isConnected ? filteredSeries.length : 0, 'série'),
+            Helpers.pluralWord(global.isConnected ? filteredAlbums.length : 0, 'album')]}
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {(!global.autoSync && (!global.collectionManquantsUpdated || albums.length == 0)) ?
-          <TouchableOpacity onPress={() => refreshDataIfNeeded(true)}><Icon name='refresh' size={25} style={{ marginTop: 6, marginRight: 10 }} /></TouchableOpacity> : null}
+          <IconButton icon='refresh' onPress={() => refreshDataIfNeeded(true)} accessibilityLabel='Synchroniser' /> : null}
       </View>
       <View style={{ marginLeft: 1 }}>
         {loading ? <Progress.Bar animated={false} progress={progressRate} width={null} color={CommonStyles.progressBarStyle.color} style={CommonStyles.progressBarStyle} /> : null}
@@ -301,29 +294,13 @@ function ToCompleteScreen({ route, navigation }) {
               onRefresh={fetchData} />}
             onScroll={onScrollEvent}
             ListHeaderComponent={
-              <SearchBar
-                placeholder={collectionType == 0 ? 'Rechercher dans les séries incomplètes...' : 'Rechercher dans les albums manquants...'}
-                onChangeText={onSearchChanged}
-                onCancel={() => { onSearchChanged(''); scrollToTop(); }}
-                onClear={() => { onSearchChanged(''); scrollToTop(); }}
-                value={keywords}
-                platform='ios'
-                autoCapitalize='none'
-                autoCorrect={false}
-                inputContainerStyle={[{ height: 30 }, CommonStyles.searchContainerStyle]}
-                containerStyle={[CommonStyles.screenStyle, { marginVertical: -8 }]}
-                inputStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
-                searchIcon={<Ionicons
-                                  name="search"
-                                  size={20}
-                                  color="#888"
-                                />}
-                clearIcon={keywords ? (
-                            <TouchableOpacity onPress={() => setKeywords('')}>
-                              <Ionicons name="close-circle" size={20} color="#888" />
-                            </TouchableOpacity>
-                          ) : null}
-                cancelButtonTitle='Annuler' />
+              <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+                <SearchField
+                  placeholder={collectionType == 0 ? 'Rechercher dans les séries incomplètes...' : 'Rechercher dans les albums manquants...'}
+                  onChangeText={onSearchChanged}
+                  onClear={() => { onSearchChanged(''); scrollToTop(); }}
+                  value={keywords} />
+              </View>
             }
           />)
         :

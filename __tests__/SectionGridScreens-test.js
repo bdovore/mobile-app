@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Dimensions, SectionList, Text} from 'react-native';
+import {Dimensions, SectionList} from 'react-native';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
 import SettingsManager from '../api/SettingsManager';
@@ -36,6 +36,7 @@ jest.mock('../components/SmallLoadingIndicator', () => ({
 jest.mock('../components/RatingStars', () => ({RatingStars: 'RatingStars'}));
 jest.mock('../components/SerieMarkers', () => ({SerieMarkers: 'SerieMarkers'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
+jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('react-native-elements', () => {
   const Item = props => require('react').createElement('ListItem', props, props.children);
@@ -164,8 +165,7 @@ describe('SerieScreen', () => {
     expect(rowAlbums(rows[0])).toEqual(rows[0].map(a => a.ID_TOME));
     // The section header still counts albums, not rows
     const header = list().props.renderSectionHeader({section: sections()[0]});
-    const title = React.Children.toArray(header.props.children)[0];
-    expect(title.props.children).toContain(String(albums.length));
+    expect(header.props.count).toBe(albums.length);
   });
 
   it('does not leave holes in the grid for hidden excluded albums', () => {
@@ -188,10 +188,15 @@ describe('SerieScreen', () => {
     setGridMode(true);
     renderSerie();
     const before = sections();
-    const synopsisLink = tree.root.findAll(
-      node => node.type === Text && node.props.children === 'Afficher le synopsis',
-    )[0];
-    act(() => synopsisLink.props.onPress());
+    // Re-render the screen with the same parameters
+    act(() =>
+      tree.update(
+        <SerieScreen
+          route={{params: {item: {ID_SERIE: 1, NOM_SERIE: 'Série 1', HISTOIRE_SERIE: 'Il était une fois'}}}}
+          navigation={navigation}
+        />,
+      ),
+    );
     expect(sections()).toBe(before);
   });
 
@@ -235,8 +240,8 @@ describe('AuteurScreen', () => {
   };
 
   const selectPresentation = index => {
-    const items = tree.root.findAll(node => node.type === 'ListItem' && node.props.onPress);
-    act(() => items[index].props.onPress());
+    const sheet = tree.root.findByType('OptionSheet');
+    act(() => sheet.props.onSelect(sheet.props.options[index].key));
   };
 
   beforeEach(() => {
@@ -285,15 +290,9 @@ describe('AuteurScreen', () => {
     setGridMode(true);
     renderAuthor();
     const before = sections();
-    // Opening the presentation panel re-renders the screen
-    act(() =>
-      tree.update(
-        <AuteurScreen
-          route={{params: {author: {ID_AUTEUR: 9, PSEUDO: 'Auteur'}, authorPresentationModeRequest: 1}}}
-          navigation={navigation}
-        />,
-      ),
-    );
+    // Opening the presentation panel (sort button of the first section header) re-renders the screen
+    const header = list().props.renderSectionHeader({section: sections()[0]});
+    act(() => header.props.right.props.onPress());
     expect(sections()).toBe(before);
   });
 });

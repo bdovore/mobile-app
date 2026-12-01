@@ -28,17 +28,17 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
-import { ButtonGroup } from 'react-native-elements';
-import { SearchBar } from 'react-native-elements';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { albumGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { PresentationToggle } from '../components/PresentationToggle';
+import { IconButton } from '../components/IconButton';
+import { SearchField } from '../components/SearchField';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles, red } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -246,27 +246,16 @@ function NewsScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <View style={{ flexDirection: 'row', marginBottom: 0 }}>
-        <ButtonGroup
+      <View style={CommonStyles.toolbarStyle}>
+        <SegmentedControl
+          style={{ flex: 1 }}
           onPress={onPressNewsMode}
           selectedIndex={newsMode}
-          buttons={[
-            { element: () => <Text style={CommonStyles.defaultText}>Mon actualité</Text> },
-            { element: () => <Text style={CommonStyles.defaultText}>Tendances</Text> },
-            { element: () => <Text style={CommonStyles.defaultText}>A paraître</Text> }]}
-          containerStyle={[{ flex: 1 }, CommonStyles.buttonGroupContainerStyle]}
-          buttonStyle={CommonStyles.buttonGroupButtonStyle}
-          selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
-          innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
+          segments={['Mon actualité', 'Tendances', 'À paraître']}
         />
         {newsMode == 0 || newsMode == 2 ?
-          <View style={{ flexDirection: 'row' }}>
-            <TouchableOpacity onPress={toggleAscendingSort}>
-              <Text style={[CommonStyles.defaultText, { marginLeft: 0, marginRight: 8, marginTop: 8 }]}>
-                <Icon name={ascendingSort ? 'sort-numeric-ascending' : 'sort-numeric-descending'} size={25} />
-              </Text>
-            </TouchableOpacity>
-          </View> : null}
+          <IconButton icon={ascendingSort ? 'sort-calendar-ascending' : 'sort-calendar-descending'}
+            onPress={toggleAscendingSort} accessibilityLabel='Inverser le tri' /> : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       <View style={{ flex: 1, marginLeft: 1 }} onLayout={onLayout}>
@@ -297,30 +286,13 @@ function NewsScreen({ route, navigation }) {
             getItemLayout={gridMode ? gridItemLayout : getItemLayout}
             onScroll={onScrollEvent}
             ListHeaderComponent={
-              <SearchBar
-                placeholder='Rechercher dans les albums...'
-                onChangeText={onSearchChanged}
-                onCancel={() => { onSearchChanged(''); scrollToTop(); }}
-                onClear={() => { onSearchChanged(''); scrollToTop(); }}
-                value={keywords}
-                platform='ios'
-                autoCapitalize='none'
-                autoCorrect={false}
-                inputContainerStyle={[{ height: 30 }, CommonStyles.searchContainerStyle]}
-                containerStyle={[CommonStyles.screenStyle, { marginVertical: -8 }]}
-                inputStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
-                searchIcon={<Ionicons
-                                                    name="search"
-                                                    size={20}
-                                                    color="#888"
-                                                  />}
-                clearIcon={keywords ? (
-                        <TouchableOpacity onPress={() => setKeywords('')}>
-                          <Ionicons name="close-circle" size={20} color="#888" />
-                        </TouchableOpacity>
-                      ) : null}
-
-                cancelButtonTitle='Annuler' />
+              <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+                <SearchField
+                  placeholder='Rechercher dans les albums...'
+                  onChangeText={onSearchChanged}
+                  onClear={() => { onSearchChanged(''); scrollToTop(); }}
+                  value={keywords} />
+              </View>
             } />
           :
           <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>

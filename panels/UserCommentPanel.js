@@ -27,12 +27,13 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Platform, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { BottomSheet } from '../components/BottomSheet';
-import { CommonStyles, windowHeight } from '../styles/CommonStyles';
+import { Icon } from '../components/Icon';
+import { MenuCard, MenuSheet } from '../components/MenuSheet';
+import { windowHeight } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { RatingStars } from '../components/RatingStars';
-import { SmallLoadingIndicator } from '../components/SmallLoadingIndicator';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
@@ -56,9 +57,12 @@ function MakeComment(album, comment, rate) {
 
 function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
 
+  const theme = getMenuTheme();
+
   const [comment, setComment] = useState('');
   const [errortext, setErrortext] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [hasExistingRating, setHasExistingRating] = useState(false);
+  const [loading, setLoading] = useState(null); // null, 'save' ou 'delete'
   const [rate, setRate] = useState(5);
 
   const tome = ((album.NUM_TOME > 0) ? 'T' + album.NUM_TOME + ' - ' : '') + album.TITRE_TOME;
@@ -66,33 +70,38 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
   useEffect(() => {
     let comment = '';
     let rate = 5;
+    let hasExisting = false;
     // Use the cached user rating for albums in collection,
     // otherwise look for it in the album comments
     const userRating = CollectionManager.getUserRating(album);
     if (userRating && userRating.note > 0) {
       comment = userRating.comment ?? '';
       rate = userRating.note;
+      hasExisting = true;
     } else {
       comments.forEach(entry => {
         if (entry.username == global.login) {
           comment = entry.COMMENT;
           rate = entry.NOTE;
+          hasExisting = true;
         }
       });
     }
     setComment(comment ?? '');
     setRate(rate / 2.);
+    setHasExistingRating(hasExisting);
+    setErrortext('');
   }, [isVisible]);
 
   const onSaveComment = () => {
-    setLoading(true);
+    setLoading('save');
     setErrortext('');
     APIManager.sendAlbumComment(album.ID_TOME, onCommentSaved, rate * 2., comment).then(() => { }).catch(() => { });
   }
 
   const onCommentSaved = (result) => {
     setErrortext(result.error);
-    setLoading(false);
+    setLoading(null);
     if (!result.error) {
       CollectionManager.setUserRating(album, rate * 2., comment);
       // Add the updated or new comment into the local/temporary copy of album comments
@@ -109,14 +118,14 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
   }
 
   const onDeleteComment = () => {
-    setLoading(true);
+    setLoading('delete');
     setErrortext('');
     APIManager.sendAlbumComment(album.ID_TOME, onDeleteCommentSaved, 0, '').then(() => { }).catch(() => { });
   }
 
   const onDeleteCommentSaved = (result) => {
     setErrortext(result.error);
-    setLoading(false);
+    setLoading(null);
     if (!result.error) {
       CollectionManager.setUserRating(album, 0, '');
       // Remove the user comment from the local/temporary copy of album comments
@@ -129,47 +138,115 @@ function UserCommentPanel({ album, comments, isVisible, visibleSetter }) {
   }
 
   return (
-    <BottomSheet isVisible={isVisible} visibleSetter={visibleSetter} containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[CommonStyles.modalViewStyle, { paddingTop: 10, marginBottom: -10, height: Platform.OS == 'ios' ? windowHeight * 0.95 : null }]}>
+    <MenuSheet
+      isVisible={isVisible}
+      visibleSetter={visibleSetter}
+      title={hasExistingRating ? 'Modifier mon avis' : 'Donner mon avis'}
+      subtitle={tome}
+      style={Platform.OS == 'ios' ? { minHeight: windowHeight * 0.95 } : null}>
 
-        {Helpers.renderAnchor()}
-
-        <View style={{ marginTop: 10, marginBottom: 10, width: '80%' }}>
-          <View style={{ margin: 0, alignItems: 'center' }}>
-            <Text style={[CommonStyles.defaultText, CommonStyles.bold, CommonStyles.largerText, { textAlign: 'center' }]}>{tome}</Text>
-            <View style={{ marginVertical: 10 }}>
-              <RatingStars note={rate} editable={true} callback={setRate} showRate />
-            </View>
-            <TextInput
-              multiline={true}
-              placeholder='Entrez votre commentaire ici'
-              numberOfLines={10}
-              editable
-              textContentType='none'
-              autoCapitalize='sentences'
-              style={[CommonStyles.commentsTextInputStyle, { flex: 0, width: '100%', margin: 0, height: 200 }]}
-              onChangeText={(comment) => setComment(comment)}
-              value={comment}
-              autoFocus={true}
-            />
-
-            <View style={{ flexDirection: 'row', marginVertical: 15 }}>
-              <Text style={CommonStyles.linkText} onPress={onDeleteComment}>Supprimer</Text>
-              <View style={{ width: '30%' }}></View>
-              <Text style={CommonStyles.linkText} onPress={onSaveComment}>Enregistrer</Text>
-            </View>
-
-          </View>
-          {loading ? <SmallLoadingIndicator /> : null}
-          {errortext ? (
-            <Text style={CommonStyles.errorTextStyle}>
-              {errortext}
-            </Text>
-          ) : null}
+      <MenuCard style={styles.card}>
+        <Text style={[styles.label, { color: theme.muted }]}>VOTRE NOTE</Text>
+        <View style={styles.rating}>
+          <RatingStars note={rate} editable={true} callback={setRate} showRate tintColor={theme.card} imageSize={28} />
         </View>
-      </View>
-    </BottomSheet>
+      </MenuCard>
+
+      <MenuCard style={styles.card}>
+        <Text style={[styles.label, { color: theme.muted }]}>VOTRE COMMENTAIRE</Text>
+        <TextInput
+          multiline={true}
+          placeholder={'Qu\'avez-vous pensé de cet album ?'}
+          placeholderTextColor={theme.muted}
+          numberOfLines={10}
+          editable
+          textContentType='none'
+          autoCapitalize='sentences'
+          style={[styles.input, { color: theme.text, backgroundColor: theme.chip }]}
+          onChangeText={(comment) => setComment(comment)}
+          value={comment}
+          autoFocus={true}
+        />
+      </MenuCard>
+
+      {errortext ? (
+        <View style={styles.error}>
+          <Icon name='alert-circle-outline' size={18} color={theme.accent} />
+          <Text style={[styles.errorText, { color: theme.accent }]}>{errortext}</Text>
+        </View>
+      ) : null}
+
+      <Pressable onPress={onSaveComment} disabled={!!loading}
+        style={({ pressed }) => [styles.button, { backgroundColor: theme.accent }, (pressed || loading) && { opacity: 0.7 }]}>
+        {loading == 'save' ?
+          <ActivityIndicator color='white' /> :
+          <>
+            <Icon name='check' size={20} color='white' />
+            <Text style={[styles.buttonText, { color: 'white' }]}>Enregistrer</Text>
+          </>}
+      </Pressable>
+
+      {hasExistingRating ?
+        <Pressable onPress={onDeleteComment} disabled={!!loading}
+          style={({ pressed }) => [styles.button, { backgroundColor: theme.chip }, (pressed || loading) && { opacity: 0.7 }]}>
+          {loading == 'delete' ?
+            <ActivityIndicator color={theme.accent} /> :
+            <>
+              <Icon name='delete-outline' size={20} color={theme.accent} />
+              <Text style={[styles.buttonText, { color: theme.accent }]}>Supprimer mon avis</Text>
+            </>}
+        </Pressable> : null}
+
+    </MenuSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  card: {
+    padding: 12,
+    marginTop: 12,
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+  },
+  rating: {
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  input: {
+    height: 160,
+    marginTop: 8,
+    padding: 12,
+    borderRadius: 12,
+    fontSize: 15,
+    textAlignVertical: 'top',
+  },
+  error: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    marginHorizontal: 4,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    marginLeft: 6,
+  },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 48,
+    borderRadius: 14,
+    marginTop: 12,
+  },
+  buttonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+});
 
 export default UserCommentPanel;

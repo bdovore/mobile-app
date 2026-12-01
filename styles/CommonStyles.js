@@ -58,6 +58,7 @@ export function rebuildSheet() {
     $bg: global.isDarkMode ? bdovordarkgray : 'white',
     $blue: global.isDarkMode ? 'lightblue' : 'blue',
     $textcolor: global.isDarkMode ? 'white' : 'black',
+    $mutedcolor: global.isDarkMode ? bdovorgray : '#6e6e6e',
     $sectioncolor: global.isDarkMode ? bdovorlightred : bdovored, //global.isDarkMode ? '#333' : '#ddd',
     $red: global.isDarkMode ? bdovorlightred : bdovored,
     $buttongroupcolor: global.isDarkMode ? '#333' : '#eee',
@@ -174,31 +175,6 @@ export let CommonStyles = EStyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
   },
-  sectionStyle: {
-    backgroundColor: '$sectioncolor',
-    color: '$textcolor',
-    width: '100%',
-    textAlignVertical: 'center',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-  },
-  sectionTextStyle: {
-    paddingLeft: 10,
-    textAlignVertical: 'center',
-    color: 'white', //$textcolor',
-    fontSize: '1.0rem',
-    textShadowRadius: 0.5,
-    textShadowOffset: { width: 0.5, height: 0.5 },
-    ...Platform.select({
-      ios: { fontWeight: '300' }, android: { fontFamily: 'sans-serif-light' }, default: {}})
-  },
-  sectionAlbumStyle: {
-    backgroundColor: '$sectioncolor',
-    color: '$textcolor',
-    width: '100%',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-  },
   albumEditionButtonStyle: {
     backgroundColor: 'lightgrey',
     borderColor: '$textcolor',
@@ -231,8 +207,8 @@ export let CommonStyles = EStyleSheet.create({
   markerStyle: {
     alignItems: 'center',
     alignContent: 'center',
-    paddingLeft: 13,
-    paddingRight: 0,
+    minWidth: 44,
+    marginHorizontal: 2,
     paddingVertical: 8,
     zIndex: 2,
   },
@@ -252,8 +228,17 @@ export let CommonStyles = EStyleSheet.create({
     width: 32,
     height: 32,
   },
+  markerChipStyle: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   markerTextStyle: {
-    fontSize: 9,
+    fontSize: 9.5,
+    marginTop: 3,
   },
   markIconEnabled: {
     color: 'green',
@@ -329,33 +314,6 @@ export let CommonStyles = EStyleSheet.create({
   bottomSheetContainerStyle: {
     backgroundColor: 'rgba(0.5, 0.25, 0, 0.2)',
   },
-  bottomSheetTitleStyle: {
-    backgroundColor: '$bg',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-    color: '$textcolor',
-    alignSelf: 'center',
-  },
-  bottomSheetItemContainerStyle: {
-    backgroundColor: '$bg',
-    alignSelf: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: '$buttongroupcolor',
-  },
-  bottomSheetSelectedItemContainerStyle: {
-    backgroundColor: '$red',
-    alignSelf: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: '$buttongroupcolor',
-  },
-  bottomSheetItemTextStyle: {
-    color: '$red',
-    alignSelf: 'center',
-  },
-  bottomSheetSelectedItemTextStyle: {
-    color: '$bg',
-    alignSelf: 'center',
-  },
   bottomSheetNotchStyle: {
     backgroundColor: 'lightgrey',
     borderBottomColor: 'lightgrey',
@@ -366,41 +324,21 @@ export let CommonStyles = EStyleSheet.create({
     width: 40,
   },
 
-   // Burger menu
-  burgerModalStyle: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    marginBottom: 0,
-    backgroundColor: 'transparent'
-  },
-
-  burgerItemStyle: {
+  //***************
+  // Toolbars (sélecteur + boutons en haut des listes, recherche en tête de liste)
+  toolbarStyle: {
     flexDirection: 'row',
-    flex: 1,
-    marginVertical: 5,
-    paddingHorizontal: 15,
-    marginHorizontal: 0,
-    justifyContent: 'space-between',
-    backgroundColor: '$bg',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 8,
   },
-
-  burgerTitleStyle: {
-    marginLeft: 15,
-    color: 'grey',
-    textAlignVertical: 'center'
-  },
-
-  burgerScrollViewStyle: {
+  listSearchHeaderStyle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    gap: 8,
     backgroundColor: '$bg',
-    position: 'absolute',
-    paddingVertical: 15,
-    bottom: 55,
-    right: -15,
-    flex: 1,
-    flexDirection: 'column-reverse',
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'gray',
-    borderRadius: 5
   },
 
   //***************

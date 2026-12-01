@@ -27,21 +27,21 @@
  */
 
 import React, { useCallback, useState, useEffect } from 'react';
-import { ActivityIndicator, FlatList, Linking, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, FlatList, Image, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Button, ListItem } from 'react-native-elements';
 
 import { AchatSponsorIcon } from '../components/AchatSponsorIcon';
 import { AlbumMarkers } from '../components/AlbumMarkers';
-import { BottomSheet } from '../components/BottomSheet';
+import { OptionSheet } from '../components/MenuSheet';
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
 import { Icon } from '../components/Icon';
-import { RatingStars } from '../components/RatingStars';
+import { getMenuTheme } from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
 import UserCommentPanel from '../panels/UserCommentPanel';
 
@@ -53,6 +53,26 @@ const sBits = {
   'purchaseDate' : 8,
   'price' : 16,
 };
+
+// Icons of the author role badges of the "Infos Album" section
+const AUTHOR_ROLE_ICONS = {
+  'scenario': 'notebook-edit-outline',
+  'dessin': 'draw',
+  'couleurs': 'palette-outline',
+};
+
+// Tile of the "Infos Album" section: icon, value in bold and caption below
+function DetailTile({ icon, caption, children, theme, accent = false }) {
+  const color = accent ? theme.accent : theme.text;
+  return (
+    <View style={[styles.tile, { backgroundColor: accent ? theme.activeBg : theme.chip }]}>
+      <Icon name={icon} size={18} color={accent ? theme.accent : theme.muted} />
+      <View style={styles.tileText}>
+        <Text style={[styles.tileValue, { color }]} numberOfLines={2}>{children}</Text>
+        <Text style={[styles.tileCaption, { color: accent ? theme.accent : theme.muted }]} numberOfLines={1}>{caption}</Text>
+      </View>
+    </View>);
+}
 
 function AlbumScreen({ route, navigation }) {
 
@@ -70,7 +90,6 @@ function AlbumScreen({ route, navigation }) {
   const [errortext, setErrortext] = useState('');
   const [isAlbumInCollection, setIsAlbumInCollection] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showAllAuthors, setShowAllAuthors] = useState(false);
   const [showComment, setShowComment] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showEditionsChooser, setShowEditionsChooser] = useState(false);
@@ -192,12 +211,6 @@ function AlbumScreen({ route, navigation }) {
     }
   }
 
-  const getAuthorsLabel = () => {
-    let authors = Helpers.getAuthors(album);
-    let len = authors.length;
-    if (len == 1 && authors.name == 'Collectif') len++;
-    return Helpers.pluralize(len, 'Auteur')
-  }
 
   const onPressAuteur = (auteur) => {
     if (auteur != 'Collectif' && global.isConnected) {
@@ -324,31 +337,72 @@ function AlbumScreen({ route, navigation }) {
       </View>
     </TouchableOpacity>), []);
 
-  const renderAuthors = () => {
-
-    const authors = Helpers.getAuthors(album);
-    const nbOfAuthors = authors.length;
-    if (!showAllAuthors && nbOfAuthors > 6) {
-      return (
-        <Text style={CommonStyles.defaultText}>{getAuthorsLabel()} :{' '}
-          <Text onPress={() => setShowAllAuthors(true)} style={CommonStyles.linkText}>Collectif</Text>
-        </Text>);
-    }
+  const renderAuthorRows = () => {
+    const groups = Helpers.getAlbumAuthorsByRole(album);
+    if (groups.length == 0) { return null; }
     return (
-      <Text style={CommonStyles.defaultText}>{getAuthorsLabel()} :{' '}
-        {nbOfAuthors > 6 ? <Text onPress={() => setShowAllAuthors(false)} style={CommonStyles.linkText}>Collectif : </Text> : null}
-        {Helpers.getAuthors(album).map((auteur, index, array) => {
-          if (auteur.name == 'Collectif') {
-            return nbOfAuthors == 1 ? <Text key={index * 2} style={CommonStyles.defaultText}>{auteur.name}{index != (array.length - 1) ? ' / ' : ''}</Text> : null;
-          }
-          return (
-            <Text key={index * 2 + 1} style={CommonStyles.defaultText}>
-              <Text onPress={() => onPressAuteur(auteur)} style={global.isConnected ? CommonStyles.linkText : CommonStyles.defaultText}>{Helpers.reverseAuteurName(auteur.name)}</Text>
-              {index != (array.length - 1) ? ' / ' : ''}
-            </Text>)
-        })}
-      </Text>
-    )
+      <View style={styles.authors}>
+        {groups.map(({ label, roles, authors }) => (
+          <View key={label} style={styles.authorRow}>
+            <Text style={[styles.authorNames, { color: theme.text }]}>
+              {authors.map((auteur, index) => (
+                <Text key={index}>
+                  {index > 0 ? ', ' : ''}
+                  {Helpers.isPlaceholderAuthor(auteur.name) ?
+                    <Text style={{ color: theme.muted, fontStyle: 'italic' }}>{auteur.name}</Text> :
+                    <Text onPress={() => onPressAuteur(auteur)}>{Helpers.reverseAuteurName(auteur.name)}</Text>}
+                </Text>))}
+            </Text>
+            <View style={styles.authorRole}>
+              {roles.map(role => <Icon key={role} name={AUTHOR_ROLE_ICONS[role]} size={13} color={theme.accent} />)}
+              <Text style={[styles.authorRoleText, { color: theme.muted }]}>{label}</Text>
+            </View>
+          </View>))}
+      </View>);
+  }
+
+  const renderDetails = () => {
+    const parution = Helpers.getDateParutionAlbum(album);
+    const parutionIso = album.DTE_PARUTION ?? album.DATE_PARUTION_EDITION;
+    const isUpcoming = !!parutionIso && parutionIso > Helpers.getNowDateString().substring(0, 10);
+    const ean = album.EAN_EDITION ? 'EAN ' + album.EAN_EDITION : album.ISBN_EDITION ? 'ISBN ' + album.ISBN_EDITION : null;
+    const hasCollection = album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>';
+    return (
+      <View style={styles.details}>
+        <View style={styles.tiles}>
+          {album.NOM_EDITION ?
+            <DetailTile icon='domain' caption='Édition' theme={theme}>
+              {album.NOM_EDITION}
+            </DetailTile> : null}
+          {parution ?
+            <DetailTile icon={isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'} caption={isUpcoming ? 'À paraître' : 'Parution'}
+              theme={theme} accent={isUpcoming}>
+              {parution}
+            </DetailTile> : null}
+          {parseFloat(album.PRIX_BDNET) > 0 ?
+            <DetailTile icon='tag-outline' caption='Prix constaté' theme={theme}>
+              {Helpers.priceToString(album.PRIX_BDNET)} €
+            </DetailTile> : null}
+          {album.DATE_AJOUT ?
+            <DetailTile icon='calendar-plus' caption='Dans ma collection' theme={theme}>
+              {Helpers.dateToString(album.DATE_AJOUT)}
+            </DetailTile> : null}
+        </View>
+
+        {hasCollection || album.COMMENT_EDITION ?
+          <View style={styles.tags}>
+            {hasCollection ?
+              <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>Collection {album.NOM_COLLECTION}</Text> : null}
+            {album.COMMENT_EDITION ?
+              <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{album.COMMENT_EDITION}</Text> : null}
+          </View> : null}
+
+        {ean || global.showBDovoreIds ?
+          <Text selectable style={[styles.identifiers, { color: theme.muted }]}>
+            {[ean, global.showBDovoreIds ? 'ID-BDovore ' + album.ID_TOME + ' · série ' + album.ID_SERIE + ' · édition ' + album.ID_EDITION : null]
+              .filter(Boolean).join('   ·   ')}
+          </Text> : null}
+      </View>);
   }
 
   const onShowAlbumImage = () => {
@@ -379,10 +433,14 @@ function AlbumScreen({ route, navigation }) {
     }
   }
 
-  const getTomeNumber = () => {
+  const theme = getMenuTheme();
+  // The blurred cover background needs the cover to be downloadable
+  const canShowCoverBackground = global.isConnected && !(global.imageOnWifi && !SettingsManager.isWifiConnected());
+
+  const getTomeLabel = () => {
     const serie = CollectionManager.getSerieInCollection(album.ID_SERIE);
     const nbTomes = (serie && serie.NB_TOME) ? serie.NB_TOME : 0;
-    return <Text style={CommonStyles.defaultText}>Tome : {album.NUM_TOME}{nbTomes ? ' / ' + nbTomes : ''}</Text>
+    return 'Tome ' + album.NUM_TOME + (nbTomes ? ' / ' + nbTomes : '');
   }
 
   const onRefresh = () => {
@@ -409,41 +467,49 @@ function AlbumScreen({ route, navigation }) {
     <View style={CommonStyles.screenStyle}>
       <ScrollView style={{ margin: 0 }}>
 
-        <View style={{ margin: 10, alignItems: 'center' }}>
-          <TouchableOpacity onPress={onShowAlbumImage}>
+        {/* Header: cover over a blurred copy of itself, title, ratings and comment actions */}
+        <View style={styles.hero}>
+          {canShowCoverBackground ?
+            <Image source={{ uri: APIManager.getAlbumCoverURL(album) }} blurRadius={25} style={StyleSheet.absoluteFill} /> : null}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.screen, opacity: canShowCoverBackground ? 0.72 : 1 }]} />
+          <TouchableOpacity onPress={onShowAlbumImage} style={styles.heroCover}>
             <CoverImage item={album} category={1} style={CommonStyles.fullAlbumImageStyle} />
           </TouchableOpacity>
+          <Text style={[styles.heroTitle, { color: theme.text }]}>{tome}</Text>
+
+          {/* Rating, comments and own rating on a single line */}
+          <View style={styles.heroPills}>
+            {album.MOYENNE_NOTE_TOME ?
+              <View style={[styles.heroPill, { backgroundColor: theme.chip }]}>
+                <Icon name='star' size={16} color={CommonStyles.ratingStarColor.color} />
+                <Text style={[styles.heroPillValue, { color: theme.text }]}>{(parseFloat(album.MOYENNE_NOTE_TOME) / 2).toFixed(1)}</Text>
+                {album.NB_NOTE_TOME > 0 ?
+                  <Text style={[styles.heroPillCaption, { color: theme.muted }]}>({album.NB_NOTE_TOME})</Text> : null}
+              </View> : null}
+            {filteredComments().length > 0 ?
+              <TouchableOpacity onPress={onShowComments} style={[styles.heroPill, { backgroundColor: theme.chip }]}>
+                <Icon name='comment-text-multiple-outline' size={16} color={theme.text} />
+                <Text style={[styles.heroPillValue, { color: theme.text }]}>{filteredComments().length} avis</Text>
+              </TouchableOpacity> : null}
+            {isAlbumInCollection && global.isConnected ?
+              <TouchableOpacity onPress={() => setShowUserComment(true)}
+                style={[styles.heroPill, { backgroundColor: getUserRating() != null ? theme.activeBg : theme.accent }]}>
+                {getUserRating() != null ?
+                  <>
+                    <Icon name='star' size={16} color={theme.accent} />
+                    <Text style={[styles.heroPillValue, { color: theme.accent }]}>{(getUserRating() / 2).toFixed(1)}</Text>
+                    <Text style={[styles.heroPillCaption, { color: theme.accent }]}>ma note</Text>
+                    <Icon name='pencil-outline' size={14} color={theme.accent} style={{ marginLeft: 6 }} />
+                  </> :
+                  <>
+                    <Icon name='star-plus-outline' size={16} color='white' />
+                    <Text style={[styles.heroPillValue, { color: 'white' }]}>Noter</Text>
+                  </>}
+              </TouchableOpacity> : null}
+          </View>
         </View>
 
-        <View style={{ margin: 0, alignItems: 'center' }}>
-          <Text style={[CommonStyles.bold, CommonStyles.defaultText, { fontWeight: 'bold', textAlign: 'center' }]}>{tome}</Text>
-          {album.MOYENNE_NOTE_TOME ?
-            <View style={{ marginTop: 10 }}>
-              <RatingStars note={album.MOYENNE_NOTE_TOME} nbNotes={album.NB_NOTE_TOME} showRate />
-              {getUserRating() != null ?
-                <View style={{ flexDirection: 'row', marginTop: 5 }}>
-                  <RatingStars note={getUserRating()} showRate starColor={global.isDarkMode ? bdovorlightred : bdovored}/>
-                  <Text style={[CommonStyles.defaultText, CommonStyles.evenSmallerText, { marginLeft: 5 }]}>Ma note</Text>
-                </View>
-                : null}
-            </View> : null}
-
-          {filteredComments().length > 0 || isAlbumInCollection && global.isConnected ?
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexGrow: 1, marginTop: 10 }}>
-              {filteredComments().length > 0 ?
-                <Text style={[CommonStyles.linkText, { marginHorizontal: 10 }]}
-                  onPress={onShowComments}>
-                  Lire les avis
-                </Text> : null}
-              {isAlbumInCollection && global.isConnected ?
-                <Text style={[CommonStyles.linkText, { marginHorizontal: 10 }]}
-                  onPress={() => setShowUserComment(true)}>
-                  Noter cet album
-                </Text> : null}
-            </View> : null}
-        </View>
-
-        <CollapsableSection sectionName='Collection'>
+        <CollapsableSection sectionName='Collection' icon='bookshelf'>
           <View flexDirection='row' style={{ justifyContent: 'space-between', alignItems: 'center', flex: 1 }}>
 
             <AlbumMarkers style={{ flex: 0, width: '100%', marginBottom: -10 }}
@@ -587,56 +653,59 @@ function AlbumScreen({ route, navigation }) {
             : null}
         </CollapsableSection>
 
-        <CollapsableSection sectionName='Infos Album'>
-          <Text style={[CommonStyles.largerText, CommonStyles.defaultText, dontShowSerieScreen ? null : CommonStyles.linkText]}
-            onPress={dontShowSerieScreen ? () => { } : onShowSerieScreen}>{album.NOM_SERIE}</Text>
-          {album.NUM_TOME > 0 && getTomeNumber()}
-          {renderAuthors()}
-          <Text style={CommonStyles.defaultText}>Genre : {album.NOM_GENRE} {Helpers.isAlbumBW(album) ? ' - N&B' : ''}</Text>
-          <View style={{ flexDirection: 'row' }}>
-            <Text style={CommonStyles.defaultText}>Edition{Helpers.plural(albumEditionsData.length, 'Edition')} : </Text>
-            <TouchableOpacity
-              onPress={onShowEditionsChooser}
-              title="Editions">
-              {albumEditionsData.length > 1 ?
-                <Text style={CommonStyles.albumEditionButtonStyle}>
-                  {' '}{album.NOM_EDITION} <Icon name={showEditionsChooser ? 'menu-up' : 'menu-down'} size={16} color={CommonStyles.markerIconStyle} />{' '}
-                </Text> : <Text style={CommonStyles.defaultText}>{album.NOM_EDITION}</Text>}
+        <CollapsableSection sectionName='Infos Album' icon='information-outline'>
+          {/* Header: serie with tome, genre and N&B tags */}
+          <TouchableOpacity disabled={!!dontShowSerieScreen} onPress={onShowSerieScreen} style={styles.serieRow}>
+            <Text style={[styles.serieName, { color: dontShowSerieScreen ? theme.text : theme.accent }]}>{album.NOM_SERIE}</Text>
+            {dontShowSerieScreen ? null : <Icon name='chevron-right' size={20} color={theme.accent} />}
+          </TouchableOpacity>
+          <View style={styles.tags}>
+            {album.NUM_TOME > 0 ? <Text style={[styles.tag, styles.tagStrong, { backgroundColor: theme.chip, color: theme.text }]}>{getTomeLabel()}</Text> : null}
+            {album.NOM_GENRE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{album.NOM_GENRE}</Text> : null}
+            {Helpers.isAlbumBW(album) ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>N&B</Text> : null}
+            {albumEditionsData.length > 1 ?
+              <TouchableOpacity onPress={onShowEditionsChooser} style={[styles.chipButton, { backgroundColor: theme.activeBg }]}>
+                <Icon name='layers-outline' size={14} color={theme.accent} />
+                <Text style={[styles.chipButtonText, { color: theme.accent }]}>{albumEditionsData.length} éditions</Text>
+                <Icon name='chevron-down' size={16} color={theme.accent} />
+              </TouchableOpacity> : null}
+          </View>
+
+          {/* Authors: one line per role */}
+          {renderAuthorRows()}
+
+          {/* Edition details */}
+          {renderDetails()}
+
+          {/* Contribution actions */}
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={onSubmitChanges} title='Proposer une correction'
+              style={[styles.actionButton, { backgroundColor: theme.chip }]}>
+              <Icon name='comment-edit-outline' size={16} color={theme.accent} />
+              <Text style={[styles.actionText, { color: theme.accent }]}>Corriger</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onSubmitNewEdition} title='Proposer une nouvelle édition'
+              style={[styles.actionButton, { backgroundColor: theme.chip }]}>
+              <Icon name='comment-plus-outline' size={16} color={theme.accent} />
+              <Text style={[styles.actionText, { color: theme.accent }]}>Nouvelle édition</Text>
             </TouchableOpacity>
           </View>
-          {Helpers.getDateParutionAlbum(album) != '' ?
-            <Text style={CommonStyles.defaultText}>Date de parution : {Helpers.getDateParutionAlbum(album)}</Text>
-            : null}
-          {album.COMMENT_EDITION && <Text style={CommonStyles.defaultText}>Infos édition : {album.COMMENT_EDITION}</Text>}
-          {album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>' && <Text style={CommonStyles.defaultText}>Collection : {album.NOM_COLLECTION}</Text>}
-          {(album.PRIX_BDNET && parseInt(album.PRIX_BDNET > 0)) ? <Text style={CommonStyles.defaultText}>Prix constaté : {album.PRIX_BDNET}€</Text> : null}
-          {album.DATE_AJOUT && <Text style={CommonStyles.defaultText}>Date d'ajout : {Helpers.dateToString(album.DATE_AJOUT)}</Text>}
-          {album.EAN_EDITION && <Text style={[CommonStyles.defaultText, CommonStyles.smallerText]}>EAN : {album.EAN_EDITION}</Text>}
-          {!album.EAN_EDITION && album.ISBN_EDITION && <Text style={[CommonStyles.defaultText, CommonStyles.smallerText]}>ISBN : {album.ISBN_EDITION}</Text>}
-          {global.showBDovoreIds ? <Text style={[CommonStyles.defaultText, CommonStyles.smallerText]}>ID-BDovore - Album : {album.ID_TOME}, Série : {album.ID_SERIE}, Edition : {album.ID_EDITION}</Text> : null}
-          <TouchableOpacity name='Soumettre une modification' style={{position: 'absolute', bottom:0, right:10}}>
-            <Button onPress={onSubmitChanges} type="clear" icon={
-            <Icon name='comment-edit-outline' size={25} color={'lightgrey'} />} />
-          </TouchableOpacity>
-          <TouchableOpacity name='Ajouter nouvelle édition'  style={{ position: 'absolute', bottom: 0, right: 50 }}>
-            <Button onPress={onSubmitNewEdition} type="clear" icon={<Icon name='comment-plus-outline' size={25} color={'lightgrey'} />} />
-          </TouchableOpacity>
         </CollapsableSection>
 
         {album.HISTOIRE_TOME ?
-          <CollapsableSection sectionName='Synopsis'>
+          <CollapsableSection sectionName='Synopsis' icon='text-box-outline'>
             <Text style={[CommonStyles.defaultText, { textAlign: 'justify' }]}>
               {Helpers.removeHTMLTags(album.HISTOIRE_TOME)}
             </Text>
           </CollapsableSection> : null}
 
         {!global.hideSponsoredLinks && global.isConnected ?
-          <CollapsableSection sectionName='Acheter en ligne'>
+          <CollapsableSection sectionName='Acheter en ligne' icon='cart-outline'>
             <AchatSponsorIcon album={album} />
           </CollapsableSection> : null}
 
         {similAlbums.length > 0 ?
-          <CollapsableSection sectionName='A voir aussi'>
+          <CollapsableSection sectionName='À voir aussi' icon='lightbulb-on-outline'>
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -649,29 +718,17 @@ function AlbumScreen({ route, navigation }) {
           </CollapsableSection> : null}
 
         {/* Editions chooser */}
-        <BottomSheet
-          isVisible={showEditionsChooser}>
-          <ListItem key='0' containerStyle={CommonStyles.bottomSheetTitleStyle}>
-            <ListItem.Content>
-              <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Editions</ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-          {albumEditionsData.map((item, index) => (
-            <ListItem key={index + 1}
-              containerStyle={
-                (index == editionIndex ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle)}
-              onPress={() => {
-                onChooseEdition(index);
-              }}>
-              <ListItem.Content>
-                <ListItem.Title style={
-                  (index == editionIndex ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle)}>
-                  {item.NOM_EDITION}
-                </ListItem.Title>
-              </ListItem.Content>
-            </ListItem>
-          ))}
-        </BottomSheet>
+        <OptionSheet
+          isVisible={showEditionsChooser}
+          visibleSetter={setShowEditionsChooser}
+          title='Éditions'
+          options={albumEditionsData.map((item, index) => ({
+            key: index,
+            label: item.NOM_EDITION,
+            subtitle: [Helpers.getDateParutionAlbum(item), item.COMMENT_EDITION].filter(Boolean).join(' · ') || null,
+          }))}
+          selectedKey={editionIndex}
+          onSelect={onChooseEdition} />
 
       </ScrollView>
 
@@ -690,5 +747,161 @@ function AlbumScreen({ route, navigation }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: {
+    alignItems: 'center',
+    paddingTop: 16,
+    paddingBottom: 14,
+    paddingHorizontal: 12,
+    overflow: 'hidden',
+  },
+  heroCover: {
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  heroTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  heroPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+  },
+  heroPillValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  heroPillCaption: {
+    fontSize: 12,
+    marginLeft: 6,
+  },
+  serieRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+  },
+  serieName: {
+    flexShrink: 1,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 6,
+  },
+  tag: {
+    fontSize: 12,
+    fontWeight: '500',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  tagStrong: {
+    fontWeight: '700',
+  },
+  authors: {
+    marginTop: 12,
+  },
+  authorRow: {
+    paddingVertical: 4,
+  },
+  authorNames: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  authorRole: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginTop: 1,
+  },
+  authorRoleText: {
+    fontSize: 12,
+    marginLeft: 4,
+  },
+  details: {
+    marginTop: 12,
+  },
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  tile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexGrow: 1,
+    flexBasis: '45%',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  tileText: {
+    flex: 1,
+    marginLeft: 8,
+  },
+  tileValue: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  tileCaption: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  chipButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  chipButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginHorizontal: 4,
+  },
+  identifiers: {
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  actionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+});
 
 export default AlbumScreen;

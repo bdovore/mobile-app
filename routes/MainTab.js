@@ -27,14 +27,15 @@
  */
 
 import React, { useState } from 'react';
-import { Alert, Platform, Share, TouchableOpacity, Text, View, useColorScheme } from 'react-native';
+import { Alert, Platform, Pressable, Share, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { CommonActions, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
-import { TouchableWithoutFeedback } from 'react-native-gesture-handler';
+import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 
 import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
+import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import AlbumScreenBase from '../screens/AlbumScreen';
@@ -50,11 +51,11 @@ import BurgerMenuPanel from '../panels/BurgerMenuPanel';
 import NewsScreenBase from '../screens/NewsScreen';
 import SearchScreenBase from '../screens/SearchScreen';
 import { HeaderPresentationToggle } from '../components/PresentationToggle';
+import { HeaderButton } from '../components/IconButton';
 import SerieScreenBase from '../screens/SerieScreen';
 import CollectionStatScreenBase from '../screens/CollectionStatScreen';
 import ToCompleteScreenBase from '../screens/ToCompleteScreen';
 import WishlistScreenBase from '../screens/WishlistScreen';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { getAlbumScreenId, getAuteurScreenId, getSerieScreenId } from './ScreenIds';
 import { withScreenContainer } from '../components/ScreenContainer';
 
@@ -88,10 +89,7 @@ const SearchStack = createStackNavigator();
 const StatsStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
 
-const ShareIcon = () => (
-  Platform.OS == 'ios' ?
-    <Ionicons name='share-outline' size={25} color={CommonStyles.iconStyle.color} /> :
-    <Icon name='Ionicons/share-social-outline' size={25} color={CommonStyles.iconStyle.color} />);
+const ShareIconName = Platform.OS == 'ios' ? 'Ionicons/share-outline' : 'Ionicons/share-social-outline';
 
 const onShareCollectionPress = () => {
 
@@ -129,24 +127,9 @@ const onShareSeriePress = async (item) => {
   });
 }
 
-const onChangeAuthorPresentationMode = async (route, navigation) => {
-  if (!route || !navigation) {
-    return;
-  }
-
-  navigation.dispatch({
-    ...CommonActions.setParams({
-      authorPresentationModeRequest: Date.now()
-    }),
-    source: route.key,
-  });
-}
-
 const shareAlbumButton = (item) => {
   return (
-    <TouchableOpacity onPress={() => onShareAlbumPress(item)} style={{ margin: 8 }}>
-      <ShareIcon />
-    </TouchableOpacity>
+    <HeaderButton icon={ShareIconName} onPress={() => onShareAlbumPress(item)} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
   );
 }
 
@@ -168,45 +151,45 @@ const onShareAuthorPress = async (item) => {
 
 const shareCollectionButton = () => {
   return (
-    <TouchableOpacity onPress={onShareCollectionPress} style={{ margin: 8 }}>
-      <ShareIcon />
-    </TouchableOpacity>
+    <HeaderButton icon={ShareIconName} onPress={onShareCollectionPress} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
   );
 }
 
 const shareSerieButton = (item) => {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
       <HeaderPresentationToggle />
-      <TouchableOpacity onPress={() => onShareSeriePress(item)} style={{ margin: 8 }}>
-        <ShareIcon />
-      </TouchableOpacity>
+      <HeaderButton icon={ShareIconName} onPress={() => onShareSeriePress(item)} accessibilityLabel='Partager' />
     </View>
   );
 }
 
 const authorScreenButtons = (route, navigation, item) => {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
       <HeaderPresentationToggle />
-      <TouchableOpacity onPress={() => onChangeAuthorPresentationMode(route, navigation)} style={{ margin: 8 }}>
-        <Icon name='Ionicons/file-tray-full-outline' size={25} color={CommonStyles.iconStyle.color} />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => onShareAuthorPress(item)} style={{ margin: 8 }}>
-        <ShareIcon />
-      </TouchableOpacity>
+      <HeaderButton icon={ShareIconName} onPress={() => onShareAuthorPress(item)} accessibilityLabel='Partager' />
     </View>
   );
 }
 
+const headerCommonOptions = {
+  headerTruncatedBackTitle: '',
+  headerShadowVisible: false,
+  headerTitleStyle: { fontWeight: '700' },
+  // Le titre se réduit pour laisser toute leur place aux boutons de droite
+  headerTitleContainerStyle: { flexShrink: 1 },
+  headerRightContainerStyle: { flexBasis: 'auto' },
+};
+
 const defaultStackOptions = {
+  ...headerCommonOptions,
   headerTintColor: bdovored,
-  headerTruncatedBackTitle: ''
 };
 
 const darkStackOptions = {
+  ...headerCommonOptions,
   headerTintColor: bdovorlightred,
-  headerTruncatedBackTitle: ''
 };
 
 function CollectionScreens({ route, navigation }) {
@@ -231,18 +214,12 @@ function CollectionScreens({ route, navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity onPress={() => onDashboardScreenPress(Helpers.getLoggedUserid())} style={{ margin: 8 }}>
-          <Icon name='AntDesign/dashboard' size={25} color={CommonStyles.iconStyle.color} />
-          </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+        <HeaderButton icon='AntDesign/dashboard' onPress={() => onDashboardScreenPress(Helpers.getLoggedUserid())} accessibilityLabel='Tableau de bord' />
 
-          <TouchableOpacity onPress={() => onStatScreenPress(Helpers.getLoggedUserid())} style={{ margin: 8 }}>
-          <Icon name='Ionicons/stats-chart-outline' size={25} color={CommonStyles.iconStyle.color} />
-          </TouchableOpacity>
+          <HeaderButton icon='Ionicons/stats-chart-outline' onPress={() => onStatScreenPress(Helpers.getLoggedUserid())} accessibilityLabel='Statistiques' />
 
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -338,13 +315,9 @@ function WishlistScreens({ navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity onPress={onShareWishlistPress} style={{ margin: 8 }}>
-          <ShareIcon />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+        <HeaderButton icon={ShareIconName} onPress={onShareWishlistPress} accessibilityLabel='Partager' />
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -399,10 +372,8 @@ function ToCompleteScreens({ navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -455,11 +426,9 @@ function NewsScreens({ navigation }) {
 
   const settingsButton = (route, navigation) => {
     return (
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
 
-        <TouchableOpacity onPress={onCollectionGenrePress} style={{ margin: 8 }}>
-          <Icon name='Ionicons/library-outline' size={25} color={CommonStyles.iconStyle.color} />
-        </TouchableOpacity>
+        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
 
         <CollectionPanel route={route}
           navigation={navigation}
@@ -579,7 +548,7 @@ function CoreTab() {
     //console.log("route: " + routeName);
     switch (routeName) {
       case 'Critiques':
-      case 'Stats':
+      case 'CollectionStat':
         return true;
       default:
         break;
@@ -594,11 +563,15 @@ function CoreTab() {
     setShowBurgerMenuPanel(true);
   }
 
-  const getIcon = (icon, params) => {
-    return (
-      <Icon name={icon} color={params.color} size={params.size} />
-    );
-  };
+  const theme = getMenuTheme();
+  const insets = useSafeAreaInsets();
+
+  // Tab icon: outlined when inactive, filled on a tinted pill when active
+  const getIcon = (icon, params, activeIcon = icon, active = params.focused) => (
+    <View style={[tabStyles.iconPill, active && { backgroundColor: theme.activeBg }]}>
+      <Icon name={active ? activeIcon : icon} color={active ? theme.accent : theme.muted} size={22} />
+    </View>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -607,13 +580,20 @@ function CoreTab() {
       screenOptions={{
         gestureEnabled: false,
         headerShown: false,
-        tabBarActiveTintColor: global.isDarkMode ? bdovorlightred : bdovored,
-        tabBarStyle: [
-          {
-            display: "flex"
-          },
-          null
-        ]
+        tabBarActiveTintColor: theme.accent,
+        tabBarInactiveTintColor: theme.muted,
+        tabBarLabel: ({ focused, color, children }) =>
+          <Text numberOfLines={1} style={[tabStyles.label, { color, fontWeight: focused ? '600' : '500' }]}>{children}</Text>,
+        tabBarItemStyle: tabStyles.item,
+        tabBarStyle: {
+          display: 'flex',
+          height: TabBarHeight + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 6,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.separator,
+          elevation: 0,
+        },
       }}
       animationEnabled={true}
     >
@@ -623,7 +603,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('Ionicons/home-outline', p);
+              return getIcon('Ionicons/home-outline', p, 'Ionicons/home');
             }
           }}
         />
@@ -633,7 +613,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('Ionicons/heart-outline', p);
+              return getIcon('Ionicons/heart-outline', p, 'Ionicons/heart');
             }
           }}
         />
@@ -642,8 +622,9 @@ function CoreTab() {
           component={ToCompleteScreens}
           options={{
             headerShown: false,
+            title: 'À compléter',
             tabBarIcon: (p) => {
-              return getIcon('SimpleLineIcons/puzzle', p);
+              return getIcon('puzzle-outline', p, 'puzzle');
             }
           }}
         />
@@ -653,7 +634,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('Ionicons/megaphone-outline', p);//'fiber-new'
+              return getIcon('Ionicons/megaphone-outline', p, 'Ionicons/megaphone');
             }
           }}
         />
@@ -663,7 +644,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('MaterialIcons/search', p);
+              return getIcon('Ionicons/search-outline', p, 'Ionicons/search');
             }
           }}
         />
@@ -674,21 +655,15 @@ function CoreTab() {
           name='Plus'
           component={SearchScreens}
           options={{
-            tabBarButton: props => <TouchableOpacity {...props}
+            tabBarButton: ({ onPress, onLongPress, ...props }) => <Pressable {...props}
               onLongPress={onToggleBurgerMenuPanel}
-              onPress={onToggleBurgerMenuPanel}
-              style={{
-                color: isMoreItemEnabled() ? (global.isDarkMode ? bdovorlightred : bdovored) : 'gray', width: 40
-              }} />,
-            tabBarLabel: props => <Text style={{
-              fontSize: 10,
-              textAlign: 'center',
-              backgroundColor: 'transparent',
-              color: isMoreItemEnabled() ? (global.isDarkMode ? bdovorlightred : bdovored) : 'gray'
-            }}>Plus</Text>,
+              onPress={onToggleBurgerMenuPanel} />,
+            tabBarLabel: () => <Text style={[tabStyles.label, {
+              color: isMoreItemEnabled() ? theme.accent : theme.muted,
+              fontWeight: isMoreItemEnabled() ? '600' : '500',
+            }]}>Plus</Text>,
             tabBarIcon: (p) => {
-              if (isMoreItemEnabled()) p.color = global.isDarkMode ? bdovorlightred : bdovored;
-              return getIcon('MaterialIcons/more-vert', p);
+              return getIcon('dots-horizontal-circle-outline', p, 'dots-horizontal-circle', isMoreItemEnabled());
             }
           }}
         />
@@ -696,11 +671,9 @@ function CoreTab() {
           name='CollectionStat'
           component={CollectionStatScreens}
           options={{
-            tabBarButton: props => <TouchableWithoutFeedback {...props}
-              onPress={() => {}} style={{ width: 0 }} />,
-            tabBarIcon: (p) => {
-              return getIcon('chart-line', p);
-            }
+            // Hidden tab, only reached from the Plus menu
+            tabBarButton: () => null,
+            tabBarItemStyle: { display: 'none' },
           }}
         />
         <Tab.Screen
@@ -708,11 +681,9 @@ function CoreTab() {
           component={CommentsScreens}
           options={{
             headerShown: false,
-            tabBarButton: props => <TouchableWithoutFeedback {...props}
-              onPress={() => { }} style={{ width: 0 }} />,
-            tabBarIcon: (p) => {
-              return getIcon('FontAwesome/comments-o', p);
-            }
+            // Hidden tab, only reached from the Plus menu
+            tabBarButton: () => null,
+            tabBarItemStyle: { display: 'none' },
           }}
         />
       </Tab.Navigator>
@@ -724,6 +695,24 @@ function CoreTab() {
     </View>
   );
 }
+
+const tabStyles = StyleSheet.create({
+  item: {
+    paddingVertical: 0,
+  },
+  iconPill: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+});
 
 const RootStack = createStackNavigator();
 

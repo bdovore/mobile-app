@@ -27,19 +27,22 @@
  */
 
 import React from 'react';
-import { View } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
-import { ListItem } from 'react-native-elements';
 
-import { BottomSheet } from '../components/BottomSheet';
-import { CommonStyles } from '../styles/CommonStyles';
+import { OptionSheet } from '../components/MenuSheet';
 import CollectionManager from '../api/CollectionManager';
-import * as Helpers from '../api/Helpers';
 
+
+const CollectionIcons = {
+  0: 'bookshelf',
+  1: 'book-open-page-variant-outline',
+  2: 'book-open-variant',
+  3: 'lightning-bolt-outline',
+};
 
 function CollectionPanel({ route, navigation, isVisible, visibleSetter, collectionGenre, setCollectionGenre, noAllEntry = false }) {
 
-  const onCollectionGenreChanged = (route, navigation, mode) => {
+  const onCollectionGenreChanged = (mode) => {
     setCollectionGenre(mode);
     visibleSetter(false);
     navigation.dispatch({
@@ -50,32 +53,18 @@ function CollectionPanel({ route, navigation, isVisible, visibleSetter, collecti
     });
   }
 
+  const options = Object.entries(CollectionManager.CollectionGenres)
+    .slice(noAllEntry ? 1 : 0)
+    .map(([mode, title]) => ({ key: mode, label: title[0], icon: CollectionIcons[mode] }));
+
   return (
-    <BottomSheet
+    <OptionSheet
       isVisible={isVisible}
-      containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[CommonStyles.modalViewStyle, { height: '80%', paddingTop: 10, paddingBottom: 10, marginBottom: -10 }]}>
-
-        {Helpers.renderAnchor()}
-
-        <ListItem key='0' containerStyle={CommonStyles.bottomSheetTitleStyle}>
-          <ListItem.Content>
-            <ListItem.Title style={[CommonStyles.bottomSheetItemTextStyle, CommonStyles.defaultText]}>Collection à afficher</ListItem.Title>
-          </ListItem.Content>
-        </ListItem>
-        {Object.entries(CollectionManager.CollectionGenres).slice(noAllEntry ? 1 : 0).map(([mode, title], index) => (
-          <ListItem key={index + 1}
-            containerStyle={collectionGenre == mode ? CommonStyles.bottomSheetSelectedItemContainerStyle : CommonStyles.bottomSheetItemContainerStyle}
-            onPress={() => onCollectionGenreChanged(route, navigation, mode)}>
-            <ListItem.Content>
-              <ListItem.Title style={collectionGenre == mode ? CommonStyles.bottomSheetSelectedItemTextStyle : CommonStyles.bottomSheetItemTextStyle}>
-                {title[0]}
-              </ListItem.Title>
-            </ListItem.Content>
-          </ListItem>
-        ))}
-      </View>
-    </BottomSheet>
+      visibleSetter={visibleSetter}
+      title='Collection à afficher'
+      options={options}
+      selectedKey={collectionGenre}
+      onSelect={onCollectionGenreChanged} />
   );
 }
 

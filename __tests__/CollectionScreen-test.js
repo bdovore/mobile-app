@@ -1,12 +1,12 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Dimensions, FlatList} from 'react-native';
-import {ButtonGroup, ListItem, SearchBar} from 'react-native-elements';
+import {SearchField} from '../components/SearchField';
+import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionScreen from '../screens/CollectionScreen';
 import NewsScreen from '../screens/NewsScreen';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
 import WishlistScreen from '../screens/WishlistScreen';
-import SearchScreen from '../screens/SearchScreen';
 import {PresentationToggle} from '../components/PresentationToggle';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
@@ -35,6 +35,7 @@ jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
+jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {iconStyle: {}, iconEnabledStyle: {}, progressBarStyle: {}, switchStyle: {}, markIconDisabled: {}},
@@ -137,14 +138,11 @@ const data = () => screen.root.findByType(FlatList).props.data;
 const columns = size => getGridColumns(Dimensions.get('window').width, size);
 const fontScale = () => Dimensions.get('window').fontScale;
 const selectFilter = (menu, mode) => {
-  const sheets = screen.root.findAllByType('BottomSheet');
-  const choices = sheets[menu]
-    .findAllByType(ListItem)
-    .filter(item => item.props.onPress);
-  act(() => choices[mode].props.onPress());
+  const sheet = screen.root.findAllByType('OptionSheet')[menu];
+  act(() => sheet.props.onSelect(sheet.props.options[mode].key));
 };
 const showAlbums = () =>
-  act(() => screen.root.findByType(ButtonGroup).props.onPress(1));
+  act(() => screen.root.findByType(SegmentedControl).props.onPress(1));
 
 it.each([1, 2, 3])(
   'preserves album filter %s after returning from an album',
@@ -175,10 +173,10 @@ it('preserves the series filter on focus', () => {
 it('preserves search and album sort on focus', () => {
   showAlbums();
   selectFilter(2, 0);
-  act(() => screen.root.findByType(SearchBar).props.onChangeText('Alpha'));
+  act(() => screen.root.findByType(SearchField).props.onChangeText('Alpha'));
   act(() => focus());
   expect(data()).toEqual([albums[0]]);
-  act(() => screen.root.findByType(SearchBar).props.onChangeText(''));
+  act(() => screen.root.findByType(SearchField).props.onChangeText(''));
   expect(data()).toEqual(albums);
 });
 
@@ -275,7 +273,7 @@ it('shares the grid mode with ToComplete for missing albums and incomplete serie
       index: 2,
     });
     expect(row.props.showExclude).toBe(true);
-    act(() => toComplete.root.findByType(ButtonGroup).props.onPress(1));
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
     row = list().props.renderItem({item: albums[0], index: 0});
     expect(row.type).toBe('AlbumGridItem');
     expect(row.props.showExclude).toBe(true);
@@ -332,7 +330,7 @@ it('keeps all 2192 missing albums across pages and remounts when switching from 
       });
     }
     const seriesList = list();
-    act(() => toComplete.root.findByType(ButtonGroup).props.onPress(1));
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
     expect(list()).not.toBe(seriesList);
     expect(list().props.data).toHaveLength(2192);
     expect(new Set(list().props.data.map(list().props.keyExtractor)).size).toBe(
@@ -367,9 +365,9 @@ it.each([false, true])(
         .props.renderItem({item: albums[0], index: 0});
     try {
       expect(row().props.showOwn).toBe(true);
-      act(() => news.root.findByType(ButtonGroup).props.onPress(2));
+      act(() => news.root.findByType(SegmentedControl).props.onPress(2));
       expect(row().props.showOwn).toBe(false);
-      act(() => news.root.findByType(ButtonGroup).props.onPress(1));
+      act(() => news.root.findByType(SegmentedControl).props.onPress(1));
       expect(row().props.showOwn).toBe(true);
     } finally {
       act(() => news.unmount());
@@ -458,7 +456,7 @@ it('provides the grid layout of the albums to complete', () => {
     const list = () => toComplete.root.findByType(FlatList);
     act(() => SettingsManager.toggleAlbumGridMode());
     expectGridLayout(list(), 2, 40);
-    act(() => toComplete.root.findByType(ButtonGroup).props.onPress(1));
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
     expectGridLayout(list(), 1, 40);
   } finally {
     act(() => SettingsManager.toggleAlbumGridMode());
@@ -480,27 +478,5 @@ it('provides the grid layout of the wishlist', () => {
   } finally {
     act(() => SettingsManager.toggleAlbumGridMode());
     act(() => wishlist.unmount());
-  }
-});
-
-it('provides the grid layout of the search, but keeps authors as a list', () => {
-  global.isConnected = true;
-  const search = renderScreen(SearchScreen);
-  try {
-    const list = () => search.root.findByType(FlatList);
-    const typeButtons = () =>
-      search.root.findAll(node => node.type === 'ButtonGroup')[0];
-    act(() => SettingsManager.toggleAlbumGridMode());
-    // Series search: no list header
-    expectGridLayout(list(), 2, 0);
-    act(() => typeButtons().props.onPress(1));
-    expectGridLayout(list(), 1, 0);
-    act(() => typeButtons().props.onPress(2));
-    expect(list().props.numColumns).toBe(1);
-    expect(list().props.getItemLayout(null, 3).length).toBe(100);
-    expect(list().props.initialNumToRender).toBeUndefined();
-  } finally {
-    act(() => SettingsManager.toggleAlbumGridMode());
-    act(() => search.unmount());
   }
 });

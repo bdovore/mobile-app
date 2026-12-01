@@ -31,7 +31,7 @@ import { ActivityIndicator, AppState, StyleSheet, Text, TouchableOpacity, View }
 import { Camera, useCameraDevice, useCodeScanner } from 'react-native-vision-camera';
 import { useIsFocused } from '@react-navigation/native';
 import CollectionManager from '../api/CollectionManager';
-import { CommonStyles, bdovored } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { Icon } from '../components/Icon';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
@@ -239,133 +239,307 @@ function BarcodeScanner({ route, navigation }) {
     APIManager.addProposition(ean);
   }
 
-  // ── Écran "pas de permission" ──
+  const theme = getMenuTheme();
+
+  // Message centré sur fond uni (permission, caméra absente)
+  const renderMessage = (icon, title, subtitle, action) => (
+    <View style={[styles.message, { backgroundColor: theme.screen }]}>
+      <View style={[styles.messageIcon, { backgroundColor: theme.activeBg }]}>
+        <Icon name={icon} size={36} color={theme.accent} />
+      </View>
+      <Text style={[styles.messageTitle, { color: theme.text }]}>{title}</Text>
+      {subtitle ? <Text style={[styles.messageSubtitle, { color: theme.muted }]}>{subtitle}</Text> : null}
+      {action}
+    </View>);
+
+  // ── Vérification de la permission en cours ──
   if (hasPermission === null) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color={bdovored} />
+      <View style={[styles.message, { backgroundColor: theme.screen }]}>
+        <ActivityIndicator size="large" color={theme.accent} />
       </View>
     );
   }
 
+  // ── Écran "pas de permission" ──
   if (!hasPermission) {
-    return (
-      <View style={styles.container}>
-        <Text style={{ textAlign: 'center', margin: 20 }}>
-          Permission d'utilisation de la caméra requise
-        </Text>
-        <TouchableOpacity
-          style={[CommonStyles.loginConnectionButtonStyle, { marginBottom: 30 }]}
-          onPress={() => syncCameraPermission(true)}
-        >
-          <Text style={CommonStyles.loginConnectionTextStyle}>Réessayer</Text>
-        </TouchableOpacity>
-      </View>
-    );
+    return renderMessage('camera-off-outline', 'Accès à la caméra requis',
+      'La caméra est utilisée pour lire le code-barre des albums.',
+      <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} onPress={() => syncCameraPermission(true)}>
+        <Icon name='camera-outline' size={18} color='white' />
+        <Text style={styles.primaryButtonText}>Autoriser la caméra</Text>
+      </TouchableOpacity>);
   }
 
   // ── Pas de device caméra trouvé ──
   if (device == null) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color={bdovored} />
+      <View style={[styles.message, { backgroundColor: theme.screen }]}>
+        <ActivityIndicator size="large" color={theme.accent} />
       </View>
     );
   }
 
+  const statusTitle = loading ? 'Recherche de l\'album…' :
+    autoAddMode ?
+      (nbAddedAlbums > 0 ? Helpers.pluralWord(nbAddedAlbums, 'album') + ' ' + Helpers.pluralize(nbAddedAlbums, 'ajouté') : 'Ajout automatique') :
+      'Visez le code-barre';
+  const statusSubtitle = loading ? null :
+    autoAddMode ?
+      (nbAddedAlbums > 0 ? 'Dernier : ' + lastAddedAlbum : 'Les albums scannés sont ajoutés à votre collection') :
+      'La fiche de l\'album s\'ouvre automatiquement';
+
   return (
     <View style={styles.container}>
       <Camera
-        style={styles.preview}
+        style={StyleSheet.absoluteFill}
         device={device}
         isActive={cameraActive}
         codeScanner={codeScanner}
-        torch={torchOn ? 'on' : 'off'}
+        // Devices without a flash (some tablets, emulators) refuse any torch mode
+        torch={device.hasTorch ? (torchOn ? 'on' : 'off') : undefined}
         onInitialized={() => setCameraReady(true)}
         onError={(error) => console.warn('Camera error:', error)}
-      >
-        <View style={{ position: 'absolute', top: 0, width: '100%', backgroundColor: 'white', flexDirection: 'row', padding: 5 }}>
-          <Icon name='FontAwesome5/barcode' size={45} color='black' style={{ marginLeft: 5 }} />
-          {loading ? <ActivityIndicator size="small" color={bdovored} style={[CommonStyles.markerIconStyle, { borderWidth: 0 }]} /> : null}
-          <Text style={{ width: '80%', alignSelf: 'center', textAlign: 'center', backgroundColor: 'white', fontSize: 14, margin: 5, paddingLeft: 10, }}>
-            {!autoAddMode ? "Visez le code-barre de l'album.\nLa recherche est automatique." : (
-              (nbAddedAlbums == 0 ?
-                <Text style={{ fontSize: 14, textAlign: 'center' }}>
-                  Mode ajout automatique activé : les albums{'\n'}
-                  détectés seront ajoutés à votre collection.
-                </Text> :
-                <Text style={{ fontSize: 15, textAlign: 'center', }} numberOfLines={2} textBreakStrategy='balanced'>
-                  {Helpers.pluralWord(nbAddedAlbums, 'album') + ' ' + Helpers.pluralize(nbAddedAlbums, 'ajouté')}.{'\n'}
-                  Dernier ajout : {lastAddedAlbum}
-                </Text>))}
-          </Text>
-        </View>
-      </Camera>
+      />
 
-      {/* FIX 1 - Placeholder pendant l'initialisation caméra */}
+      {/* Viewfinder: darkened surroundings and a frame with highlighted corners */}
+      <View style={StyleSheet.absoluteFill} pointerEvents='none'>
+        <View style={styles.shade} />
+        <View style={styles.viewfinderRow}>
+          <View style={styles.shade} />
+          <View style={styles.viewfinder}>
+            {['topLeft', 'topRight', 'bottomLeft', 'bottomRight'].map(corner =>
+              <View key={corner} style={[styles.corner, styles[corner], { borderColor: autoAddMode ? theme.accent : 'white' }]} />)}
+            <View style={[styles.scanLine, { backgroundColor: autoAddMode ? theme.accent : 'rgba(255,255,255,0.7)' }]} />
+          </View>
+          <View style={styles.shade} />
+        </View>
+        <View style={styles.shade} />
+      </View>
+
+      {/* Status pill */}
+      <View style={styles.statusContainer} pointerEvents='none'>
+        <View style={styles.status}>
+          {loading ?
+            <ActivityIndicator size='small' color='white' /> :
+            <Icon name={autoAddMode ? 'playlist-plus' : 'barcode-scan'} size={22} color={autoAddMode ? '#ff6b6b' : 'white'} />}
+          <View style={styles.statusText}>
+            <Text style={styles.statusTitle} numberOfLines={1}>{statusTitle}</Text>
+            {statusSubtitle ? <Text style={styles.statusSubtitle} numberOfLines={2}>{statusSubtitle}</Text> : null}
+          </View>
+        </View>
+      </View>
+
+      {/* Bottom controls: proposal, mode and torch */}
+      <View style={styles.controls}>
+        <View style={styles.controlSide}>
+          {showPropositionButton ?
+            <TouchableOpacity onPress={() => openPropositionForm(lastScannedEan)} style={styles.roundButton}
+              accessibilityLabel='Proposer cet album'>
+              <Icon name='book-plus-outline' size={24} color='white' />
+              <Text style={styles.roundButtonText}>Proposer</Text>
+            </TouchableOpacity> : null}
+        </View>
+
+        <View style={styles.modeSwitch}>
+          {[{ auto: false, label: 'Rechercher', icon: 'magnify' }, { auto: true, label: 'Ajouter', icon: 'playlist-plus' }].map(mode => {
+            const selected = autoAddMode == mode.auto;
+            return (
+              <TouchableOpacity key={mode.label} onPress={() => { if (!selected) onAutoAddModePress(); }}
+                style={[styles.modeButton, selected && { backgroundColor: theme.accent }]}>
+                <Icon name={mode.icon} size={18} color='white' />
+                <Text style={[styles.modeText, selected && { fontWeight: '700' }]}>{mode.label}</Text>
+              </TouchableOpacity>);
+          })}
+        </View>
+
+        <View style={[styles.controlSide, { alignItems: 'flex-end' }]}>
+          {device.hasTorch ?
+            <TouchableOpacity onPress={onTorchPress} accessibilityLabel='Lampe'
+              style={[styles.roundButton, torchOn && { backgroundColor: 'rgba(255, 196, 0, 0.9)' }]}>
+              <Icon name={torchOn ? 'flashlight' : 'flashlight-off'} size={24} color={torchOn ? 'black' : 'white'} />
+            </TouchableOpacity> : null}
+        </View>
+      </View>
+
+      {/* Placeholder pendant l'initialisation caméra */}
       {!cameraReady && (
         <View style={styles.cameraPlaceholder}>
-          <ActivityIndicator size="large" color={bdovored} />
-          <Text style={{ color: 'white', marginTop: 10, fontSize: 14 }}>
-            Initialisation de la caméra...
-          </Text>
+          <ActivityIndicator size="large" color={theme.accent} />
+          <Text style={styles.placeholderText}>Initialisation de la caméra…</Text>
         </View>
       )}
 
       <Toast />
-      <View style={{ position: "absolute", right: 0, bottom: 5 }}>
-        <TouchableOpacity onPress={onAutoAddModePress}>
-          <Icon name={'MaterialIcons/playlist-add'} size={30} color={autoAddMode ? bdovored : 'black'} style={styles.cameraIcon} />
-        </TouchableOpacity>
-      </View>
-      <View style={{ position: "absolute", right: 0, bottom: 65 }}>
-        <TouchableOpacity onPress={onTorchPress}>
-          <Icon name={torchOn ? 'Ionicons/flashlight' : 'Ionicons/flashlight-outline'} size={30} color={torchOn ? 'orange' : 'black'} style={styles.cameraIcon} />
-        </TouchableOpacity>
-      </View>
-      {showPropositionButton && (
-        <View style={{ position: "absolute", left: 0, bottom: 5 }}>
-          <TouchableOpacity
-            onPress={() => openPropositionForm(lastScannedEan)}
-            style={styles.cameraIcon}
-          >
-            <Icon name='MaterialIcons/add-circle' size={30} color={bdovored} />
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 };
 
+const ViewfinderHeight = 170;
+const CornerSize = 28;
+const Shade = 'rgba(0, 0, 0, 0.55)';
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    flexDirection: 'row',
+    backgroundColor: 'black',
   },
-  preview: {
+  shade: {
     flex: 1,
-    justifyContent: 'flex-end',
+    backgroundColor: Shade,
+  },
+  viewfinderRow: {
+    flexDirection: 'row',
+    height: ViewfinderHeight,
+  },
+  viewfinder: {
+    width: '80%',
+    justifyContent: 'center',
+  },
+  corner: {
+    position: 'absolute',
+    width: CornerSize,
+    height: CornerSize,
+  },
+  topLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 14 },
+  topRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 },
+  bottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 },
+  bottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 },
+  scanLine: {
+    height: 2,
+    marginHorizontal: 16,
+    borderRadius: 1,
+  },
+  statusContainer: {
+    position: 'absolute',
+    top: 16,
+    left: 16,
+    right: 16,
     alignItems: 'center',
   },
-  cameraIcon: {
-    margin: 10,
-    height: 40,
-    width: 40,
-    padding: 5,
-    backgroundColor: 'white',
-    borderRadius: 30,
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
   },
-  bottomOverlay: {
-    position: "absolute",
-    right: 0,
+  statusText: {
+    flexShrink: 1,
+    marginLeft: 10,
   },
-  // FIX 1 - Style du placeholder pendant l'init caméra
+  statusTitle: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  statusSubtitle: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 12,
+    marginTop: 1,
+  },
+  controls: {
+    position: 'absolute',
+    bottom: 20,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  controlSide: {
+    flex: 1,
+  },
+  roundButton: {
+    alignSelf: 'flex-start',
+    minWidth: 52,
+    height: 52,
+    borderRadius: 26,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  roundButtonText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  modeSwitch: {
+    flexDirection: 'row',
+    borderRadius: 24,
+    padding: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  modeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  modeText: {
+    color: 'white',
+    fontSize: 13,
+    fontWeight: '500',
+    marginLeft: 5,
+  },
+  message: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  messageIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  messageTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  messageSubtitle: {
+    fontSize: 14,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  primaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    marginTop: 20,
+  },
+  primaryButtonText: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  // Placeholder pendant l'init caméra
   cameraPlaceholder: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'black',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
+  },
+  placeholderText: {
+    color: 'white',
+    marginTop: 10,
+    fontSize: 14,
   },
 });
 

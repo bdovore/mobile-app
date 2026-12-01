@@ -27,18 +27,18 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Switch, Text, View, TouchableOpacity} from 'react-native';
-import { ButtonGroup } from 'react-native-elements';
-import { SearchBar } from 'react-native-elements';
+import { FlatList, Text, View } from 'react-native';
 
 import { AlbumGridItem } from '../components/AlbumGridItem';
 import { albumGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
 import { AlbumItem } from '../components/AlbumItem';
 import { PresentationToggle } from '../components/PresentationToggle';
+import { IconButton } from '../components/IconButton';
+import { SearchField } from '../components/SearchField';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
@@ -118,28 +118,16 @@ function WishlistScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <View style={{ flexDirection: 'row' }}>
-        <ButtonGroup
-          onPress={() => { }}
-          selectedIndex={collectionType}
-          buttons={[{
-            element: () => <Text style={CommonStyles.defaultText}>
-              {Helpers.pluralWord(filteredData ?
-                filteredData.length :
-                CollectionManager.numberOfWishAlbums(collectionGenre > 0 ? CollectionManager.CollectionGenres[collectionGenre][0] : null), 'album')}</Text>
-          }]}
-          containerStyle={[{ marginLeft: 8, flex: 1 }, CommonStyles.buttonGroupContainerStyle]}
-          buttonStyle={CommonStyles.buttonGroupButtonStyle}
-          selectedButtonStyle={CommonStyles.buttonGroupSelectedButtonStyle}
-          innerBorderStyle={CommonStyles.buttonGroupInnerBorderStyle}
+      <View style={CommonStyles.toolbarStyle}>
+        <SegmentedControl
+          style={{ flex: 1 }}
+          selectedIndex={0}
+          segments={[Helpers.pluralWord(filteredData ?
+            filteredData.length :
+            CollectionManager.numberOfWishAlbums(collectionGenre > 0 ? CollectionManager.CollectionGenres[collectionGenre][0] : null), 'album')]}
         />
-        <View style={{ flexDirection: 'row' }}>
-          <Text style={[CommonStyles.defaultText, { marginLeft: 10, marginRight: -5, marginTop: 10 }]}>Tri par ajout</Text>
-          <Switch value={filterByDate} onValueChange={toggleFilterByDate}
-            thumbColor={CommonStyles.switchStyle.color}
-            trackColor={{ false: CommonStyles.switchStyle.borderColor, true: CommonStyles.switchStyle.backgroundColor }}
-            style={{ transform: [{ scaleX: .7 }, { scaleY: .7 }] }} />
-        </View>
+        <IconButton icon='sort-calendar-descending' active={filterByDate} onPress={toggleFilterByDate}
+          accessibilityLabel={'Tri par date d\'ajout'} />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       {CollectionManager.numberOfWishAlbums(collectionGenre > 0 ? CollectionManager.CollectionGenres[collectionGenre][0] : null) == 0 ?
@@ -170,29 +158,13 @@ function WishlistScreen({ route, navigation }) {
           ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
           getItemLayout={gridMode ? gridItemLayout : getItemLayout}
           ListHeaderComponent={
-            <SearchBar
-              placeholder='Rechercher dans les albums...'
-              onChangeText={onSearchChanged}
-              onCancel={() => { onSearchChanged(''); scrollToTop(); }}
-              onClear={() => { onSearchChanged(''); scrollToTop(); }}
-              value={keywords}
-              platform='ios'
-              autoCapitalize='none'
-              autoCorrect={false}
-              inputContainerStyle={[{ height: 30 }, CommonStyles.searchContainerStyle]}
-              containerStyle={[CommonStyles.screenStyle, { marginVertical: -8 }]}
-              inputStyle={[CommonStyles.defaultText, { fontSize: 12 }]}
-              searchIcon={<Ionicons
-                              name="search"
-                              size={20}
-                              color="#888"
-                            />}
-              clearIcon={keywords ? (
-                        <TouchableOpacity onPress={() => setKeywords('')}>
-                          <Ionicons name="close-circle" size={20} color="#888" />
-                        </TouchableOpacity>
-                      ) : null}
-              cancelButtonTitle='Annuler' />
+            <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
+              <SearchField
+                placeholder='Rechercher dans les albums...'
+                onChangeText={onSearchChanged}
+                onClear={() => { onSearchChanged(''); scrollToTop(); }}
+                value={keywords} />
+            </View>
           }
         />
       }

@@ -26,21 +26,40 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 
 import { CommonStyles } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from '../components/CoverImage';
 import { Icon } from '../components/Icon';
 import CollectionManager from '../api/CollectionManager';
-import { CollapsableSection } from '../components/CollapsableSection';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
-import { ScreenWidth } from 'react-native-elements/dist/helpers';
 import { LoadingIndicator } from '../components/LoadingIndicator';
+import { SectionHeader } from '../components/SectionHeader';
 
 
 let timeout = null;
+
+// Key figure: icon in a tinted chip on the left, value in bold and caption on the right
+function StatTile({ icon, value, caption, detail, theme }) {
+  return (
+    // In light mode, the tile stands out from the white screen with a gray background and a border
+    <View style={[styles.tile, theme.dark ?
+      { backgroundColor: theme.chip } :
+      { backgroundColor: theme.sheet, borderColor: 'rgba(0,0,0,0.08)', borderWidth: 1 }]}>
+      <View style={[styles.tileIcon, { backgroundColor: theme.screen }]}>
+        <Icon name={icon} size={18} color={theme.text} />
+      </View>
+      <View style={styles.tileText}>
+        <Text style={[styles.tileValue, { color: theme.text }]} numberOfLines={1}>{value}</Text>
+        <Text style={[styles.tileCaption, { color: theme.muted }]} numberOfLines={1}>
+          {caption}{detail ? <Text style={styles.tileDetail}>{' · ' + detail}</Text> : null}
+        </Text>
+      </View>
+    </View>);
+}
 
 function DashboardScreen({ route, navigation }) {
 
@@ -70,7 +89,7 @@ function DashboardScreen({ route, navigation }) {
       setErrortext('');
       fetchInfo();
     } else if (!timeout && (!data || data.length == 0)) {
-      if (verbose) {
+      if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch user\'s info again in 2sec.');
       }
       timeout = setTimeout(fetchData, 2000);
@@ -102,12 +121,10 @@ function DashboardScreen({ route, navigation }) {
     }
   }
 
-  const renderCarreAlbum = useCallback(({ item, index }) => (
-    <TouchableOpacity key={index} onPress={() => onAlbumPress(item)} title={item.TITRE_TOME}>
-      <View style={{ flexDirection: 'column', alignContent: 'center', alignItems: 'center', marginTop: 2, width: ScreenWidth / 3 - 10 }}>
-        <CoverImage item={item} category={1} />
-      </View>
-    </TouchableOpacity>), []);
+  const theme = getMenuTheme();
+  const { width } = useWindowDimensions();
+  // 3 covers per row, with the screen side margins and the gaps between covers
+  const coverWidth = Math.floor((width - 2 * 10 - 2 * 8) / 3);
 
   return (
     <View style={CommonStyles.screenStyle}>
@@ -134,35 +151,102 @@ function DashboardScreen({ route, navigation }) {
               <View style={{ flex: 1 }}></View>
             </View> :
             <LoadingIndicator />) :
-          <View style={{ flexDirection: 'column', alignItems: 'center' }}>
-            <ScrollView style={{ margin: 0, width: '100%' }}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
 
-              <CollapsableSection sectionName='Carré Magique' noAnimation={true}>
-                <View style={{
-                  paddingTop: 5, flex: 1, flexDirection: 'row',
-                  flexWrap: 'wrap', alignContent: 'center'
-                }}>
-                  {Object.keys(data.a_carre).map(v => data.a_carre[v]).map((item, index) =>
-                    renderCarreAlbum({ item, index }))}
-                </View>
+            {/* Key figures */}
+            <SectionHeader title='Ma collection' icon='bookshelf' style={styles.sectionBand} />
+            <View style={[styles.tiles, styles.sectionContent]}>
+              <StatTile icon='bookshelf' value={data.stat.nbeditions} caption='Albums' theme={theme}
+                detail={data.stat.nbintegrales > 0 ? Helpers.pluralWord(data.stat.nbintegrales, 'intégrale') : null} />
+              <StatTile icon='book-multiple-outline' value={data.stat.nbseries} caption='Séries suivies' theme={theme} />
+              <StatTile icon='package-variant-closed' value={data.stat.nbcoffrets} caption='Coffrets' theme={theme} />
+              <StatTile icon='heart-outline' value={data.stat.nbfuturs_achats} caption='Achats prévus' theme={theme} />
+            </View>
 
-              </CollapsableSection>
-              <CollapsableSection sectionName='Infos Collection'>
-                <Text style={CommonStyles.defaultText}>Nombre d'albums : {data.stat.nbeditions} dont {Helpers.pluralWord(data.stat.nbintegrales, 'intégrale')}.</Text>
-                <Text style={CommonStyles.defaultText}>Nombre de coffrets : {data.stat.nbcoffrets}</Text>
-                <Text style={CommonStyles.defaultText}>Nombre de séries suivies : {data.stat.nbseries}</Text>
-                <Text style={CommonStyles.defaultText}>Nombre d'achats prévus : {data.stat.nbfuturs_achats}</Text>
-              </CollapsableSection>
+            {/* Magic square */}
+            <SectionHeader title='Carré magique' icon='view-grid-outline' style={styles.sectionBand} />
+            <Text style={[styles.sectionSubtitle, styles.sectionContent, { color: theme.muted }]}>Les 9 albums qui représentent le mieux votre collection</Text>
+            <View style={[styles.square, styles.sectionContent]}>
+              {Object.keys(data.a_carre).map(v => data.a_carre[v]).map((item, index) =>
+                <TouchableOpacity key={index} onPress={() => onAlbumPress(item)} accessibilityLabel={item.TITRE_TOME}
+                  style={[styles.squareCover, { width: coverWidth, height: coverWidth * 244 / 180 }]}>
+                  <CoverImage item={item} category={1} style={{ width: coverWidth, height: coverWidth * 244 / 180 }} />
+                </TouchableOpacity>)}
+            </View>
 
-              <CollapsableSection sectionName='Contributions'>
-                <Text style={CommonStyles.defaultText}>Propositions de nouveaux albums : {data.user_prop_alb}</Text>
-                <Text style={CommonStyles.defaultText}>Propositions de corrections : {data.user_prop_corr}</Text>
-              </CollapsableSection>
-            </ScrollView>
-          </View>
+            {/* Contributions */}
+            <SectionHeader title='Mes contributions' icon='hand-heart-outline' style={styles.sectionBand} />
+            <View style={[styles.tiles, styles.sectionContent]}>
+              <StatTile icon='book-plus-outline' value={data.user_prop_alb} caption='Albums proposés' theme={theme} />
+              <StatTile icon='comment-edit-outline' value={data.user_prop_corr} caption='Corrections' theme={theme} />
+            </View>
+
+          </ScrollView>
         )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  page: {
+    paddingBottom: 24,
+  },
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  tileIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileText: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  tileValue: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  tileCaption: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  tileDetail: {
+    fontWeight: '400',
+  },
+  // Same section bands as the other screens (full width, content with side margins)
+  sectionBand: {
+    marginTop: 10,
+  },
+  sectionContent: {
+    marginHorizontal: 10,
+    marginTop: 8,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+  },
+  square: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  squareCover: {
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+});
 
 export default DashboardScreen;

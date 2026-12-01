@@ -28,17 +28,20 @@
  */
 
 import React from 'react';
-import { Image, Linking, Platform, Text, View } from 'react-native';
+import { Image, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
-import { BottomSheet } from '../components/BottomSheet';
-import { CommonStyles } from '../styles/CommonStyles';
+import { Icon } from '../components/Icon';
+import { MenuCard, MenuRow, MenuSheet } from '../components/MenuSheet';
+import { getMenuTheme } from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
 
 const pkg = require('../app.json');
 
 
 function AboutPanel({ isVisible, visibleSetter }) {
+
+  const theme = getMenuTheme();
 
   const onToggleSponsoredLinks = () => {
     /*if (Platform.OS != 'ios')*/ {
@@ -48,31 +51,69 @@ function AboutPanel({ isVisible, visibleSetter }) {
     }
   }
 
+  const openIcon = <Icon name='open-in-new' size={18} color={theme.muted} />;
+
   return (
-    <BottomSheet isVisible={isVisible} visibleSetter={visibleSetter} containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[CommonStyles.modalViewStyle, { height: '80%', paddingTop: 10, paddingBottom: 20, marginBottom: -10 }]}>
+    <MenuSheet isVisible={isVisible} visibleSetter={visibleSetter} title='À propos'>
 
-        {Helpers.renderAnchor()}
-
-        <View style={{ marginTop: 20, alignItems: 'center', backgroundColor: 'rgba(0, 0, 0, 0.0)' }}>
-          <Image source={require('../assets/logo_v2.png')} resizeMode='cover' style={{ height: 160, width: 320, borderRadius: 5 }} />
-        </View>
-
-        <View style={[CommonStyles.commentsTextInputStyle, {
-          flexDirection: 'column', width: '90%', alignItems: 'center', marginVertical: 20,  borderRadius: 10
-        }]}>
-          <Text style={[CommonStyles.defaultText, CommonStyles.bold, { color: 'black', marginVertical: 10 }]}>{pkg.displayName} - {Platform.OS == 'ios' ? 'iOS' : 'Android'}</Text>
-          <Text style={[CommonStyles.defaultText, { color: 'black' }]}>Version {pkg.version} - Mars 2026</Text>
-          <Text style={[CommonStyles.defaultText, { color: 'black', marginVertical: 10 }]} onPress={onToggleSponsoredLinks}>Code by Joachim Pouderoux & Thomas Cohu</Text>
-          <Text style={[CommonStyles.linkText, { marginTop: 15 }]} onPress={() => Linking.openURL('https://forum.bdovore.com')}>Forum BDovore</Text>
-          <Text style={[CommonStyles.linkText, {  marginTop: 5 }]} onPress={() => Linking.openURL('https://discord.gg/NJVptrR9y9')}>Discord</Text>
-        </View>
-
-        <Text style={[CommonStyles.linkText, CommonStyles.center, { marginTop: 20 }]} onPress={() => visibleSetter(false)}>Fermer</Text>
-        <Toast />
+      <View style={styles.logoContainer}>
+        <Image source={require('../assets/logo_v2.png')} resizeMode='cover' style={styles.logo} />
       </View>
-    </BottomSheet>
+
+      <MenuCard style={styles.infoCard}>
+        <Text style={[styles.appName, { color: theme.text }]}>{pkg.displayName}</Text>
+        <Text style={[styles.version, { color: theme.muted }]}>
+          Version {pkg.version} · {Platform.OS == 'ios' ? 'iOS' : 'Android'} · Mars 2026
+        </Text>
+        <Text style={[styles.authors, { color: theme.muted }]} onPress={onToggleSponsoredLinks}>
+          Code par Joachim Pouderoux & Thomas Cohu
+        </Text>
+      </MenuCard>
+
+      <MenuCard style={styles.linksCard}>
+        <MenuRow icon='forum-outline' title='Forum BDovore' subtitle='forum.bdovore.com'
+          onPress={() => Linking.openURL('https://forum.bdovore.com')} right={openIcon} />
+        <MenuRow icon='discord' title='Discord' subtitle='Rejoindre la communauté'
+          onPress={() => Linking.openURL('https://discord.gg/NJVptrR9y9')} right={openIcon} isLast />
+      </MenuCard>
+
+      <Toast />
+    </MenuSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  logoContainer: {
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  logo: {
+    height: 160,
+    width: 320,
+    maxWidth: '100%',
+    borderRadius: 16,
+  },
+  infoCard: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+    marginTop: 16,
+  },
+  appName: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  version: {
+    fontSize: 13,
+    marginTop: 4,
+  },
+  authors: {
+    fontSize: 13,
+    marginTop: 10,
+  },
+  linksCard: {
+    marginTop: 12,
+  },
+});
 
 export default AboutPanel;
