@@ -178,7 +178,7 @@ function SerieScreen({route, navigation}) {
           if (!result.error) {
             // Transform the result array into a dictionary for fast&easy access
             let dict = result.items.reduce(
-              (a, x) => ({...a, [parseInt(x)]: 1}),
+              (a, x) => ({...a, [parseInt(x, 10)]: 1}),
               {},
             );
             // Save all albums in all sections and set their exclude flag
@@ -186,7 +186,7 @@ function SerieScreen({route, navigation}) {
               section.data.forEach(album => {
                 CollectionManager.setAlbumExcludedFlag(
                   album,
-                  dict[parseInt(album.ID_TOME)] == 1,
+                  dict[parseInt(album.ID_TOME, 10)] == 1,
                 );
               });
             });

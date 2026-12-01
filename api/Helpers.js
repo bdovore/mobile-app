@@ -226,7 +226,7 @@ export function stripNewsByOrigin(data, origine) {
 export function getAlbumUID(album) {
   // 009633-062007: ID_TOME*1000000 + ID_EDITION
   return album
-    ? parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION)
+    ? parseInt(album.ID_TOME, 10) * 1000000 + parseInt(album.ID_EDITION, 10)
     : 0;
 }
 

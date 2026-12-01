@@ -20,7 +20,9 @@ jest.mock('../api/APIManager', () => ({
 
 jest.mock('../api/Helpers', () => {
   const uid = album =>
-    album ? parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION) : 0;
+    album
+      ? parseInt(album.ID_TOME, 10) * 1000000 + parseInt(album.ID_EDITION, 10)
+      : 0;
   return {
     getAlbumUID: uid,
     getNowDateString: () => '2026-11-30 12:00:00',

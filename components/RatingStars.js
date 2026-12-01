@@ -88,7 +88,7 @@ export function RatingStars({
       ) : (
         <View style={{flexDirection: 'row'}}>
           <Star
-            score={parseInt(note)}
+            score={parseInt(note, 10)}
             totalScore={10}
             style={{width: 100, height: 20, marginRight: 10}}
             starColor={starColor}

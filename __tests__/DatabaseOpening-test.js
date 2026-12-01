@@ -11,7 +11,7 @@ jest.mock('../api/APIManager', () => ({
 }));
 jest.mock('../api/Helpers', () => ({
   getAlbumUID: album =>
-    parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION),
+    parseInt(album.ID_TOME, 10) * 1000000 + parseInt(album.ID_EDITION, 10),
   saveTimestamp: jest.fn(),
   setAndSaveGlobal: jest.fn((name, value) => {
     global[name] = value;

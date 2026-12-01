@@ -15,7 +15,7 @@ class FakeResults extends Array {
       }
       const [, field, op, rawValue] = m;
       const value = rawValue.startsWith('$')
-        ? args[parseInt(rawValue.slice(1))]
+        ? args[parseInt(rawValue.slice(1), 10)]
         : JSON.parse(rawValue);
       const fieldValue = obj[field];
       switch (op) {

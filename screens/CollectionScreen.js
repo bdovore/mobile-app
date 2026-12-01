@@ -77,7 +77,7 @@ const sortModes = {
 const sortModesOrder = [0, 2, 1, 3];
 
 const sortAlbums = (albums, mode) => {
-  switch (parseInt(mode)) {
+  switch (parseInt(mode, 10)) {
     case 1:
       return Helpers.sliceSortByDate(albums);
     case 2:
@@ -272,7 +272,7 @@ function CollectionScreen({route, navigation}) {
       }
       if (mode == 0) {
         // Filter serie according there completeness status and requested filter mode
-        const fMode = parseInt(serieFilterMode);
+        const fMode = parseInt(serieFilterMode, 10);
         if (fMode > 0) {
           const isComplete = CollectionManager.isSerieComplete(item.ID_SERIE);
           const flagStatus = item.LIB_FLG_FINI_SERIE;
@@ -295,7 +295,7 @@ function CollectionScreen({route, navigation}) {
         }
       } else {
         // For albums, check the status of selected filter modes
-        switch (parseInt(filterMode)) {
+        switch (parseInt(filterMode, 10)) {
           case 1:
             return item.FLG_LU == 'N';
           case 2:
@@ -419,9 +419,9 @@ function CollectionScreen({route, navigation}) {
   };
 
   const onPressCollectionType = selectedIndex => {
-    setCollectionType(parseInt(selectedIndex));
+    setCollectionType(parseInt(selectedIndex, 10));
     Helpers.safeScrollToOffset(flatList, {
-      offset: scrollPos[parseInt(selectedIndex)],
+      offset: scrollPos[parseInt(selectedIndex, 10)],
       animated: false,
     });
   };
@@ -509,7 +509,7 @@ function CollectionScreen({route, navigation}) {
       String(
         Helpers.isValid(item)
           ? collectionType == 0
-            ? parseInt(item.ID_SERIE)
+            ? parseInt(item.ID_SERIE, 10)
             : Helpers.getAlbumUID(item)
           : index,
       ),

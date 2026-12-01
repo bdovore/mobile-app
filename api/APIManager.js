@@ -291,7 +291,9 @@ export async function fetchJSON(
 
           // Get total number of items and compute number of pages to fetch
           let nbItems =
-            multipage && datamode ? parseInt(json[multipageTotalField]) : null;
+            multipage && datamode
+              ? parseInt(json[multipageTotalField], 10)
+              : null;
           let nbPages =
             multipage && datamode ? Math.ceil(nbItems / pageLength) : 1;
           if (!(nbPages >= 1)) {

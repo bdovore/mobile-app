@@ -25,7 +25,7 @@ const APIManager = require('../api/APIManager');
 
 // Server mock: each request returns a promise resolved/rejected by the test
 let requests;
-const pageOf = url => parseInt((url.match(/[?&]page=(\d+)/) ?? [0, 0])[1]);
+const pageOf = url => parseInt((url.match(/[?&]page=(\d+)/) ?? [0, 0])[1], 10);
 const respond = (page, body) => {
   const request = requests.find(r => r.page === page && !r.settled);
   request.settled = true;

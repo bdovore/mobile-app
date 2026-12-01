@@ -124,7 +124,7 @@ function createEntry(schema, item) {
           } else if (value == false) {
             album[key] = 0;
           } else {
-            album[key] = isNaN(parseInt(value)) ? 0 : parseInt(value);
+            album[key] = isNaN(parseInt(value, 10)) ? 0 : parseInt(value, 10);
           }
         } else if (keytype.startsWith('float')) {
           album[key] = parseFloat(value);
@@ -303,7 +303,7 @@ class CCollectionManager {
   }
 
   getAlbumsInSerie(id_serie) {
-    return this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie));
+    return this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie, 10));
   }
 
   getSeries(origine = 0) {
@@ -1174,8 +1174,8 @@ class CCollectionManager {
     if (album.ID_SERIE) {
       ret = this.getAlbums().filtered(
         'ID_SERIE == $0 && ID_TOME == $1',
-        parseInt(album.ID_SERIE),
-        parseInt(album.ID_TOME),
+        parseInt(album.ID_SERIE, 10),
+        parseInt(album.ID_TOME, 10),
       );
       if (ret.length > 0) {
         return ret[0];
@@ -1183,7 +1183,7 @@ class CCollectionManager {
     }
     ret = this.getAlbums().filtered(
       'ID_TOME == $0 && TITRE_TOME == $1',
-      parseInt(album.ID_TOME),
+      parseInt(album.ID_TOME, 10),
       album.TITRE_TOME,
     );
     return ret.length > 0 ? ret[0] : null;
@@ -1205,7 +1205,7 @@ class CCollectionManager {
     }
     const albums = this.getAlbums().filtered(
       'ID_TOME == $0',
-      parseInt(album.ID_TOME),
+      parseInt(album.ID_TOME, 10),
     );
     if (albums.length == 0) {
       return null;
@@ -1221,12 +1221,12 @@ class CCollectionManager {
     if (!global.db || !album || !album.ID_TOME) {
       return;
     }
-    const userNote = note > 0 ? parseInt(note) : null;
+    const userNote = note > 0 ? parseInt(note, 10) : null;
     const userComment = comment ? comment : null;
     try {
       global.db.write(() => {
         this.getAlbums()
-          .filtered('ID_TOME == $0', parseInt(album.ID_TOME))
+          .filtered('ID_TOME == $0', parseInt(album.ID_TOME, 10))
           .forEach(alb => {
             alb.USER_NOTE = userNote;
             alb.USER_COMMENT = userComment;
@@ -1240,8 +1240,8 @@ class CCollectionManager {
   getFirstAlbumEditionOfSerieInCollection(album) {
     let ret = this.getAlbums().filtered(
       'ID_SERIE == $0 && ID_TOME == $1',
-      parseInt(album.ID_SERIE),
-      parseInt(album.ID_TOME),
+      parseInt(album.ID_SERIE, 10),
+      parseInt(album.ID_TOME, 10),
     );
     if (ret.length > 0) {
       return ret[0];
@@ -1249,8 +1249,8 @@ class CCollectionManager {
 
     ret = this.getWishes().filtered(
       'ID_SERIE == $0 && ID_TOME == $1',
-      parseInt(album.ID_SERIE),
-      parseInt(album.ID_TOME),
+      parseInt(album.ID_SERIE, 10),
+      parseInt(album.ID_TOME, 10),
     );
     return ret.length > 0 ? ret[0] : album;
   }
@@ -1258,7 +1258,7 @@ class CCollectionManager {
   getNbOfUserAlbumsInSerie(id_serie) {
     const albums = this.getAlbums().filtered(
       'ID_SERIE == $0',
-      parseInt(id_serie),
+      parseInt(id_serie, 10),
     );
     return albums ? albums.length : 0;
   }
@@ -1266,7 +1266,7 @@ class CCollectionManager {
   getNbOfTomesInCollection = id_serie => {
     const albums = this.getAlbums().filtered(
       'ID_SERIE == $0',
-      parseInt(id_serie),
+      parseInt(id_serie, 10),
     );
     let albsTomes = {};
     albums.forEach(album => {
@@ -1280,7 +1280,7 @@ class CCollectionManager {
   getNbOfUserAlbumsByAuthor(id_author) {
     const albums = this.getAlbums().filtered(
       'ID_COLOR == $0 || ID_SCENAR == $0 || ID_DESSIN == $0',
-      parseInt(id_author),
+      parseInt(id_author, 10),
     );
     return albums ? albums.length : 0;
   }
@@ -1288,14 +1288,16 @@ class CCollectionManager {
   getAlbumEditionsInCollection(id_tome, id_serie) {
     let ret = this.getAlbums().filtered(
       'ID_SERIE == $0 && ID_TOME == $1',
-      parseInt(id_serie),
-      parseInt(id_tome),
+      parseInt(id_serie, 10),
+      parseInt(id_tome, 10),
     );
     return ret.length > 0 ? ret : [];
   }
 
   getSerieInCollection(id_serie) {
-    return global.db?.objectForPrimaryKey('Series', parseInt(id_serie)) ?? null;
+    return (
+      global.db?.objectForPrimaryKey('Series', parseInt(id_serie, 10)) ?? null
+    );
   }
 
   isSerieComplete(id_serie) {
@@ -1318,7 +1320,7 @@ class CCollectionManager {
   setSerieExcludeFlag(serie, isExcluded) {
     let ret = global.db?.objectForPrimaryKey(
       'Series',
-      parseInt(serie.ID_SERIE),
+      parseInt(serie.ID_SERIE, 10),
     );
     if (ret) {
       global.db.write(() => {
@@ -1331,7 +1333,7 @@ class CCollectionManager {
   isSerieExcluded(serie) {
     let ret = global.db?.objectForPrimaryKey(
       'Series',
-      parseInt(serie.ID_SERIE),
+      parseInt(serie.ID_SERIE, 10),
     );
     return ret ? ret.IS_EXCLU == 1 : serie.IS_EXCLU == 1;
   }

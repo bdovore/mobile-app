@@ -291,10 +291,10 @@ function ToCompleteScreen({route, navigation}) {
   };
 
   const onPressCollectionType = selectedIndex => {
-    setCollectionType(parseInt(selectedIndex));
-    if (scrollPos[parseInt(selectedIndex)]) {
+    setCollectionType(parseInt(selectedIndex, 10));
+    if (scrollPos[parseInt(selectedIndex, 10)]) {
       Helpers.safeScrollToOffset(flatList, {
-        offset: scrollPos[parseInt(selectedIndex)],
+        offset: scrollPos[parseInt(selectedIndex, 10)],
         animated: false,
       });
     }

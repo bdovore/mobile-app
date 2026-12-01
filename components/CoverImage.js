@@ -50,7 +50,7 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
 
   // Computed while rendering (an effect would render every cover twice)
   const source = useMemo(() => {
-    switch (parseInt(category)) {
+    switch (parseInt(category, 10)) {
       case 0:
         return APIManager.getSerieCoverURL(item);
       case 2:

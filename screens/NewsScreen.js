@@ -274,7 +274,7 @@ function NewsScreen({route, navigation}) {
 
   const onPressNewsMode = selectedIndex => {
     setNewsMode(selectedIndex);
-    scrollToTop(scrollPos[parseInt(selectedIndex)]);
+    scrollToTop(scrollPos[parseInt(selectedIndex, 10)]);
     onSearchChanged('');
   };
 
