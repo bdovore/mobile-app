@@ -538,7 +538,7 @@ class CCollectionManager {
           const serie = result.items[0];
           try {
             global.db.write(() => {
-              serie.NB_USER_ALBUM = 0;
+              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
               global.db.create('Series', createEntry(SerieSchema, serie));
               console.debug('serie ' + serie.ID_SERIE + ' added to collection');
             });
@@ -594,7 +594,7 @@ class CCollectionManager {
                 const serie = result.items[0];
                 try {
                   global.db.write(() => {
-                    serie.NB_USER_ALBUM = 1;
+                    serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
                     global.db.create('Series', createEntry(SerieSchema, serie));
                     console.debug('serie ' + album.ID_SERIE + ' added to collection');
                   });
@@ -604,7 +604,9 @@ class CCollectionManager {
               }
             });
           } else {
-            global.db.write(() => { serie.NB_USER_ALBUM++; });
+            global.db.write(() => {
+              serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
+            });
           }
         }
       } catch (error) {
@@ -648,15 +650,16 @@ class CCollectionManager {
             console.error('Album removed but still found in collection!');
           }
 
-          // Decrement the serie's counter
+          // Update the serie's counter from the albums actually owned
           let serie = this.getSerieInCollection(album.ID_SERIE);
           if (serie) {
             global.db.write(() => {
-              if (serie.NB_USER_ALBUM == 1) {
+              const nbUserAlbums = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
+              if (nbUserAlbums == 0) {
                 global.db.delete(serie);
                 console.debug('serie ' + album.ID_SERIE + ' removed from collection because no more albums owned');
               } else {
-                serie.NB_USER_ALBUM--;
+                serie.NB_USER_ALBUM = nbUserAlbums;
               }
             });
           }

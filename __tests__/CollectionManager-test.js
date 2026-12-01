@@ -13,6 +13,7 @@ jest.mock('../api/APIManager', () => ({
   fetchCollectionData: jest.fn(() => Promise.resolve()),
   fetchWishlist: jest.fn(() => Promise.resolve()),
   updateAlbumInCollection: jest.fn(() => Promise.resolve()),
+  deleteAlbumInCollection: jest.fn(() => Promise.resolve()),
   addSerieInCollection: jest.fn(() => Promise.resolve()),
   fetchSerie: jest.fn(() => Promise.resolve()),
 }));
@@ -277,6 +278,41 @@ describe('album updates', () => {
     expect(() => CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, callback)).not.toThrow();
     expect(callback).toHaveBeenCalledTimes(2);
     expect(callback.mock.calls[0][0].error).toBeTruthy();
+  });
+});
+
+describe('serie counter', () => {
+  beforeEach(() => {
+    const ok = (id, callback) => { callback({ error: '' }); return Promise.resolve(); };
+    APIManager.updateAlbumInCollection.mockImplementation(ok);
+    APIManager.deleteAlbumInCollection.mockImplementation(ok);
+  });
+
+  it('counts the albums actually owned when an album is added', () => {
+    addLocal('Series', [serie(100, { NB_USER_ALBUM: null })]);
+    addLocal('Albums', [album(1, 10, 100)]);
+
+    CollectionManager.addAlbumToCollection(album(2, 20, 100));
+
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(2);
+  });
+
+  it('keeps the serie while albums are owned, whatever its counter', () => {
+    addLocal('Series', [serie(100, { NB_USER_ALBUM: 1 })]);   // wrong counter
+    addLocal('Albums', [album(1, 10, 100), album(2, 20, 100)]);
+
+    CollectionManager.removeAlbumFromCollection(album(1, 10, 100));
+
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(1);
+  });
+
+  it('removes the serie once its last album is removed, whatever its counter', () => {
+    addLocal('Series', [serie(100, { NB_USER_ALBUM: null })]);
+    addLocal('Albums', [album(1, 10, 100)]);
+
+    CollectionManager.removeAlbumFromCollection(album(1, 10, 100));
+
+    expect(global.db.objectForPrimaryKey('Series', 100)).toBeFalsy();
   });
 });
 
