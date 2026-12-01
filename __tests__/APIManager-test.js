@@ -122,6 +122,35 @@ describe('multipage fetch', () => {
     expect(results.map(r => [r.done, r.error])).toEqual([[false, ''], [true, '']]);
   });
 
+  it('reports an error, not an empty result, when the answer has no data', async () => {
+    const results = [];
+    fetchAlbums((result) => results.push(result));
+    await flush();
+    respond(1, { error: 'Erreur interne' });
+    await flush();
+
+    expect(results.map(r => [r.done, r.error, r.items.length])).toEqual([[true, 'Erreur interne', 0]]);
+  });
+
+  it('reports an error when a page keeps answering without data', async () => {
+    jest.useFakeTimers();
+    const results = [];
+    fetchAlbums((result) => results.push(result));
+    await flush();
+    respond(1, { nbTotal: '1500', data: items(1, 1000) });
+    await flush();
+    for (let i = 0; i < 4; i++) {
+      respond(2, {});
+      await flush();
+      jest.advanceTimersByTime(1000);
+      await flush();
+    }
+
+    const last = results[results.length - 1];
+    expect(last.done).toBe(true);
+    expect(last.error).toMatch(/page 2\/2/);
+  });
+
   it('is done after the first page when the total is missing', async () => {
     const results = [];
     fetchAlbums((result) => results.push(result));
