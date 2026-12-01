@@ -27,12 +27,11 @@
  */
 
 import React, { useState } from 'react';
-import { Alert, Platform, Share, StyleSheet, TouchableOpacity, Text, View, useColorScheme } from 'react-native';
+import { Alert, Platform, Pressable, Share, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
-import { TouchableWithoutFeedback } from 'react-native-gesture-handler';
 
 import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
@@ -656,7 +655,7 @@ function CoreTab() {
           name='Plus'
           component={SearchScreens}
           options={{
-            tabBarButton: props => <TouchableOpacity {...props}
+            tabBarButton: ({ onPress, onLongPress, ...props }) => <Pressable {...props}
               onLongPress={onToggleBurgerMenuPanel}
               onPress={onToggleBurgerMenuPanel} />,
             tabBarLabel: () => <Text style={[tabStyles.label, {
@@ -672,11 +671,9 @@ function CoreTab() {
           name='CollectionStat'
           component={CollectionStatScreens}
           options={{
-            tabBarButton: props => <TouchableWithoutFeedback {...props}
-              onPress={() => {}} style={{ width: 0 }} />,
-            tabBarIcon: (p) => {
-              return getIcon('chart-line', p);
-            }
+            // Hidden tab, only reached from the Plus menu
+            tabBarButton: () => null,
+            tabBarItemStyle: { display: 'none' },
           }}
         />
         <Tab.Screen
@@ -684,11 +681,9 @@ function CoreTab() {
           component={CommentsScreens}
           options={{
             headerShown: false,
-            tabBarButton: props => <TouchableWithoutFeedback {...props}
-              onPress={() => { }} style={{ width: 0 }} />,
-            tabBarIcon: (p) => {
-              return getIcon('FontAwesome/comments-o', p);
-            }
+            // Hidden tab, only reached from the Plus menu
+            tabBarButton: () => null,
+            tabBarItemStyle: { display: 'none' },
           }}
         />
       </Tab.Navigator>
