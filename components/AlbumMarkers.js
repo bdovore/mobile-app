@@ -174,83 +174,25 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     }
   };
 
-  const onReadIt = async () => {
+  // Switch a flag of the album in the collection (marker named 'name')
+  const toggleFlag = (name, field, setter) => {
     if (!Helpers.checkConnection()) { return; }
 
-    const readIt = !(album.FLG_LU == 'O');
-    setProcessingBit('read', true);
-    CollectionManager.setAlbumReadFlag(album, readIt, (result) => {
+    setProcessingBit(name, true);
+    setter.call(CollectionManager, album, album[field] != 'O', (result) => {
       if (!result.error) {
         refreshCallback();
       }
-      setProcessingBit('read', false);
+      setProcessingBit(name, false);
     });
   };
 
-  const onLendIt = async () => {
-    if (!Helpers.checkConnection()) { return; }
-
-    const lendIt = !(album.FLG_PRET == 'O');
-    setProcessingBit('loan', true);
-    CollectionManager.setAlbumLendFlag(album, lendIt, (result) => {
-      if (!result.error) {
-        refreshCallback();
-      }
-      setProcessingBit('loan', false);
-    });
-  };
-
-  const onNumEd = async () => {
-    if (!Helpers.checkConnection()) { return; }
-
-    const numEd = !(album.FLG_NUM == 'O');
-    setProcessingBit('num', true);
-    CollectionManager.setAlbumNumEdFlag(album, numEd, (result) => {
-      if (!result.error) {
-        refreshCallback();
-      }
-      setProcessingBit('num', false);
-    });
-  };
-
-  const onGift = async () => {
-    if (!Helpers.checkConnection()) { return; }
-
-    const gift = !(album.FLG_CADEAU == 'O');
-    setProcessingBit('gift', true);
-    CollectionManager.setAlbumGiftFlag(album, gift, (result) => {
-      if (!result.error) {
-        refreshCallback();
-      }
-      setProcessingBit('gift', false);
-    });
-  };
-
-  const onDedicace = async () => {
-    if (!Helpers.checkConnection()) { return; }
-
-    const dedicace = !(album.FLG_DEDICACE == 'O');
-    setProcessingBit('dedicace', true);
-    CollectionManager.setAlbumDedicaceFlag(album, dedicace, (result) => {
-      if (!result.error) {
-        refreshCallback();
-      }
-      setProcessingBit('dedicace', false);
-    });
-  };
-
-  const onHeadPrint = async () => {
-    if (!Helpers.checkConnection()) { return; }
-
-    const head = !(album.FLG_TETE == 'O');
-    setProcessingBit('head', true);
-    CollectionManager.setAlbumHeadPrintFlag(album, head, (result) => {
-      if (!result.error) {
-        refreshCallback();
-      }
-      setProcessingBit('head', false);
-    });
-  };
+  const onReadIt = () => toggleFlag('read', 'FLG_LU', CollectionManager.setAlbumReadFlag);
+  const onLendIt = () => toggleFlag('loan', 'FLG_PRET', CollectionManager.setAlbumLendFlag);
+  const onNumEd = () => toggleFlag('num', 'FLG_NUM', CollectionManager.setAlbumNumEdFlag);
+  const onGift = () => toggleFlag('gift', 'FLG_CADEAU', CollectionManager.setAlbumGiftFlag);
+  const onDedicace = () => toggleFlag('dedicace', 'FLG_DEDICACE', CollectionManager.setAlbumDedicaceFlag);
+  const onHeadPrint = () => toggleFlag('head', 'FLG_TETE', CollectionManager.setAlbumHeadPrintFlag);
 
   const onExcludeIt = async () => {
     if (!Helpers.checkConnection()) { return; }
