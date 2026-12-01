@@ -27,11 +27,10 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
-import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
 import { GridColors, GridMarkerButton, GridMarkerPill } from './GridMarkers';
+import { MarkerButton } from './MarkerButton';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -135,12 +134,6 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
     }
   }
 
-  const MarkerLoadingIndicator = () => (
-    <View style={[CommonStyles.markerStyle]}>
-      <ActivityIndicator size="small" color={global.isDarkMode ? bdovorlightred : bdovored} style={CommonStyles.markerIconStyle} />
-      <Text style={CommonStyles.markerTextStyle}>{' '}</Text>
-    </View>);
-
   const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
   const isSerieComplete = CollectionManager.isSerieComplete(serie.ID_SERIE);
   const isSerieExcluded = serie.IS_EXCLU == 1;
@@ -162,19 +155,13 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
   return (
     <View style={[{ flexDirection: 'row' }, style, { marginRight: 3 }]}>
 
-      {isProcessing('addingall') ? <MarkerLoadingIndicator /> :
-        (nbOfUserAlbums == 0 && serieAlbums && serieAlbums.length > 0 ?
-          <TouchableOpacity onPress={onHaveAll} title="" style={CommonStyles.markerStyle}>
-            <Icon name={isSerieComplete ? 'check-bold' : 'check'} size={25} color={isSerieComplete ? CommonStyles.markIconEnabled.color : CommonStyles.markIconDisabled.color} style={[CommonStyles.markerIconStyle, { width: 30 }]} />
-            <Text style={[CommonStyles.markerTextStyle, isSerieComplete ? CommonStyles.markIconEnabled : CommonStyles.markIconDisabled]}>J'ai tout !</Text>
-          </TouchableOpacity> : null)}
+      {nbOfUserAlbums == 0 && serieAlbums && serieAlbums.length > 0 ?
+        <MarkerButton icon='check' checkedIcon='check-bold' text={'J\'ai tout !'}
+          checked={isSerieComplete} processing={!!isProcessing('addingall')} onPress={onHaveAll} /> : null}
 
-      {isProcessing('excluding') ? <MarkerLoadingIndicator /> :
-        (nbOfUserAlbums > 0 && showExclude ?
-          <TouchableOpacity onPress={onExcludeIt} title="" style={CommonStyles.markerStyle}>
-            <Icon name='cancel' size={25} color={isSerieExcluded ? CommonStyles.markWishIconEnabled.color : CommonStyles.markIconDisabled.color} style={[CommonStyles.markerIconStyle, isSerieExcluded ? { fontWeight: 'bold' } : null]} />
-            <Text style={[CommonStyles.markerTextStyle, isSerieExcluded ? CommonStyles.markWishIconEnabled : CommonStyles.markIconDisabled]}>Ignorer</Text>
-          </TouchableOpacity> : null)}
+      {nbOfUserAlbums > 0 && showExclude ?
+        <MarkerButton icon='cancel' text='Ignorer' tone='accent' iconStyle={{ fontWeight: 'bold' }}
+          checked={isSerieExcluded} processing={!!isProcessing('excluding')} onPress={onExcludeIt} /> : null}
 
     </View>);
 }

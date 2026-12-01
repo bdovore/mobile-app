@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, SectionList, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, SectionList, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'react-string-format';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -41,6 +41,8 @@ import { chunkSections, useAlbumPresentation } from '../hooks/useAlbumPresentati
 import { CollapsableSection } from '../components/CollapsableSection';
 import { CommonStyles, AlbumItemHeight } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
+import { Icon } from '../components/Icon';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { RatingStars } from '../components/RatingStars';
 import { SerieMarkers } from '../components/SerieMarkers';
@@ -272,12 +274,12 @@ function SerieScreen({ route, navigation }) {
     const nbOfAuthors = authors.length;
     if (!showAllAuthors && nbOfAuthors > 6) {
       return (
-        <Text style={CommonStyles.defaultText}>{getAuthorsLabel()} :{' '}
+        <Text style={[CommonStyles.defaultText, styles.authors]}>
           <Text onPress={() => setShowAllAuthors(true)} style={CommonStyles.linkText}>Collectif</Text>
         </Text>);
     }
     return (nbOfAuthors > 0 ?
-      <Text style={CommonStyles.defaultText}>{getAuthorsLabel()} :{' '}
+      <Text style={[CommonStyles.defaultText, styles.authors]}>
         {nbOfAuthors > 6 ? <Text onPress={() => setShowAllAuthors(false)} style={CommonStyles.linkText}>Collectif : </Text> : null}
         {authors.map((auteur, index, array) => {
           if (auteur.name == 'Collectif') {
@@ -304,46 +306,63 @@ function SerieScreen({ route, navigation }) {
       </View >);
   }
 
+  const theme = getMenuTheme();
+
   return (
     <View style={CommonStyles.screenStyle}>
       <CollapsableSection sectionName='Infos Série' isCollapsed={false} style={{ marginTop: 0 }} onCollapse={toggle} noAnimation={true} >
-        <View style={{ flexDirection: 'row', marginBottom: 0, width: '100%', marginLeft: 0 }} >
-          <TouchableOpacity onPress={onShowSerieImage} style={{ marginLeft: -15, marginRight: 5 }}>
-            <CoverImage item={serie} category={0} style={{ height: 125 }} noResize={false} />
+        <View style={styles.infoRow}>
+          <TouchableOpacity onPress={onShowSerieImage} style={styles.cover}>
+            <CoverImage item={serie} category={0} style={styles.coverImage} noResize={false} />
           </TouchableOpacity>
-          <View style={{ flex: 1, flexDirection: 'row', marginRight: 4 }}>
-            <View style={{ flex: 1, flexGrow: 2, }}>
+          <View style={styles.infoContent}>
+            <View style={styles.infoHeader}>
               {serie.NOTE_SERIE > 0 ?
-                <View style={{ marginVertical: 5 }}>
-                  <RatingStars note={serie.NOTE_SERIE} showRate />
-                </View> : <View style={{ height: 30 }}></View>}
-              {serie.NOM_GENRE ? <Text style={CommonStyles.defaultText}>Genre : {serie.NOM_GENRE} {serie.ORIGINE ? '(' + serie.ORIGINE + ')' : null}</Text> : null}
-              <Text style={CommonStyles.defaultText}>Statut : {serie.LIB_FLG_FINI_SERIE}{serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot' ? ' - ' + serie.NB_TOME + ' tomes' : ''}</Text>
-              {renderAuthors()}
-              {global.showBDovoreIds ? <Text style={[CommonStyles.defaultText, CommonStyles.smallerText]}>ID-BDovore : {serie.ID_SERIE}</Text> : null}
+                <RatingStars note={serie.NOTE_SERIE} showRate style={styles.rating} /> : <View style={{ flex: 1 }} />}
+              <TouchableOpacity onPress={onShowNumberOfAlbums}
+                style={[styles.countPill, { backgroundColor: nbOfUserAlbums > 0 ? theme.successBg : theme.chip }]}>
+                <Icon name='bookshelf' size={14} color={nbOfUserAlbums > 0 ? theme.success : theme.muted} />
+                <Text style={[styles.countText, { color: nbOfUserAlbums > 0 ? theme.success : theme.text }]}>
+                  {nbOfUserAlbums + ' / ' + Math.max(serie.NB_TOME, serie.NB_ALBUM)}
+                </Text>
+              </TouchableOpacity>
             </View>
-            <View style={{ alignContent: 'flex-end', flex: 0, marginRight: -8 }}>
-              <Text onPress={onShowNumberOfAlbums} style={[CommonStyles.defaultText, { textAlign: 'right', top: 5 }]}>
-                {nbOfUserAlbums + ' / ' + Math.max(serie.NB_TOME, serie.NB_ALBUM)}
-                {/*serie.NB_TOME > 0 ? '\n' + CollectionManager.getNbOfTomesInCollection(serie.ID_SERIE) + ' / ' + serie.NB_TOME : ''*/}</Text>
+
+            <View style={styles.tags}>
+              {serie.NOM_GENRE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{serie.NOM_GENRE}</Text> : null}
+              {serie.ORIGINE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{serie.ORIGINE}</Text> : null}
+              {serie.LIB_FLG_FINI_SERIE ?
+                <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
+                  {serie.LIB_FLG_FINI_SERIE}{serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + serie.NB_TOME + ' tomes' : ''}
+                </Text> : null}
+            </View>
+
+            <View style={styles.infoFooter}>
+              <View style={styles.infoFooterText}>
+                {Helpers.getAuthors(getAlbums()).length > 0 ?
+                  <Text style={[styles.label, { color: theme.muted }]}>{getAuthorsLabel().toUpperCase()}</Text> : null}
+                {renderAuthors()}
+                {global.showBDovoreIds ?
+                  <Text style={[styles.id, { color: theme.muted }]}>ID-BDovore : {serie.ID_SERIE}</Text> : null}
+              </View>
               <SerieMarkers item={serie}
-                style={CommonStyles.markersSerieViewStyle}
                 reduceMode={true}
                 showExclude={true}
                 serieAlbums={getAlbums()}
                 refreshCallback={toggle} />
             </View>
           </View>
-          <View>
-          </View>
         </View>
-        {serie.HISTOIRE_SERIE ? <View style={{ marginTop: 4 }}>
-          {!showSynopsis ? <Text onPress={() => setShowSynopsis(true)} style={CommonStyles.linkText}>Afficher le synopsis</Text> : null}
-          {showSynopsis ? <Text>
-            <Text style={CommonStyles.linkText} onPress={() => setShowSynopsis(false)}>Synopsis :{' '}</Text>
-            <Text style={CommonStyles.defaultText}>{Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)}</Text>
-          </Text> : null}
-        </View> : null}
+        {serie.HISTOIRE_SERIE ?
+          <View style={[styles.synopsis, { backgroundColor: theme.chip }]}>
+            <TouchableOpacity onPress={() => setShowSynopsis(!showSynopsis)} style={styles.synopsisHeader}>
+              <Icon name='text-box-outline' size={18} color={theme.accent} />
+              <Text style={[styles.synopsisTitle, { color: theme.text }]}>Synopsis</Text>
+              <Icon name={showSynopsis ? 'chevron-up' : 'chevron-down'} size={20} color={theme.muted} />
+            </TouchableOpacity>
+            {showSynopsis ?
+              <Text style={[styles.synopsisText, { color: theme.text }]}>{Helpers.removeHTMLTags(serie.HISTOIRE_SERIE)}</Text> : null}
+          </View> : null}
       </CollapsableSection>
       {errortext != '' ? (
         <Text style={CommonStyles.errorTextStyle}>
@@ -394,5 +413,105 @@ function SerieScreen({ route, navigation }) {
     </View >
   );
 }
+
+const styles = StyleSheet.create({
+  infoRow: {
+    flexDirection: 'row',
+    marginLeft: -10,
+    marginRight: -4,
+  },
+  cover: {
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  coverImage: {
+    height: 140,
+  },
+  infoContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  infoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 28,
+  },
+  rating: {
+    flex: 1,
+  },
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  countText: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 5,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 8,
+  },
+  tag: {
+    fontSize: 12,
+    fontWeight: '500',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    marginTop: 10,
+    marginBottom: 2,
+  },
+  authors: {
+    fontSize: 14,
+  },
+  infoFooter: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  infoFooterText: {
+    flex: 1,
+    marginRight: 4,
+  },
+  id: {
+    fontSize: 11,
+    marginTop: 6,
+  },
+  synopsis: {
+    borderRadius: 12,
+    marginTop: 10,
+    marginLeft: -10,
+    marginRight: -4,
+    paddingHorizontal: 12,
+  },
+  synopsisHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  synopsisTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  synopsisText: {
+    fontSize: 14,
+    lineHeight: 20,
+    paddingBottom: 12,
+  },
+});
 
 export default SerieScreen;

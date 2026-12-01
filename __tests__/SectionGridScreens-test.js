@@ -190,8 +190,10 @@ describe('SerieScreen', () => {
     renderSerie();
     const before = sections();
     const synopsisLink = tree.root.findAll(
-      node => node.type === Text && node.props.children === 'Afficher le synopsis',
-    )[0];
+      node =>
+        typeof node.props.onPress === 'function' &&
+        node.findAll(child => child.type === Text && child.props.children === 'Synopsis').length > 0,
+    ).pop();
     act(() => synopsisLink.props.onPress());
     expect(sections()).toBe(before);
   });

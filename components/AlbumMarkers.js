@@ -27,14 +27,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { LayoutAnimation, ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, UIManager, View } from 'react-native';
+import { LayoutAnimation, Alert, ScrollView, Text, TouchableOpacity, UIManager, View } from 'react-native';
 
 import { CommonStyles } from '../styles/CommonStyles';
 import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import { Icon } from '../components/Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
+import { MarkerButton } from './MarkerButton';
 import { GridColors, GridMarkerButton, GridMarkerPill, GridMoreButton, gridPillWidth } from './GridMarkers';
 
 
@@ -330,35 +330,17 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     }
   }
 
-  const theme = getMenuTheme();
-
-  const MarkerLoadingIndicator = () => (
-    <View style={[CommonStyles.markerStyle]}>
-      <View style={[CommonStyles.markerChipStyle, { backgroundColor: theme.chip }]}>
-        <ActivityIndicator size="small" color={theme.accent} />
-      </View>
-      <Text style={CommonStyles.markerTextStyle}>{' '}</Text>
-    </View>);
-
-  // Marqueur : pastille arrondie teintée quand l'état est actif, neutre sinon.
   // 'enabledColor' vaut CommonStyles.markWishIconEnabled pour les marqueurs rouges (Je veux, Ignorer).
-  const Marker = ({ name, iconEnabled, iconDisabled, iconStyle, text, onPressCb, isCheckedCb = () => { }, enabledColor = CommonStyles.markIconEnabled }) => {
-    const checked = isCheckedCb();
-    const isRed = enabledColor === CommonStyles.markWishIconEnabled;
-    const color = checked ? (isRed ? theme.accent : theme.success) : theme.text;
-    return (
-      isProcessing(name) ? <MarkerLoadingIndicator /> :
-        <TouchableOpacity onPress={onPressCb} title={text} style={CommonStyles.markerStyle}>
-          <View style={[CommonStyles.markerChipStyle, {
-            backgroundColor: checked ? (isRed ? theme.activeChip : theme.successBg) : theme.chip,
-            borderColor: checked ? color : 'transparent',
-          }]}>
-            <Icon name={checked ? iconEnabled : iconDisabled} size={20} color={color}
-              style={checked ? iconStyle : null} />
-          </View>
-          <Text numberOfLines={1} style={[CommonStyles.markerTextStyle, { color: checked ? color : theme.muted }, checked && { fontWeight: '600' }]}>{text}</Text>
-        </TouchableOpacity>);
-  }
+  const Marker = ({ name, iconEnabled, iconDisabled, iconStyle, text, onPressCb, isCheckedCb = () => { }, enabledColor = CommonStyles.markIconEnabled }) => (
+    <MarkerButton
+      icon={iconDisabled}
+      checkedIcon={iconEnabled}
+      text={text}
+      checked={!!isCheckedCb()}
+      tone={enabledColor === CommonStyles.markWishIconEnabled ? 'accent' : 'success'}
+      processing={!!isProcessing(name)}
+      onPress={onPressCb}
+      iconStyle={iconStyle} />);
 
   const switchExpandMarkers = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);

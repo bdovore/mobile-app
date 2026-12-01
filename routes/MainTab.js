@@ -190,6 +190,9 @@ const headerCommonOptions = {
   headerTruncatedBackTitle: '',
   headerShadowVisible: false,
   headerTitleStyle: { fontWeight: '700' },
+  // Le titre se réduit pour laisser toute leur place aux boutons de droite
+  headerTitleContainerStyle: { flexShrink: 1 },
+  headerRightContainerStyle: { flexBasis: 'auto' },
 };
 
 const defaultStackOptions = {
