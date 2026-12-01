@@ -159,6 +159,13 @@ function createFullEntry(schema, item) {
   return entry;
 }
 
+// Stands for the results of a query while the database is not open yet:
+// supports the Realm Results methods used on the collection
+const NoResults = Object.freeze(Object.assign([], {
+  filtered: () => NoResults,
+  sorted: () => NoResults,
+}));
+
 // Primary keys of the tables synchronized with the server
 const SyncedTables = {
   Series: 'ID_SERIE',
@@ -208,15 +215,20 @@ class CCollectionManager {
     global.collectionManquantsUpdated = false;
   }
 
+  // Delete the database file (schema and data): the collection will be
+  // downloaded again
   resetDatabase() {
     console.debug('/!\\ Database reset /!\\');
     if (global.verbose) {
-      Helpers.showToast(false, 'Réinitilisation de la base de données');
+      Helpers.showToast(false, 'Réinitialisation de la base de données');
     }
-    Realm.deleteFile({}); // TODO: Remove - Delete the database (schema+data)!
-    this.initializeDatabase();
-
+    Realm.deleteFile({});
     Helpers.setAndSaveGlobal('collectionFetched', false);
+  }
+
+  // Resolves once the database is open (immediately if it already is)
+  whenDatabaseReady() {
+    return global.db ? Promise.resolve(global.db) : this.databaseReady;
   }
 
   clearDatabase() {
@@ -231,31 +243,32 @@ class CCollectionManager {
     Helpers.saveTimestamp();
   }
 
-  initializeDatabase(reentry = false) {
+  // Open the database. If it cannot be opened (e.g. corrupted file), it is
+  // deleted and opened once again: never more, a failing open must not loop.
+  initializeDatabase() {
     this.release();
-    try {
-      Realm.open({
-        schema: [
-          { name: 'Albums', primaryKey: '_id', properties: AlbumSchema },
-          { name: 'Series', primaryKey: 'ID_SERIE', properties: SerieSchema },
-          { name: 'Wishes', primaryKey: '_id', properties: AlbumSchema }]
-      }).then(realm => {
+    const open = () => Realm.open({
+      schema: [
+        { name: 'Albums', primaryKey: '_id', properties: AlbumSchema },
+        { name: 'Series', primaryKey: 'ID_SERIE', properties: SerieSchema },
+        { name: 'Wishes', primaryKey: '_id', properties: AlbumSchema }]
+    });
+    this.databaseReady = open()
+      .catch(error => {
+        console.debug(error);
+        this.resetDatabase();
+        return open();
+      })
+      .then(realm => {
         global.db = realm;
         console.debug('Database initialized');
-      }).catch(error => {
-        console.debug(error);
-        if (!reentry) {
-          this.resetDatabase();
-          this.initializeDatabase(true);
-        }
+        return realm;
       });
-    } catch (error) {
-      console.debug(error);
-      if (!reentry) {
-        this.resetDatabase();
-        this.initializeDatabase(true);
-      }
-    }
+    this.databaseReady.catch(error => {
+      console.error('Unable to open the database', error);
+      Helpers.showToast(true, 'Impossible d\'ouvrir la base de données locale.', String(error?.message ?? error));
+    });
+    return this.databaseReady;
   }
 
   filterByOrigine(items, origine) {
@@ -267,8 +280,7 @@ class CCollectionManager {
     if (global.db != null) {
       return this.filterByOrigine(global.db.objects('Albums'), origine);
     } else {
-      // else return empty array
-      return [];
+      return NoResults;
     }
 
 
@@ -282,7 +294,7 @@ class CCollectionManager {
     if (global.db != null) {
       return this.filterByOrigine(global.db.objects('Series'), origine);
     } else {
-      return [];
+      return NoResults;
     }
 
   }
@@ -291,7 +303,7 @@ class CCollectionManager {
     if (global.db != null) {
       return this.filterByOrigine(global.db.objects('Wishes'), origine);
     } else {
-      return [];
+      return NoResults;
     }
 
   }
@@ -357,7 +369,14 @@ class CCollectionManager {
       });
     };
 
-    runStep(0);
+    // The database is opened asynchronously at startup
+    if (global.db) {
+      runStep(0);
+      return;
+    }
+    this.whenDatabaseReady().then(
+      () => { if (isCurrent()) runStep(0); },
+      (error) => { if (isCurrent() && callback) callback({ items: [], done: true, error: String(error?.message ?? error) }, 0); });
   }
 
   // Insert or update the fetched entries in a local table. Once the whole table
@@ -395,7 +414,14 @@ class CCollectionManager {
         return;
       }
       console.debug(result.items.length + ' entries of ' + table + ' fetched');
-      this.syncTable(table, schema, result, keys);
+      try {
+        this.syncTable(table, schema, result, keys);
+      } catch (error) {
+        // The sync stops (and the screen stops loading) instead of waiting forever
+        console.debug(error);
+        callback({ ...result, done: true, error: "Erreur lors de l'enregistrement de la collection." });
+        return;
+      }
       callback(result);
     }).then().catch((error) => console.debug(error));
   }
@@ -938,7 +964,7 @@ class CCollectionManager {
 
   getAlbumInCollection(album) {
     if (album.ID_EDITION) {
-      return global.db.objectForPrimaryKey('Albums', Helpers.getAlbumUID(album)) ?? null;
+      return global.db?.objectForPrimaryKey('Albums', Helpers.getAlbumUID(album)) ?? null;
     }
     let ret;
     if (album.ID_SERIE) {
@@ -952,7 +978,7 @@ class CCollectionManager {
   }
 
   getAlbumInWishlist(album) {
-    return global.db.objectForPrimaryKey('Wishes', Helpers.getAlbumUID(album)) ?? null;
+    return global.db?.objectForPrimaryKey('Wishes', Helpers.getAlbumUID(album)) ?? null;
   }
 
   // Returns the cached user rating & comment of an album ({ note, comment }),
@@ -1020,7 +1046,7 @@ class CCollectionManager {
   }
 
   getSerieInCollection(id_serie) {
-    return global.db.objectForPrimaryKey('Series', parseInt(id_serie)) ?? null;
+    return global.db?.objectForPrimaryKey('Series', parseInt(id_serie)) ?? null;
   }
 
   isSerieComplete(id_serie) {
@@ -1039,7 +1065,7 @@ class CCollectionManager {
   }
 
   setSerieExcludeFlag(serie, isExcluded) {
-    let ret = global.db.objectForPrimaryKey('Series', parseInt(serie.ID_SERIE));
+    let ret = global.db?.objectForPrimaryKey('Series', parseInt(serie.ID_SERIE));
     if (ret) {
       global.db.write(() => {
         ret.IS_EXCLU = isExcluded ? 1 : 0;
@@ -1049,7 +1075,7 @@ class CCollectionManager {
   }
 
   isSerieExcluded(serie) {
-    let ret = global.db.objectForPrimaryKey('Series', parseInt(serie.ID_SERIE));
+    let ret = global.db?.objectForPrimaryKey('Series', parseInt(serie.ID_SERIE));
     return ret ? (ret.IS_EXCLU == 1) : (serie.IS_EXCLU == 1);
   }
 
