@@ -37,7 +37,6 @@ import { Icon } from '../components/Icon';
 import { OfflineMessage } from '../components/OfflineMessage';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useRetryLater } from '../hooks/useRetryLater';
-// import { ScrollView } from 'react-native-gesture-handler';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import * as APIManager from '../api/APIManager';

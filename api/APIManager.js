@@ -406,7 +406,6 @@ export async function fetchMyCollection(context, callback) {
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      //console.log(json);
       callback({ error: '', items: json });
     })
     .catch((error) => {
@@ -422,7 +421,6 @@ export async function fetchCollectionStat(by, context, callback) {
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      //console.log(json);
       callback({ error: '', items: json });
     })
     .catch((error) => {

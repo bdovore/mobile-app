@@ -557,7 +557,6 @@ function CoreTab() {
 
   const isMoreItemEnabled = () => {
     if (showBurgerMenuPanel) return true;
-    //console.log("route: " + routeName);
     switch (routeName) {
       case 'Critiques':
       case 'CollectionStat':

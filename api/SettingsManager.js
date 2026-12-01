@@ -219,12 +219,9 @@ class CSettingsManager {
 
   // Arrow function: also used as NetInfo listener
   connectionCallback = (state) => {
-    //console.log(state);
-    //console.debug('Connection type ' + state.type + (state.isConnected ? ' enabled' : ' disabled'));
     if (!global.forceOffline) {
       global.connectionType = state.type;
       global.isConnected = state.isConnected != null ? state.isConnected : state.isInternetReachable;
-      //console.debug('Global connection state: ' + global.isConnected);
       if (global.showConnectionMessages) {
         Helpers.showToast(false, 'Connexion ' + state.type + (state.isConnected ? ' activée' : ' désactivée'));
       }

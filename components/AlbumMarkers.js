@@ -74,23 +74,19 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
 
   const refresh = () => {
     if (!item) { return; }
-    //console.debug("REFRESH MARKERS FOR ALBUM: " + item.ID_TOME + " EDITION " + item.ID_EDITION + " SERIE " + item.ID_SERIE);
     let alb = null;
     alb = CollectionManager.getAlbumInWishlist(item);
     if (alb) {
       setShowAllMarks(false);
-      //console.debug('Album ' + alb.ID_TOME + ' série ' + alb.ID_SERIE + ' edition ' + alb.ID_EDITION + ' found in wishlist with flag: ' + alb.FLG_ACHAT);
     } else {
       alb = CollectionManager.getAlbumInCollection(item);
       if (alb) {
         setShowAllMarks(!reduceMode);
-        //console.debug('Album ' + alb.ID_TOME + ' série ' + alb.ID_SERIE + ' edition ' + alb.ID_EDITION + ' found in collection');
       }
     }
     if (!alb) {
       alb = item;
       setShowAllMarks(false);
-      //console.debug('Album ' + alb.ID_TOME + ' série ' + alb.ID_SERIE + ' edition ' + alb.ID_EDITION + ' not found in collection or wishlist');
       CollectionManager.resetAlbumFlags(alb);
     }
 

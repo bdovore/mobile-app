@@ -28,8 +28,8 @@
 
 import 'react-native-gesture-handler';
 
-import React, { useEffect } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import React from 'react';
+import { useColorScheme } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
 
@@ -39,31 +39,20 @@ import MainTab from './routes/MainTab';
 
 declare global {
   var isDarkMode: boolean;
-  var ToastRef: any;
 }
 
 const App = () => {
 
   // Note: the splash screen is hidden by MainTab, once the session is loaded
 
-  global.isDarkMode
- = useColorScheme() === 'dark';
+  global.isDarkMode = useColorScheme() === 'dark';
   console.debug('Set dark mode to ' + global.isDarkMode);
   rebuildSheet();
-
-  useEffect(() => {
-    const subscription = Appearance.addChangeListener(({ colorScheme }) => {
-      global.isDarkMode = colorScheme === 'dark';
-      rebuildSheet();
-    });
-
-    return () => subscription.remove();
-  }, []);
 
   return (
     <NavigationContainer theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
       <MainTab />
-      <Toast ref={(ref) => global.ToastRef = ref} />
+      <Toast />
     </NavigationContainer>
   );
 };

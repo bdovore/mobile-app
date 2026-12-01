@@ -109,7 +109,6 @@ function NewsScreen({ route, navigation }) {
   }
 
   useEffect(() => {
-    //refreshDataIfNeeded();
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
       refreshDataIfNeeded();

@@ -148,9 +148,6 @@ function CollectionScreen({ route, navigation }) {
   }
 
   const refreshDataIfNeeded = (force = false) => {
-    //console.log('refreshing ????? local ' + cachedToken + '/' + global.localTimestamp + ' to server ' + global.token + '/' + global.serverTimestamp);
-    //console.log(' autoSync: ' + global.autoSync + ' collectFetched: ' + global.collectionFetched);
-    //console.log(' forceOffline: ' + global.forceOffline + ' collectFetched: ' + global.collectionFetched);
     if ((force || global.autoSync) &&
       !global.forceOffline && cachedToken != 'fetching' &&
       (cachedToken != global.token || global.localTimestamp != global.serverTimestamp || !global.collectionFetched)) {
@@ -167,7 +164,6 @@ function CollectionScreen({ route, navigation }) {
   }
 
   useEffect(() => {
-    //refreshDataIfNeeded();
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
       refreshDataIfNeeded();

@@ -132,11 +132,9 @@ function createEntry(schema, item) {
         } else if (keytype.startsWith('string')) {
           album[key] = value != 'null' ? value : null;
         } else {
-          //console.debug('Unknown type (' + keytype + ') for key ' + key);
         }
       }
       else {
-        //console.debug('skip ' + key+ ' = ' + value);
       }
     }
     catch (error) {
@@ -375,7 +373,6 @@ class CCollectionManager {
           global.db.create(table, entry, 'modified');
           keys.add(entry[pk]);
         } catch (error) {
-          //console.log(error);
         }
       });
 
