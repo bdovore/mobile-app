@@ -63,7 +63,7 @@ function AboutPanel({ isVisible, visibleSetter }) {
       <MenuCard style={styles.infoCard}>
         <Text style={[styles.appName, { color: theme.text }]}>{pkg.displayName}</Text>
         <Text style={[styles.version, { color: theme.muted }]}>
-          Version {pkg.version} · {Platform.OS == 'ios' ? 'iOS' : 'Android'} · Mars 2026
+          Version {pkg.version} · {Platform.OS == 'ios' ? 'iOS' : 'Android'} · Décembre 2026
         </Text>
         <Text style={[styles.authors, { color: theme.muted }]} onPress={onToggleSponsoredLinks}>
           Code par Joachim Pouderoux & Thomas Cohu
