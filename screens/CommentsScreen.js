@@ -109,7 +109,7 @@ function CommentsScreen({route, navigation}) {
       }
       setLoading(true);
       fetchComments();
-    } else if (comments.length == 0) {
+    } else if (comments.length === 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch comments again in 2sec.');
       }

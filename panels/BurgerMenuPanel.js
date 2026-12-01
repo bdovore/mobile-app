@@ -147,7 +147,7 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
             styles.accountHeader,
             {
               backgroundColor:
-                routeName == 'Login' ? theme.activeBg : theme.chip,
+                routeName === 'Login' ? theme.activeBg : theme.chip,
             },
             pressed && {opacity: 0.7},
           ]}>

@@ -184,7 +184,7 @@ function CollectionScreen({route, navigation}) {
     if (
       (force || global.autoSync) &&
       !global.forceOffline &&
-      cachedToken != 'fetching' &&
+      cachedToken !== 'fetching' &&
       (cachedToken != global.token ||
         global.localTimestamp != global.serverTimestamp ||
         !global.collectionFetched)
@@ -255,7 +255,7 @@ function CollectionScreen({route, navigation}) {
 
     return collection.filter(item => {
       // Search for keywords if provided
-      if (lowerSearchText != '') {
+      if (lowerSearchText !== '') {
         // search text in lowercase title without taking accents
         if (
           (mode == 1
@@ -282,13 +282,13 @@ function CollectionScreen({route, navigation}) {
             case 2:
               return !isComplete;
             case 3:
-              return flagStatus == 'One Shot';
+              return flagStatus === 'One Shot';
             case 4:
-              return flagStatus == 'Fini';
+              return flagStatus === 'Fini';
             case 5:
-              return flagStatus == 'En cours';
+              return flagStatus === 'En cours';
             case 6:
-              return flagStatus == 'Interrompue';
+              return flagStatus === 'Interrompue';
             default:
               return false;
           }
@@ -297,11 +297,11 @@ function CollectionScreen({route, navigation}) {
         // For albums, check the status of selected filter modes
         switch (parseInt(filterMode, 10)) {
           case 1:
-            return item.FLG_LU == 'N';
+            return item.FLG_LU === 'N';
           case 2:
-            return item.FLG_PRET == 'O';
+            return item.FLG_PRET === 'O';
           case 3:
-            return item.FLG_NUM == 'O';
+            return item.FLG_NUM === 'O';
         }
       }
       return true;
@@ -310,7 +310,7 @@ function CollectionScreen({route, navigation}) {
 
   const applyFilters = () => {
     if (
-      stateRefKeywords.current == '' &&
+      stateRefKeywords.current === '' &&
       collectionGenre == 0 &&
       filterMode == 0
     ) {
@@ -324,7 +324,7 @@ function CollectionScreen({route, navigation}) {
     }
 
     if (
-      stateRefKeywords.current == '' &&
+      stateRefKeywords.current === '' &&
       collectionGenre == 0 &&
       serieFilterMode == 0
     ) {
@@ -404,7 +404,7 @@ function CollectionScreen({route, navigation}) {
       loadingSteps -= result.done ? 1 : 0;
     }
     setLoading(loadingSteps > 0);
-    if (loadingSteps == 0) {
+    if (loadingSteps === 0) {
       const millis = Date.now() - loadTime;
       console.debug('Collection loaded in ' + millis / 1000 + ' seconds');
       cachedToken = global.token;
@@ -478,7 +478,7 @@ function CollectionScreen({route, navigation}) {
         return null;
       }
       const props = {navigation, item: Helpers.toDict(item)};
-      return collectionType == 0 ? (
+      return collectionType === 0 ? (
         <SerieItem
           {...props}
           index={index}
@@ -498,7 +498,7 @@ function CollectionScreen({route, navigation}) {
   );
 
   const gridDetails =
-    collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+    collectionType === 0 ? serieGridDetailCount() : albumGridDetailCount(false);
   const gridItemLayout = useMemo(
     () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
     [getGridItemLayout, gridDetails],
@@ -508,7 +508,7 @@ function CollectionScreen({route, navigation}) {
     (item, index) =>
       String(
         Helpers.isValid(item)
-          ? collectionType == 0
+          ? collectionType === 0
             ? parseInt(item.ID_SERIE, 10)
             : Helpers.getAlbumUID(item)
           : index,
@@ -651,7 +651,7 @@ function CollectionScreen({route, navigation}) {
               windowSize={10}
               {...getListTuning(gridDetails)}
               data={
-                collectionType == 0
+                collectionType === 0
                   ? filteredSeries
                     ? filteredSeries
                     : CollectionManager.getSeries()
@@ -686,7 +686,7 @@ function CollectionScreen({route, navigation}) {
                   ]}>
                   <SearchField
                     placeholder={
-                      collectionType == 0
+                      collectionType === 0
                         ? format(
                             filterModesSeriesSearch[serieFilterMode],
                             CollectionManager.CollectionGenres[
@@ -704,7 +704,7 @@ function CollectionScreen({route, navigation}) {
                     onClear={() => setKeywords('')}
                     value={keywords}
                   />
-                  {collectionType == 0 ? (
+                  {collectionType === 0 ? (
                     <IconButton
                       icon="filter-variant"
                       active={serieFilterMode != 0}

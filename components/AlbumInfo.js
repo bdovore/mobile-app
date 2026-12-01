@@ -43,7 +43,7 @@ export const AlbumStatusFlags = [
 
 // États de l'album dans la collection
 export function getAlbumStatusFlags(item) {
-  return AlbumStatusFlags.filter(flag => item[flag.field] == 'O');
+  return AlbumStatusFlags.filter(flag => item[flag.field] === 'O');
 }
 
 // Date de parution de l'édition, et si elle est à venir

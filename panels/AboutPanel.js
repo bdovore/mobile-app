@@ -74,7 +74,7 @@ function AboutPanel({isVisible, visibleSetter}) {
           {pkg.displayName}
         </Text>
         <Text style={[styles.version, {color: theme.muted}]}>
-          Version {pkg.version} · {Platform.OS == 'ios' ? 'iOS' : 'Android'} ·
+          Version {pkg.version} · {Platform.OS === 'ios' ? 'iOS' : 'Android'} ·
           Décembre 2026
         </Text>
         <Text

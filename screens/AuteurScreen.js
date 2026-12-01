@@ -95,12 +95,12 @@ function AuteurScreen({route, navigation}) {
   const scrollToTopLatest = useLatestCallback(() => scrollToTop());
 
   const setAuthorPresentationMode = mode => {
-    if (mode == 'series') {
+    if (mode === 'series') {
       setDisplayMode('series');
       return;
     }
     setDisplayMode('date');
-    setDescendingDateSort(mode == 'latest');
+    setDescendingDateSort(mode === 'latest');
   };
 
   const onChangeAuthorPresentationMode = () => {
@@ -119,7 +119,7 @@ function AuteurScreen({route, navigation}) {
     }
 
     const sections =
-      displayMode == 'series'
+      displayMode === 'series'
         ? auteurAlbumsBySeries
         : [
             {
@@ -343,7 +343,7 @@ function AuteurScreen({route, navigation}) {
       ? auteurAlbumsByDate
       : auteurAlbumsByDate.slice().reverse();
     const baseSections =
-      displayMode == 'series'
+      displayMode === 'series'
         ? auteurAlbumsBySeries
         : [
             {
@@ -373,7 +373,7 @@ function AuteurScreen({route, navigation}) {
   ]);
 
   const selectedPresentationMode =
-    displayMode == 'series'
+    displayMode === 'series'
       ? 'series'
       : descendingDateSort
       ? 'latest'
@@ -429,7 +429,7 @@ function AuteurScreen({route, navigation}) {
                 </Text>
               </View>
             </View>
-            {name != Helpers.reverseAuteurName(author.PSEUDO) && name != '' ? (
+            {name != Helpers.reverseAuteurName(author.PSEUDO) && name !== '' ? (
               <Text
                 style={[styles.realName, {color: theme.muted}]}
                 numberOfLines={1}>
@@ -532,7 +532,7 @@ function AuteurScreen({route, navigation}) {
                 accessibilityLabel="Tri des albums"
               />
             ) : null;
-          return displayMode == 'series' ? (
+          return displayMode === 'series' ? (
             <SectionHeader
               title={section.title}
               icon="book-open-variant"

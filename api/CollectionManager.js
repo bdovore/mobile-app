@@ -129,7 +129,7 @@ function createEntry(schema, item) {
         } else if (keytype.startsWith('float')) {
           album[key] = parseFloat(value);
         } else if (keytype.startsWith('string')) {
-          album[key] = value != 'null' ? value : null;
+          album[key] = value !== 'null' ? value : null;
         } else {
         }
       } else {
@@ -335,7 +335,7 @@ class CCollectionManager {
   }
 
   isCollectionEmpty(origine = 0) {
-    return this.numberOfAlbums(origine) == 0;
+    return this.numberOfAlbums(origine) === 0;
   }
 
   // Fetch all the collection in a row (series, albums then wishlist).
@@ -536,7 +536,7 @@ class CCollectionManager {
     if (album.FLG_TYPE_TOME == 1 || title.startsWith('Pack ')) {
       return 2; // Coffret
     }
-    if (album.FLG_INT_TOME == 'O') {
+    if (album.FLG_INT_TOME === 'O') {
       return 1; // Intégrale
     }
     if (
@@ -626,7 +626,7 @@ class CCollectionManager {
       let nbalbums = 0;
       for (let i = 0; i < serieAlbums.length; i++) {
         const album = serieAlbums[i];
-        if (this.getAlbumType(album) == 0) {
+        if (this.getAlbumType(album) === 0) {
           nbalbums++;
           this.addAlbumToCollection(album, callback);
         }
@@ -811,7 +811,7 @@ class CCollectionManager {
               const nbUserAlbums = this.getNbOfUserAlbumsInSerie(
                 album.ID_SERIE,
               );
-              if (nbUserAlbums == 0) {
+              if (nbUserAlbums === 0) {
                 global.db.delete(serie);
                 console.debug(
                   'serie ' +
@@ -1208,7 +1208,7 @@ class CCollectionManager {
       'ID_TOME == $0',
       parseInt(album.ID_TOME, 10),
     );
-    if (albums.length == 0) {
+    if (albums.length === 0) {
       return null;
     }
     const rated = albums.filtered('USER_NOTE > 0');

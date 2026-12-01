@@ -264,7 +264,7 @@ export async function fetchJSON(
     context ? context.navigation : null,
     () => {
       let userMode = false;
-      if (global.token != '') {
+      if (global.token !== '') {
         userMode = true;
       }
 
@@ -321,7 +321,7 @@ export async function fetchJSON(
                 formatResult(
                   pageData,
                   pagesError,
-                  nbPendingPages == 0,
+                  nbPendingPages === 0,
                   nbItems,
                 ),
               );

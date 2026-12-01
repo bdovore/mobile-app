@@ -271,14 +271,14 @@ class CSettingsManager {
   isWifiConnected() {
     return (
       !global.forceOffline &&
-      global.connectionType == 'wifi' &&
+      global.connectionType === 'wifi' &&
       global.isConnected
     );
   }
 
   // Returns true if device is detected as a tablet (empirical guess for Android!)
   isTablet() {
-    if (Platform.os == 'ios') {
+    if (Platform.os === 'ios') {
       return Platform.isPad;
     }
 

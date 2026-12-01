@@ -105,7 +105,7 @@ const StatsStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
 
 const ShareIconName =
-  Platform.OS == 'ios'
+  Platform.OS === 'ios'
     ? 'Ionicons/share-outline'
     : 'Ionicons/share-social-outline';
 

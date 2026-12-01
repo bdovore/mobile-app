@@ -77,7 +77,7 @@ export function SerieItem({
     const theme = getMenuTheme();
     const status = item.LIB_FLG_FINI_SERIE
       ? item.LIB_FLG_FINI_SERIE +
-        (item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot'
+        (item.NB_TOME && item.LIB_FLG_FINI_SERIE !== 'One Shot'
           ? ' · ' + Helpers.pluralWord(item.NB_TOME, 'tome')
           : '')
       : null;
@@ -153,7 +153,7 @@ export function SerieItem({
                   {backgroundColor: theme.chip, color: theme.text},
                 ]}>
                 {item.LIB_FLG_FINI_SERIE}
-                {item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot'
+                {item.NB_TOME && item.LIB_FLG_FINI_SERIE !== 'One Shot'
                   ? ' · ' + Helpers.pluralWord(item.NB_TOME, 'tome')
                   : ''}
               </Text>

@@ -170,7 +170,7 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
       visibleSetter={visibleSetter}
       title={hasExistingRating ? 'Modifier mon avis' : 'Donner mon avis'}
       subtitle={tome}
-      style={Platform.OS == 'ios' ? {minHeight: windowHeight * 0.95} : null}>
+      style={Platform.OS === 'ios' ? {minHeight: windowHeight * 0.95} : null}>
       <MenuCard style={styles.card}>
         <Text style={[styles.label, {color: theme.muted}]}>VOTRE NOTE</Text>
         <View style={styles.rating}>
@@ -224,7 +224,7 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
           {backgroundColor: theme.accent},
           (pressed || loading) && {opacity: 0.7},
         ]}>
-        {loading == 'save' ? (
+        {loading === 'save' ? (
           <ActivityIndicator color="white" />
         ) : (
           <>
@@ -245,7 +245,7 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
             {backgroundColor: theme.chip},
             (pressed || loading) && {opacity: 0.7},
           ]}>
-          {loading == 'delete' ? (
+          {loading === 'delete' ? (
             <ActivityIndicator color={theme.accent} />
           ) : (
             <>

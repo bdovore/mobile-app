@@ -186,7 +186,7 @@ function SerieScreen({route, navigation}) {
               section.data.forEach(album => {
                 CollectionManager.setAlbumExcludedFlag(
                   album,
-                  dict[parseInt(album.ID_TOME, 10)] == 1,
+                  dict[parseInt(album.ID_TOME, 10)] === 1,
                 );
               });
             });
@@ -242,7 +242,7 @@ function SerieScreen({route, navigation}) {
   const getAuthorsLabel = () => {
     let authors = Helpers.getAuthors(getAlbums());
     let len = authors.length;
-    if (len == 1 && authors.name == 'Collectif') {
+    if (len === 1 && authors.name === 'Collectif') {
       len++;
     }
     return Helpers.pluralize(len, 'Auteur');
@@ -372,8 +372,8 @@ function SerieScreen({route, navigation}) {
           </Text>
         ) : null}
         {authors.map((auteur, index, array) => {
-          if (auteur.name == 'Collectif') {
-            return nbOfAuthors == 1 ? (
+          if (auteur.name === 'Collectif') {
+            return nbOfAuthors === 1 ? (
               <Text key={index * 2} style={CommonStyles.defaultText}>
                 {auteur.name}
                 {index != array.length - 1 ? ' / ' : ''}
@@ -515,7 +515,7 @@ function SerieScreen({route, navigation}) {
                     {backgroundColor: theme.chip, color: theme.text},
                   ]}>
                   {serie.LIB_FLG_FINI_SERIE}
-                  {serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot'
+                  {serie.NB_TOME && serie.LIB_FLG_FINI_SERIE !== 'One Shot'
                     ? ' · ' + Helpers.pluralWord(serie.NB_TOME, 'tome')
                     : ''}
                 </Text>
@@ -553,7 +553,7 @@ function SerieScreen({route, navigation}) {
           />
         ) : null}
       </CollapsableSection>
-      {errortext != '' ? (
+      {errortext !== '' ? (
         <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
       ) : null}
       {loading ? (
@@ -579,7 +579,7 @@ function SerieScreen({route, navigation}) {
               title={Helpers.pluralize(count, title)}
               icon={SerieSectionIcons[title] ?? 'book-outline'}
               count={count}
-              right={index == 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null}
+              right={index === 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null}
             />
           )}
           extraData={toggleElement}

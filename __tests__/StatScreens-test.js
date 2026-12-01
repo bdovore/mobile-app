@@ -153,7 +153,7 @@ describe('CollectionStatScreen', () => {
       note: {error: '', items: []},
     });
     const tree = render(CollectionStatScreen);
-    expect(texts(tree).filter(text => text == 'Aucune donnée').length).toBe(3);
+    expect(texts(tree).filter(text => text === 'Aucune donnée').length).toBe(3);
     expect(texts(tree)).toContain('Aucune note pour le moment');
   });
 

@@ -156,7 +156,7 @@ export function SerieMarkers({
 
   return (
     <View style={[{flexDirection: 'row'}, style, {marginRight: 3}]}>
-      {nbOfUserAlbums == 0 && serieAlbums && serieAlbums.length > 0 ? (
+      {nbOfUserAlbums === 0 && serieAlbums && serieAlbums.length > 0 ? (
         <MarkerButton
           icon="check"
           checkedIcon="check-bold"

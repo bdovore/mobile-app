@@ -43,7 +43,7 @@ export function toDict(item) {
     keys = item.objectSchema().properties;
   }
   for (const key in keys) {
-    if (key != '_id') {
+    if (key !== '_id') {
       object[key] = item[key];
     }
   }
@@ -178,7 +178,7 @@ export function sortByUserRating(data, field = 'USER_NOTE') {
 // Albums deleted from the database meanwhile (e.g. removed from the wishlist
 // from a list row) are skipped: reading their fields would throw.
 export function filterAlbumsWithSearchKeywords(albums, keywords = '') {
-  if (keywords == '' || !albums) {
+  if (keywords === '' || !albums) {
     return albums;
   }
   const kw = lowerCaseNoAccentuatedChars(keywords);
@@ -191,7 +191,7 @@ export function filterAlbumsWithSearchKeywords(albums, keywords = '') {
 }
 
 export function filterSeriesWithSearchKeywords(series, keywords = '') {
-  if (keywords == '' || !series) {
+  if (keywords === '' || !series) {
     return series;
   }
   const kw = lowerCaseNoAccentuatedChars(keywords);
@@ -331,11 +331,11 @@ export function getAlbumAuthorsByRole(album) {
         a =>
           a.name &&
           !a.name.match(/<.*>/) &&
-          a.name != 'Aucun' &&
+          a.name !== 'Aucun' &&
           !a.name.startsWith('Indéterminé'),
       )
       .filter((a, pos, self) => self.findIndex(it => it.name == a.name) == pos);
-    if (authors.length == 0) {
+    if (authors.length === 0) {
       return;
     }
     const key = authors.map(a => a.name).join('|');
@@ -361,7 +361,7 @@ export function getAlbumAuthorsByRole(album) {
 
 // Placeholder author names that must not be displayed as links
 export function isPlaceholderAuthor(name) {
-  return !name || name == 'Collectif' || name.startsWith('Indéterminé');
+  return !name || name === 'Collectif' || name.startsWith('Indéterminé');
 }
 
 export function noteToString(rate) {
@@ -414,7 +414,7 @@ export function capitalizedWords(str) {
 }
 
 export function isAlbumBW(album) {
-  return album.copseudo == '<n&b>';
+  return album.copseudo === '<n&b>';
 }
 
 export function convertDate(date) {
@@ -490,7 +490,7 @@ export function priceToString(price) {
 // Returns '' for an empty price and null if the input is invalid.
 export function parsePrice(text) {
   const str = (text ?? '').replace(/[\s€]/g, '').replace(',', '.');
-  if (str == '') {
+  if (str === '') {
     return '';
   }
   if (!/^\d+(\.\d{0,2})?$/.test(str)) {

@@ -109,7 +109,7 @@ function ToCompleteScreen({route, navigation}) {
 
     if (
       (global.autoSync || force) &&
-      fetchedToken.current != 'fetching' &&
+      fetchedToken.current !== 'fetching' &&
       !global.forceOffline &&
       (fetchedToken.current != global.token ||
         !global.collectionManquantsUpdated)
@@ -215,7 +215,7 @@ function ToCompleteScreen({route, navigation}) {
       setErrortext('');
       setScrollPos([0, 0]);
       fetchSeries(++fetchRequest.current);
-    } else if (series.length == 0 && albums.length == 0) {
+    } else if (series.length === 0 && albums.length === 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch tocomplete again in 2sec.');
       }
@@ -356,7 +356,7 @@ function ToCompleteScreen({route, navigation}) {
   );
 
   const gridDetails =
-    collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+    collectionType === 0 ? serieGridDetailCount() : albumGridDetailCount(false);
   const gridItemLayout = useMemo(
     () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
     [getGridItemLayout, gridDetails],
@@ -366,7 +366,7 @@ function ToCompleteScreen({route, navigation}) {
     (item, index) =>
       String(
         Helpers.isValid(item)
-          ? collectionType == 0
+          ? collectionType === 0
             ? item.ID_SERIE
             : Helpers.getAlbumUID(item)
           : index,
@@ -403,7 +403,7 @@ function ToCompleteScreen({route, navigation}) {
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {!global.autoSync &&
-        (!global.collectionManquantsUpdated || albums.length == 0) ? (
+        (!global.collectionManquantsUpdated || albums.length === 0) ? (
           <IconButton
             icon="refresh"
             onPress={() => refreshDataIfNeeded(true)}
@@ -458,7 +458,7 @@ function ToCompleteScreen({route, navigation}) {
             windowSize={10}
             {...getListTuning(gridDetails)}
             data={
-              collectionType == 0
+              collectionType === 0
                 ? Helpers.filterSeriesWithSearchKeywords(
                     filteredSeries,
                     keywords,
@@ -494,7 +494,7 @@ function ToCompleteScreen({route, navigation}) {
                 ]}>
                 <SearchField
                   placeholder={
-                    collectionType == 0
+                    collectionType === 0
                       ? 'Rechercher dans les séries incomplètes...'
                       : 'Rechercher dans les albums manquants...'
                   }

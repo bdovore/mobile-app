@@ -371,7 +371,7 @@ function AlbumScreen({route, navigation}) {
 
   const renderAuthorRows = () => {
     const groups = Helpers.getAlbumAuthorsByRole(album);
-    if (groups.length == 0) {
+    if (groups.length === 0) {
       return null;
     }
     return (
@@ -425,7 +425,7 @@ function AlbumScreen({route, navigation}) {
       ? 'ISBN ' + album.ISBN_EDITION
       : null;
     const hasCollection =
-      album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>';
+      album.NOM_COLLECTION && album.NOM_COLLECTION !== '<N/A>';
     return (
       <View style={styles.details}>
         <View style={styles.tiles}>
@@ -558,7 +558,7 @@ function AlbumScreen({route, navigation}) {
     } else {
       // Refresh album parameters when album flags are changed in the markers component
       const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
-      setIsBorrowed(colAlb.FLG_PRET == 'O');
+      setIsBorrowed(colAlb.FLG_PRET === 'O');
       setBorrower(colAlb.NOM_PRET);
       setBorrowerEmail(colAlb.EMAIL_PRET);
       setComment(colAlb.comment);
@@ -812,7 +812,7 @@ function AlbumScreen({route, navigation}) {
               <Text style={CommonStyles.defaultText}>Acheté le :</Text>
               {isSavingBit('purchaseDate') ? (
                 <BitLoadingIndicator />
-              ) : Platform.OS == 'ios' ? (
+              ) : Platform.OS === 'ios' ? (
                 <DateTimePicker
                   value={Helpers.isoToDate(purchaseDate)}
                   mode="date"

@@ -164,7 +164,7 @@ export function AlbumMarkers({
     }
 
     // Switch the want it flag
-    const wantIt = !(album.FLG_ACHAT == 'O');
+    const wantIt = !(album.FLG_ACHAT === 'O');
     setProcessingBit('wish', true);
     if (wantIt) {
       CollectionManager.addAlbumToWishlist(album, result => {
@@ -192,7 +192,7 @@ export function AlbumMarkers({
     }
 
     setProcessingBit(name, true);
-    setter.call(CollectionManager, album, album[field] != 'O', result => {
+    setter.call(CollectionManager, album, album[field] !== 'O', result => {
       if (!result.error) {
         refreshCallback();
       }
@@ -285,7 +285,7 @@ export function AlbumMarkers({
   if (gridMode) {
     // Icon-only markers displayed over the cover. Secondary markers are available
     // through the "more" button (onMorePress), which opens the full markers panel.
-    const isWished = album.FLG_ACHAT == 'O';
+    const isWished = album.FLG_ACHAT === 'O';
     const isExcludedAlbum = CollectionManager.isAlbumExcluded(album);
     const markers = [];
     if (showOwn) {
@@ -329,7 +329,7 @@ export function AlbumMarkers({
     const shownMarkers = compact
       ? markers.filter(m => m.checked).slice(0, 1)
       : markers;
-    if (shownMarkers.length == 0 && !onMorePress) {
+    if (shownMarkers.length === 0 && !onMorePress) {
       return null;
     }
     return (
@@ -407,14 +407,14 @@ export function AlbumMarkers({
             />
           ) : null}
 
-          {album.FLG_ACHAT == 'O' || !isAlbumInCollection ? (
+          {album.FLG_ACHAT === 'O' || !isAlbumInCollection ? (
             <Marker
               name="wish"
               iconEnabled="heart"
               iconDisabled="heart-outline"
               text="Je veux"
               onPressCb={onWantIt}
-              isCheckedCb={() => album.FLG_ACHAT == 'O'}
+              isCheckedCb={() => album.FLG_ACHAT === 'O'}
               enabledColor={CommonStyles.markWishIconEnabled}
             />
           ) : null}
@@ -451,7 +451,7 @@ export function AlbumMarkers({
                     iconDisabled="book-outline"
                     text="Lu"
                     onPressCb={onReadIt}
-                    isCheckedCb={() => album.FLG_LU == 'O'}
+                    isCheckedCb={() => album.FLG_LU === 'O'}
                   />
 
                   <Marker
@@ -460,7 +460,7 @@ export function AlbumMarkers({
                     iconDisabled="handshake-outline"
                     text="Prêt"
                     onPressCb={onLendIt}
-                    isCheckedCb={() => album.FLG_PRET == 'O'}
+                    isCheckedCb={() => album.FLG_PRET === 'O'}
                   />
 
                   <Marker
@@ -469,7 +469,7 @@ export function AlbumMarkers({
                     iconDisabled="devices"
                     text="Ed. Num."
                     onPressCb={onNumEd}
-                    isCheckedCb={() => album.FLG_NUM == 'O'}
+                    isCheckedCb={() => album.FLG_NUM === 'O'}
                   />
                 </View>
               ) : null}
@@ -485,7 +485,7 @@ export function AlbumMarkers({
                 iconDisabled="gift-outline"
                 text="Cadeau"
                 onPressCb={onGift}
-                isCheckedCb={() => album.FLG_CADEAU == 'O'}
+                isCheckedCb={() => album.FLG_CADEAU === 'O'}
               />
 
               <Marker
@@ -494,7 +494,7 @@ export function AlbumMarkers({
                 iconDisabled="Custom/dedicace"
                 text="Dédicace"
                 onPressCb={onDedicace}
-                isCheckedCb={() => album.FLG_DEDICACE == 'O'}
+                isCheckedCb={() => album.FLG_DEDICACE === 'O'}
               />
 
               <Marker
@@ -503,7 +503,7 @@ export function AlbumMarkers({
                 iconDisabled="FontAwesome/diamond"
                 text="E.O."
                 onPressCb={onHeadPrint}
-                isCheckedCb={() => album.FLG_TETE == 'O'}
+                isCheckedCb={() => album.FLG_TETE === 'O'}
               />
             </View>
           ) : null}

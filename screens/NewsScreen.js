@@ -124,7 +124,7 @@ function NewsScreen({route, navigation}) {
 
   const refreshDataIfNeeded = () => {
     if (
-      cachedToken != 'fetching' &&
+      cachedToken !== 'fetching' &&
       !global.forceOffline &&
       cachedToken != global.token
     ) {
@@ -179,7 +179,7 @@ function NewsScreen({route, navigation}) {
           setLoading(false);
           console.debug(error);
         });
-    } else if (userNewsAlbums.length == 0) {
+    } else if (userNewsAlbums.length === 0) {
       if (global.verbose) {
         Helpers.showToast(
           false,
@@ -220,7 +220,7 @@ function NewsScreen({route, navigation}) {
           setLoading(false);
           console.debug(error);
         });
-    } else if (trendAlbums.length == 0) {
+    } else if (trendAlbums.length === 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch news again in 2sec.');
       }

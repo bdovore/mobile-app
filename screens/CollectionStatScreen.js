@@ -62,7 +62,7 @@ const toNumber = value => parseFloat(value) || 0;
 
 // Ranked horizontal bars: full name, bar proportional to the first value, value at the end
 function RankingChart({items, color, theme, formatValue = v => String(v)}) {
-  if (items.length == 0) {
+  if (items.length === 0) {
     return (
       <Text style={[styles.empty, {color: theme.muted}]}>Aucune donnée</Text>
     );
@@ -117,7 +117,7 @@ const ColumnLabelHeight = 84;
 // Column chart: y scale with light grid lines, value above each column and
 // full names written diagonally below the axis
 function ColumnChart({items, color, theme, formatValue = v => String(v)}) {
-  if (items.length == 0) {
+  if (items.length === 0) {
     return (
       <Text style={[styles.empty, {color: theme.muted}]}>Aucune donnée</Text>
     );
@@ -273,8 +273,8 @@ function CollectionStatScreen({route, navigation}) {
   const theme = getMenuTheme();
 
   const onPresentationChanged = index => {
-    setGraphMode(index == 1);
-    Helpers.setAndSaveGlobal('statGraphMode', index == 1);
+    setGraphMode(index === 1);
+    Helpers.setAndSaveGlobal('statGraphMode', index === 1);
   };
 
   // Stable, calls the current fetchData (the effects below are created once)
@@ -313,7 +313,7 @@ function CollectionStatScreen({route, navigation}) {
       }
       setErrortext('');
       fetchInfo();
-    } else if (!dataGenre || dataGenre.length == 0) {
+    } else if (!dataGenre || dataGenre.length === 0) {
       if (global.verbose) {
         Helpers.showToast(
           false,

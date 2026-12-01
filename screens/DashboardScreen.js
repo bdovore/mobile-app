@@ -126,7 +126,7 @@ function DashboardScreen({route, navigation}) {
       }
       setErrortext('');
       fetchInfo();
-    } else if (!data || data.length == 0) {
+    } else if (!data || data.length === 0) {
       if (global.verbose) {
         Helpers.showToast(
           false,
