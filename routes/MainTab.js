@@ -94,25 +94,25 @@ const CommentsStack = createStackNavigator();
 
 const ShareIconName = Platform.OS == 'ios' ? 'Ionicons/share-outline' : 'Ionicons/share-social-outline';
 
-const onShareCollectionPress = () => {
+const shareUrl = (url) => {
+  Share.share({
+    message: url,
+    url: url
+  });
+}
 
-  const shareCollection = () => {
-    const url = APIManager.bdovoreBaseURL + '/guest?user=' + Helpers.getLoggedUserid();
-    Share.share({
-      message: url,
-      url: url
-    });
-  }
+// Share the public page of the collection or of the wishlist: it can only be
+// seen by others once the collection is open (Compte > Mon profil)
+const sharePublicPage = (path, title, closedMessage) => {
+  const share = () => shareUrl(APIManager.bdovoreBaseURL + path + '?user=' + Helpers.getLoggedUserid());
 
   if (global.openCollection) {
-    shareCollection();
+    share();
   } else {
-    Alert.alert('Partager ma collection',
-      'Le lien partagé ne fonctionnera qu\'après avoir autorisé la consultation de ' +
-      'votre collection par d\'autres utilisateurs dans Compte > Mon profil.',
+    Alert.alert(title, closedMessage,
       [{
         text: "Oui",
-        onPress: () => shareCollection()
+        onPress: share
       }, {
         text: "Annuler",
         onPress: () => { },
@@ -122,34 +122,26 @@ const onShareCollectionPress = () => {
   }
 }
 
-const onShareSeriePress = async (item) => {
-  const url = APIManager.bdovoreBaseURL + '/serie-bd-' + item.ID_SERIE;
-  Share.share({
-    message: url,
-    url: url
-  });
-}
+const onShareCollectionPress = () => sharePublicPage('/guest', 'Partager ma collection',
+  'Le lien partagé ne fonctionnera qu\'après avoir autorisé la consultation de ' +
+  'votre collection par d\'autres utilisateurs dans Compte > Mon profil.');
+
+const onShareWishlistPress = () => sharePublicPage('/guest/wishlist', 'Partager ma wishlist',
+  'Le lien partagé ne fonctionnera que si vous avez autorisé la consultation de ' +
+  'votre collection par d\'autres utilisateurs dans Compte > Mon profil.');
+
+// Buttons on the right of a header
+const HeaderButtons = ({ children }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+    {children}
+  </View>
+);
 
 const shareAlbumButton = (item) => {
   return (
-    <HeaderButton icon={ShareIconName} onPress={() => onShareAlbumPress(item)} accessibilityLabel='Partager' style={{ marginRight: 12 }} />
+    <HeaderButton icon={ShareIconName} onPress={() => shareUrl(APIManager.bdovoreBaseURL + '/Album?id_tome=' + item.ID_TOME)}
+      accessibilityLabel='Partager' style={{ marginRight: 12 }} />
   );
-}
-
-const onShareAlbumPress = async (item) => {
-  const url = APIManager.bdovoreBaseURL + '/Album?id_tome=' + item.ID_TOME;
-  Share.share({
-    message: url,
-    url: url
-  });
-}
-
-const onShareAuthorPress = async (item) => {
-  const url = APIManager.bdovoreBaseURL + '/auteur-bd-' + item.ID_AUTEUR;
-  Share.share({
-    message: url,
-    url: url
-  });
 }
 
 const shareCollectionButton = () => {
@@ -160,19 +152,21 @@ const shareCollectionButton = () => {
 
 const shareSerieButton = (item) => {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+    <HeaderButtons>
       <HeaderPresentationToggle />
-      <HeaderButton icon={ShareIconName} onPress={() => onShareSeriePress(item)} accessibilityLabel='Partager' />
-    </View>
+      <HeaderButton icon={ShareIconName} onPress={() => shareUrl(APIManager.bdovoreBaseURL + '/serie-bd-' + item.ID_SERIE)}
+        accessibilityLabel='Partager' />
+    </HeaderButtons>
   );
 }
 
-const authorScreenButtons = (route, navigation, item) => {
+const authorScreenButtons = (item) => {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+    <HeaderButtons>
       <HeaderPresentationToggle />
-      <HeaderButton icon={ShareIconName} onPress={() => onShareAuthorPress(item)} accessibilityLabel='Partager' />
-    </View>
+      <HeaderButton icon={ShareIconName} onPress={() => shareUrl(APIManager.bdovoreBaseURL + '/auteur-bd-' + item.ID_AUTEUR)}
+        accessibilityLabel='Partager' />
+    </HeaderButtons>
   );
 }
 
@@ -205,80 +199,83 @@ const darkStackOptions = {
   headerTintColor: bdovorlightred,
 };
 
-function CollectionScreens({ route, navigation }) {
-  // Re-render (header and tab colors) when the system theme changes
-  useColorScheme();
+const stackOptions = () => global.isDarkMode ? darkStackOptions : defaultStackOptions;
 
-  const [collectionGenre, setCollectionGenre] = useState(0);
+// Screens of a serie, an album and an author, which can be opened from every tab
+const detailScreens = (Stack) => (
+  <>
+    <Stack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
+      options={({ route }) => ({
+        title: route.params.item?.NOM_SERIE,
+        headerRight: () => shareSerieButton(route.params.item)
+      })} />
+    <Stack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
+      options={({ route }) => ({
+        title: route.params.item?.TITRE_TOME,
+        headerRight: () => shareAlbumButton(route.params.item)
+      })} />
+    <Stack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
+      options={({ route }) => ({
+        title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
+        headerRight: () => authorScreenButtons(route.params.author)
+      })} />
+  </>
+);
+
+// Collection genre (BD, mangas, comics…) displayed by the first screen of a
+// tab, and the header button opening the panel to choose it
+function useCollectionGenre(initialGenre = 0, noAllEntry = false) {
+  const [collectionGenre, setCollectionGenre] = useState(initialGenre);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
 
-  const onDashboardScreenPress = (userid) => {
-    navigation.push('Dashboard', { userid });
-  }
+  const genreButton = (route, navigation) => (
+    <>
+      <HeaderButton icon='Ionicons/library-outline' onPress={() => setShowCollectionChooser(show => !show)}
+        active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
+      <CollectionPanel route={route}
+        navigation={navigation}
+        isVisible={showCollectionChooser}
+        visibleSetter={setShowCollectionChooser}
+        collectionGenre={collectionGenre}
+        setCollectionGenre={setCollectionGenre}
+        noAllEntry={noAllEntry} />
+    </>
+  );
 
-  const onStatScreenPress = (userid) => {
-    navigation.push('CollectionStat', { userid });
-  }
+  return [collectionGenre, genreButton];
+}
 
-  const onCollectionGenrePress = () => {
-    setShowCollectionChooser(!showCollectionChooser);
-  }
-
-  const settingsButton = (route, navigation) => {
-    return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
-        <HeaderButton icon='AntDesign/dashboard' onPress={() => onDashboardScreenPress(Helpers.getLoggedUserid())} accessibilityLabel='Tableau de bord' />
-
-          <HeaderButton icon='Ionicons/stats-chart-outline' onPress={() => onStatScreenPress(Helpers.getLoggedUserid())} accessibilityLabel='Statistiques' />
-
-        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
-
-        <CollectionPanel route={route}
-          navigation={navigation}
-          isVisible={showCollectionChooser}
-          visibleSetter={setShowCollectionChooser}
-          collectionGenre={collectionGenre}
-          setCollectionGenre={setCollectionGenre} />
-      </View>
-    );
-  }
+function CollectionScreens({ navigation }) {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
+  const [collectionGenre, genreButton] = useCollectionGenre();
 
   return (
-    <CollectionStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <CollectionStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <CollectionStack.Screen name='Ma collection '
         component={CollectionScreen}
         options={({ route }) => {
           route.params = { collectionGenre: collectionGenre };
           return {
-            //headerLeft: () => accountButton(navigation),
-            headerRight: () => settingsButton(route, navigation),
+            headerRight: () => (
+              <HeaderButtons>
+                <HeaderButton icon='AntDesign/dashboard' onPress={() => navigation.push('Dashboard')} accessibilityLabel='Tableau de bord' />
+                <HeaderButton icon='Ionicons/stats-chart-outline' onPress={() => navigation.push('CollectionStat')} accessibilityLabel='Statistiques' />
+                {genreButton(route, navigation)}
+              </HeaderButtons>),
           };
         }} />
       <CollectionStack.Screen name='Dashboard' component={DashboardScreen}
-        options={({ route }) => ({
+        options={{
           title: 'Tableau de bord',
           headerRight: () => shareCollectionButton()
-        })} />
-        <CollectionStack.Screen name='CollectionStat' component={CollectionStatScreen}
-        options={({ route }) => ({
+        }} />
+      <CollectionStack.Screen name='CollectionStat' component={CollectionStatScreen}
+        options={{
           title: 'Statistiques de la collection',
           headerRight: () => shareCollectionButton()
-        })} />
-      <CollectionStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.NOM_SERIE,
-          headerRight: () => shareSerieButton(route.params.item)
-        })} />
-      <CollectionStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.TITRE_TOME,
-          headerRight: () => shareAlbumButton(route.params.item)
-        })} />
-      <CollectionStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-        options={({ route, navigation }) => ({
-          title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-          headerRight: () => authorScreenButtons(route, navigation, route.params.author)
-        })} />
+        }} />
+      {detailScreens(CollectionStack)}
       <CollectionStack.Screen name='BarcodeScanner' component={BarcodeScanner}
         options={({ title: 'Scan code-barre' })} />
     </CollectionStack.Navigator>
@@ -288,85 +285,24 @@ function CollectionScreens({ route, navigation }) {
 function WishlistScreens({ navigation }) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-
-  const [collectionGenre, setCollectionGenre] = useState(0);
-  const [showCollectionChooser, setShowCollectionChooser] = useState(false);
-
-  const onCollectionGenrePress = () => {
-    setShowCollectionChooser(!showCollectionChooser);
-  }
-
-  const onShareWishlistPress = () => {
-
-    const shareWishlist = () => {
-      const url = APIManager.bdovoreBaseURL + '/guest/wishlist?user=' + Helpers.getLoggedUserid();
-      Share.share({
-        message: url,
-        url: url
-      });
-    }
-
-    if (global.openCollection) {
-      shareWishlist();
-    } else {
-      Alert.alert('Partager ma wishlist',
-        'Le lien partagé ne fonctionnera que si vous avez autorisé la consultation de ' +
-        'votre collection par d\'autres utilisateurs dans Compte > Mon profil.',
-        [{
-          text: "Oui",
-          onPress: () => shareWishlist()
-        }, {
-          text: "Annuler",
-          onPress: () => { },
-          style: "cancel"
-        }],
-        { cancelable: true });
-    }
-  }
-
-
-  const settingsButton = (route, navigation) => {
-    return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
-        <HeaderButton icon={ShareIconName} onPress={onShareWishlistPress} accessibilityLabel='Partager' />
-        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
-
-        <CollectionPanel route={route}
-          navigation={navigation}
-          isVisible={showCollectionChooser}
-          visibleSetter={setShowCollectionChooser}
-          collectionGenre={collectionGenre}
-          setCollectionGenre={setCollectionGenre} />
-      </View>
-    );
-  }
+  const [collectionGenre, genreButton] = useCollectionGenre();
 
   return (
-    <WishlistStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <WishlistStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <WishlistStack.Screen name='Mes envies'
         component={WishlistScreen}
         options={({ route }) => {
           route.params = { collectionGenre: collectionGenre };
           return {
-            headerRight: () => settingsButton(route, navigation),
+            headerRight: () => (
+              <HeaderButtons>
+                <HeaderButton icon={ShareIconName} onPress={onShareWishlistPress} accessibilityLabel='Partager' />
+                {genreButton(route, navigation)}
+              </HeaderButtons>),
           };
         }}
       />
-      <WishlistStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.NOM_SERIE,
-          headerRight: () => shareSerieButton(route.params.item)
-        })} />
-      <WishlistStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.TITRE_TOME,
-          headerRight: () => shareAlbumButton(route.params.item)
-        })} />
-      <WishlistStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-        options={({ route, navigation }) => ({
-          title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-          headerRight: () => authorScreenButtons(route, navigation, route.params.author)
-        })} />
+      {detailScreens(WishlistStack)}
     </WishlistStack.Navigator>
   );
 }
@@ -374,54 +310,19 @@ function WishlistScreens({ navigation }) {
 function ToCompleteScreens({ navigation }) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-
-  const [collectionGenre, setCollectionGenre] = useState(0);
-  const [showCollectionChooser, setShowCollectionChooser] = useState(false);
-
-  const onCollectionGenrePress = () => {
-    setShowCollectionChooser(!showCollectionChooser);
-  }
-
-  const settingsButton = (route, navigation) => {
-    return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
-        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
-
-        <CollectionPanel route={route}
-          navigation={navigation}
-          isVisible={showCollectionChooser}
-          visibleSetter={setShowCollectionChooser}
-          collectionGenre={collectionGenre}
-          setCollectionGenre={setCollectionGenre} />
-      </View>
-    );
-  }
+  const [collectionGenre, genreButton] = useCollectionGenre();
 
   return (
-    <ToCompleteStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <ToCompleteStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <ToCompleteStack.Screen name='Albums manquants'
         component={ToCompleteScreen}
         options={({ route }) => {
           route.params = { collectionGenre: collectionGenre };
           return {
-            headerRight: () => settingsButton(route, navigation),
+            headerRight: () => <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>,
           };
         }} />
-      <ToCompleteStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.NOM_SERIE,
-          headerRight: () => shareSerieButton(route.params.item)
-        })} />
-      <ToCompleteStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.TITRE_TOME,
-          headerRight: () => shareAlbumButton(route.params.item)
-        })} />
-      <ToCompleteStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-        options={({ route, navigation }) => ({
-          title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-          headerRight: () => authorScreenButtons(route, navigation, route.params.author)
-        })} />
+      {detailScreens(ToCompleteStack)}
     </ToCompleteStack.Navigator>
   );
 }
@@ -429,119 +330,54 @@ function ToCompleteScreens({ navigation }) {
 function NewsScreens({ navigation }) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, setCollectionGenre] = useState(1);
-  const [showCollectionChooser, setShowCollectionChooser] = useState(false);
-
-  const onCollectionGenrePress = () => {
-    setShowCollectionChooser(!showCollectionChooser);
-  }
-
-  const settingsButton = (route, navigation) => {
-    return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
-
-        <HeaderButton icon='Ionicons/library-outline' onPress={onCollectionGenrePress} active={collectionGenre != 0} accessibilityLabel='Collection à afficher' />
-
-        <CollectionPanel route={route}
-          navigation={navigation}
-          isVisible={showCollectionChooser}
-          visibleSetter={setShowCollectionChooser}
-          collectionGenre={collectionGenre}
-          setCollectionGenre={setCollectionGenre}
-          noAllEntry={true} />
-      </View>
-    );
-  }
+  // The news are always about a genre: BD by default, no "all" entry
+  const [collectionGenre, genreButton] = useCollectionGenre(1, true);
 
   return (
-    <NewsStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <NewsStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <NewsStack.Screen name='Actualité ' component={NewsScreen}
         options={({ route }) => {
           route.params = { collectionGenre: collectionGenre };
           return {
-            headerRight: () => settingsButton(route, navigation),
+            headerRight: () => <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>,
           };
         }} />
-      <NewsStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.TITRE_TOME,
-          headerRight: () => shareAlbumButton(route.params.item)
-        })} />
-      <NewsStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.NOM_SERIE,
-          headerRight: () => shareSerieButton(route.params.item)
-        })} />
-      <NewsStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-        options={({ route, navigation }) => ({
-          title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-          headerRight: () => authorScreenButtons(route, navigation, route.params.author)
-        })} />
+      {detailScreens(NewsStack)}
     </NewsStack.Navigator>
   );
 }
 
-function SearchScreens({ navigation }) {
+function SearchScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <SearchStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <SearchStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <SearchStack.Screen name='Rechercher ' component={SearchScreen} />
-      <SearchStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.NOM_SERIE,
-          headerRight: () => shareSerieButton(route.params.item)
-        })} />
-      <SearchStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.TITRE_TOME,
-          headerRight: () => shareAlbumButton(route.params.item)
-        })} />
-      <SearchStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-        options={({ route, navigation }) => ({
-          title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-          headerRight: () => authorScreenButtons(route, navigation, route.params.author)
-        })} />
+      {detailScreens(SearchStack)}
       <SearchStack.Screen name='BarcodeScanner' component={BarcodeScanner}
         options={({ title: 'Scan code-barre' })} />
     </SearchStack.Navigator>
   );
 }
 
-function CollectionStatScreens({ navigation }) {
+function CollectionStatScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <StatsStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <StatsStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <StatsStack.Screen name='Statistiques de la Collection' component={CollectionStatScreen} />
     </StatsStack.Navigator>
   );
 }
 
-function CommentsScreens({ navigation }) {
+function CommentsScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   return (
-    <CommentsStack.Navigator detachInactiveScreens={false} screenOptions={global.isDarkMode ? darkStackOptions : defaultStackOptions}>
+    <CommentsStack.Navigator detachInactiveScreens={false} screenOptions={stackOptions()}>
       <CommentsStack.Screen name='Comments' component={CommentsScreen}
-        options={({ route }) => ({
-          title: 'Dernières critiques',
-        })} />
-      <CommentsStack.Screen name='Serie' component={SerieScreen} getId={getSerieScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.NOM_SERIE,
-          headerRight: () => shareSerieButton(route.params.item)
-        })} />
-      <CommentsStack.Screen name='Album' component={AlbumScreen} getId={getAlbumScreenId}
-        options={({ route }) => ({
-          title: route.params.item?.TITRE_TOME,
-          headerRight: () => shareAlbumButton(route.params.item)
-        })} />
-      <CommentsStack.Screen name='Auteur' component={AuteurScreen} getId={getAuteurScreenId}
-        options={({ route, navigation }) => ({
-          title: Helpers.reverseAuteurName(route.params.author?.PSEUDO),
-          headerRight: () => authorScreenButtons(route, navigation, route.params.author)
-        })} />
+        options={{ title: 'Dernières critiques' }} />
+      {detailScreens(CommentsStack)}
     </CommentsStack.Navigator>
   )
 }

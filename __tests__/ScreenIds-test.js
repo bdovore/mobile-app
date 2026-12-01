@@ -95,17 +95,19 @@ describe('navigation stacks declaration', () => {
   const source = fs.readFileSync(path.join(__dirname, '../routes/MainTab.js'), 'utf8');
   const screens = [...source.matchAll(/<(\w+)\.Screen name='(Album|Serie|Auteur)'[^\n]*/g)];
 
-  it('declares the album/serie/author screens in each stack', () => {
-    expect(screens.length).toBe(18);
+  it('declares the album/serie/author screens once, used by each stack', () => {
+    expect(screens.length).toBe(3);
+    const stacks = [...source.matchAll(/\{detailScreens\((\w+)\)\}/g)].map(m => m[1]);
+    expect(stacks.sort()).toEqual(['CollectionStack', 'CommentsStack', 'NewsStack', 'SearchStack', 'ToCompleteStack', 'WishlistStack']);
   });
 
   it.each([
     ['Album', 'getAlbumScreenId'],
     ['Serie', 'getSerieScreenId'],
     ['Auteur', 'getAuteurScreenId'],
-  ])('uses a screen id for every %s screen', (name, getId) => {
+  ])('uses a screen id for the %s screen', (name, getId) => {
     const declarations = screens.filter(m => m[2] === name);
-    expect(declarations.length).toBe(6);
+    expect(declarations.length).toBe(1);
     declarations.forEach(m => expect(m[0]).toContain('getId={' + getId + '}'));
   });
 });
