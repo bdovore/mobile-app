@@ -30,11 +30,13 @@
 // (e.g. on a double tap): pushing a screen with an existing id moves the
 // existing screen on top of the stack instead of creating a new one.
 
-export const getAlbumScreenId = ({ params }) =>
-  params?.item?.ID_TOME ? params.item.ID_TOME + '-' + (params.item.ID_EDITION ?? '') : undefined;
+export const getAlbumScreenId = ({params}) =>
+  params?.item?.ID_TOME
+    ? params.item.ID_TOME + '-' + (params.item.ID_EDITION ?? '')
+    : undefined;
 
-export const getSerieScreenId = ({ params }) =>
+export const getSerieScreenId = ({params}) =>
   params?.item?.ID_SERIE ? String(params.item.ID_SERIE) : undefined;
 
-export const getAuteurScreenId = ({ params }) =>
+export const getAuteurScreenId = ({params}) =>
   params?.author?.ID_AUTEUR ? String(params.author.ID_AUTEUR) : undefined;

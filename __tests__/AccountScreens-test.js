@@ -252,9 +252,12 @@ it('connexion impossible hors ligne sans fabriquer de faux jeton', async () => {
 
 it('un double appui sur « Se connecter » n’envoie qu’une connexion', async () => {
   let finishLogin;
-  Auth.login.mockImplementation(() => new Promise(resolve => {
-    finishLogin = resolve;
-  }));
+  Auth.login.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        finishLogin = resolve;
+      }),
+  );
   await act(async () => {
     tree = renderer.create(<LoginScreen navigation={navigation} />);
   });

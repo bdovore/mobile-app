@@ -52,7 +52,6 @@ import {
 // Kept for existing imports
 export {getCoverWidth, getGridItemHeight};
 
-
 export function CoverGridItem({
   item,
   width,
@@ -87,7 +86,9 @@ export function CoverGridItem({
           style={[styles.cover, coverStyle]}
         />
         {badge ? <View style={styles.coverBadge}>{badge}</View> : null}
-        {badgeRight ? <View style={styles.coverBadgeRight}>{badgeRight}</View> : null}
+        {badgeRight ? (
+          <View style={styles.coverBadgeRight}>{badgeRight}</View>
+        ) : null}
         {actions ? <View style={styles.coverActions}>{actions}</View> : null}
       </View>
       <Text
@@ -110,7 +111,12 @@ export function CoverGridDetail({children, style}) {
   const theme = getMenuTheme();
   return (
     <Text
-      style={[CommonStyles.itemText, styles.detail, {color: theme.muted, height: GridDetailHeight * fontScale}, style]}
+      style={[
+        CommonStyles.itemText,
+        styles.detail,
+        {color: theme.muted, height: GridDetailHeight * fontScale},
+        style,
+      ]}
       numberOfLines={1}>
       {children}
     </Text>
@@ -125,15 +131,27 @@ export function CoverGridProgress({owned, total}) {
   const progress = total > 0 ? Math.min(1, owned / total) : 0;
   return (
     <View style={[styles.progress, {height: GridDetailHeight * fontScale}]}>
-      <Icon name="bookshelf" size={13} color={complete ? theme.success : theme.muted} />
-      <Text style={[styles.progressText, {color: complete ? theme.success : theme.text}]} numberOfLines={1}>
+      <Icon
+        name="bookshelf"
+        size={13}
+        color={complete ? theme.success : theme.muted}
+      />
+      <Text
+        style={[
+          styles.progressText,
+          {color: complete ? theme.success : theme.text},
+        ]}
+        numberOfLines={1}>
         {owned} / {total}
       </Text>
       <View style={[styles.progressTrack, {backgroundColor: theme.chip}]}>
         <View
           style={[
             styles.progressFill,
-            {width: `${Math.max(progress * 100, 4)}%`, backgroundColor: theme.success},
+            {
+              width: `${Math.max(progress * 100, 4)}%`,
+              backgroundColor: theme.success,
+            },
           ]}
         />
       </View>

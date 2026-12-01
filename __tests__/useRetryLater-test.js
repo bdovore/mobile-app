@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-const render = (callback) => {
+const render = callback => {
   let tree;
   act(() => {
     tree = renderer.create(<Screen callback={callback} />);
@@ -30,7 +30,7 @@ it('calls the latest callback once, and can be planned again after it ran', () =
   const tree = render(first);
 
   retry();
-  retry();   // ignored: a call is already planned
+  retry(); // ignored: a call is already planned
   act(() => tree.update(<Screen callback={latest} />));
   jest.advanceTimersByTime(2000);
   expect(first).not.toHaveBeenCalled();

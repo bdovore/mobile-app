@@ -27,11 +27,10 @@
  */
 
 import React from 'react';
-import { CommonActions } from '@react-navigation/native';
+import {CommonActions} from '@react-navigation/native';
 
-import { OptionSheet } from '../components/MenuSheet';
+import {OptionSheet} from '../components/MenuSheet';
 import CollectionManager from '../api/CollectionManager';
-
 
 const CollectionIcons = {
   0: 'bookshelf',
@@ -40,31 +39,43 @@ const CollectionIcons = {
   3: 'lightning-bolt-outline',
 };
 
-function CollectionPanel({ route, navigation, isVisible, visibleSetter, collectionGenre, setCollectionGenre, noAllEntry = false }) {
-
-  const onCollectionGenreChanged = (mode) => {
+function CollectionPanel({
+  route,
+  navigation,
+  isVisible,
+  visibleSetter,
+  collectionGenre,
+  setCollectionGenre,
+  noAllEntry = false,
+}) {
+  const onCollectionGenreChanged = mode => {
     setCollectionGenre(mode);
     visibleSetter(false);
     navigation.dispatch({
       ...CommonActions.setParams({
-        collectionGenre: mode
+        collectionGenre: mode,
       }),
       source: route.key,
     });
-  }
+  };
 
   const options = Object.entries(CollectionManager.CollectionGenres)
     .slice(noAllEntry ? 1 : 0)
-    .map(([mode, title]) => ({ key: mode, label: title[0], icon: CollectionIcons[mode] }));
+    .map(([mode, title]) => ({
+      key: mode,
+      label: title[0],
+      icon: CollectionIcons[mode],
+    }));
 
   return (
     <OptionSheet
       isVisible={isVisible}
       visibleSetter={visibleSetter}
-      title='Collection à afficher'
+      title="Collection à afficher"
       options={options}
       selectedKey={collectionGenre}
-      onSelect={onCollectionGenreChanged} />
+      onSelect={onCollectionGenreChanged}
+    />
   );
 }
 

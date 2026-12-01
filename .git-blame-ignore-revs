@@ -1,0 +1,5 @@
+# Commits de formatage, ignorés par git blame :
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# [chore] Formate le code avec eslint --fix (prettier)
+73bbb2c63013c995bb73d5beaac560b5b2c4d2f9

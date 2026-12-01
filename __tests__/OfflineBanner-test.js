@@ -148,7 +148,9 @@ describe('OfflineBanner', () => {
     global.isConnected = false;
     global.lastSyncDate = new Date(2026, 10, 30, 14, 5).toISOString();
     await render();
-    expect(texts().some(t => t.startsWith('Collection synchronisée le 30/11'))).toBe(true);
+    expect(
+      texts().some(t => t.startsWith('Collection synchronisée le 30/11')),
+    ).toBe(true);
   });
 });
 
@@ -157,7 +159,7 @@ describe('OfflineMessage', () => {
     await act(async () => {
       tree = renderer.create(
         <OfflineMessage
-          title='Actualité indisponible hors connexion'
+          title="Actualité indisponible hors connexion"
           navigation={navigation}
           onRetry={onRetry}
         />,
@@ -198,9 +200,9 @@ describe('OfflineMessage', () => {
 describe('formatSyncDate', () => {
   const now = new Date(2026, 11, 1, 10, 0);
   it('formats a date of the current year', () => {
-    expect(formatSyncDate(new Date(2026, 10, 30, 14, 5).toISOString(), now)).toBe(
-      'le 30/11 à 14:05',
-    );
+    expect(
+      formatSyncDate(new Date(2026, 10, 30, 14, 5).toISOString(), now),
+    ).toBe('le 30/11 à 14:05');
   });
   it('adds the year of an older date', () => {
     expect(formatSyncDate(new Date(2025, 0, 2, 8, 0).toISOString(), now)).toBe(

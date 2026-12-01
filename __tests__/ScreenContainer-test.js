@@ -34,7 +34,9 @@ beforeEach(() => {
   mockInsets = {top: 0, bottom: 0, left: 0, right: 0};
   colorScheme = 'dark';
   mounts = 0;
-  jest.spyOn(ReactNative, 'useColorScheme').mockImplementation(() => colorScheme);
+  jest
+    .spyOn(ReactNative, 'useColorScheme')
+    .mockImplementation(() => colorScheme);
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -48,7 +50,8 @@ const render = () => {
 };
 const containerStyle = tree =>
   StyleSheet.flatten(tree.root.findAllByType(View)[0].props.style);
-const label = tree => tree.root.findByProps({testID: 'screen'}).props.children.join('');
+const label = tree =>
+  tree.root.findByProps({testID: 'screen'}).props.children.join('');
 
 it('passes its props to the screen', () => {
   const tree = render();

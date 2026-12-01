@@ -36,7 +36,9 @@ import CollectionManager from './CollectionManager';
 // Opens the screen of an author, fetched from its id
 export function openAuthor(navigation, auteur) {
   if (auteur?.id && global.isConnected) {
-    APIManager.fetchAuteur(auteur.id, (result) => Helpers.openFetchedItem(navigation, 'Auteur', result, 'author'));
+    APIManager.fetchAuteur(auteur.id, result =>
+      Helpers.openFetchedItem(navigation, 'Auteur', result, 'author'),
+    );
   }
 }
 
@@ -45,9 +47,11 @@ export function openAuthor(navigation, auteur) {
 export function openAlbumOfTome(navigation, item) {
   const colAlb = CollectionManager.getAlbumInCollection(item);
   if (colAlb) {
-    navigation.push('Album', { item: colAlb });
+    navigation.push('Album', {item: colAlb});
   } else if (global.isConnected) {
-    APIManager.fetchAlbum((result) => Helpers.openFetchedItem(navigation, 'Album', result),
-      { id_tome: item.ID_TOME, id_serie: item.ID_SERIE });
+    APIManager.fetchAlbum(
+      result => Helpers.openFetchedItem(navigation, 'Album', result),
+      {id_tome: item.ID_TOME, id_serie: item.ID_SERIE},
+    );
   }
 }

@@ -30,6 +30,7 @@ import React from 'react';
 import {View, useColorScheme} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {CommonStyles} from '../styles/CommonStyles';
+import {ErrorBoundary} from './ErrorBoundary';
 
 // Container of every navigation screen:
 // - Since Android 15, apps are displayed edge-to-edge: in landscape the system
@@ -52,7 +53,10 @@ export function withScreenContainer(Screen) {
           paddingRight: insets.right,
           backgroundColor: CommonStyles.screenStyle?.backgroundColor,
         }}>
-        <Screen key={colorScheme} {...props} />
+        {/* An error in a screen keeps the header and the tabs usable */}
+        <ErrorBoundary key={colorScheme}>
+          <Screen {...props} />
+        </ErrorBoundary>
       </View>
     );
   }

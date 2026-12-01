@@ -58,5 +58,8 @@ it('une synchronisation valide enchaîne toujours les trois étapes', () => {
   CollectionManager.fetchWishlist.mock.calls[0][1](result);
   expect(callback.mock.calls.map(call => call[1])).toEqual([0, 1, 2]);
   expect(Helpers.saveTimestamp).toHaveBeenCalledTimes(1);
-  expect(Helpers.setAndSaveGlobal).toHaveBeenCalledWith('collectionFetched', true);
+  expect(Helpers.setAndSaveGlobal).toHaveBeenCalledWith(
+    'collectionFetched',
+    true,
+  );
 });

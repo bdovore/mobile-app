@@ -62,9 +62,7 @@ const renderedCardHeight = element => {
   act(() => {
     tree = renderer.create(element);
   });
-  const card = tree.root
-    .findByType(CoverGridItem)
-    .findByType(TouchableOpacity);
+  const card = tree.root.findByType(CoverGridItem).findByType(TouchableOpacity);
   const height = StyleSheet.flatten(card.props.style).height;
   act(() => tree.unmount());
   return height;
@@ -86,7 +84,11 @@ it.each([false, true])(
         />,
       ),
     ).toBe(
-      getGridItemHeight(width, albumGridDetailCount(showEditionDate), fontScale),
+      getGridItemHeight(
+        width,
+        albumGridDetailCount(showEditionDate),
+        fontScale,
+      ),
     );
   },
 );
@@ -94,10 +96,26 @@ it.each([false, true])(
 // Series of the collection (status), to complete (missing albums, no status),
 // search results (status, no missing albums), and without any optional data
 const series = {
-  collection: {ID_SERIE: 1, NOM_SERIE: 'Série', NB_ALBUM: 4, LIB_FLG_FINI_SERIE: 'Fini'},
+  collection: {
+    ID_SERIE: 1,
+    NOM_SERIE: 'Série',
+    NB_ALBUM: 4,
+    LIB_FLG_FINI_SERIE: 'Fini',
+  },
   toComplete: {ID_SERIE: 1, NOM_SERIE: 'Série', nb_album: 2},
-  search: {ID_SERIE: 1, NOM_SERIE: 'Série', NB_ALBUM: 4, LIB_FLG_FINI_SERIE: 'En cours'},
-  both: {ID_SERIE: 1, NOM_SERIE: 'Série', NB_ALBUM: 4, LIB_FLG_FINI_SERIE: 'En cours', nb_album: 2},
+  search: {
+    ID_SERIE: 1,
+    NOM_SERIE: 'Série',
+    NB_ALBUM: 4,
+    LIB_FLG_FINI_SERIE: 'En cours',
+  },
+  both: {
+    ID_SERIE: 1,
+    NOM_SERIE: 'Série',
+    NB_ALBUM: 4,
+    LIB_FLG_FINI_SERIE: 'En cours',
+    nb_album: 2,
+  },
   bare: {ID_SERIE: 1, NOM_SERIE: 'Série'},
 };
 
@@ -105,8 +123,13 @@ const renderSerieCard = (item, collectionMode = false) => {
   let tree;
   act(() => {
     tree = renderer.create(
-      <SerieItem navigation={{}} item={item} gridWidth={137}
-        collectionMode={collectionMode} showExclude={!collectionMode} />,
+      <SerieItem
+        navigation={{}}
+        item={item}
+        gridWidth={137}
+        collectionMode={collectionMode}
+        showExclude={!collectionMode}
+      />,
     );
   });
   return tree;
@@ -130,8 +153,13 @@ it.each(Object.keys(series))(
     const width = 137;
     expect(
       renderedCardHeight(
-        <SerieItem navigation={{}} item={series[key]} gridWidth={width}
-          collectionMode={key === 'collection'} showExclude={key !== 'collection'} />,
+        <SerieItem
+          navigation={{}}
+          item={series[key]}
+          gridWidth={width}
+          collectionMode={key === 'collection'}
+          showExclude={key !== 'collection'}
+        />,
       ),
     ).toBe(getGridItemHeight(width, serieGridDetailCount(), fontScale));
   },
@@ -141,7 +169,10 @@ it('never leaves an empty line below the serie title', () => {
   expect(serieDetails(series.collection)).toEqual(['Fini', '2 / 4']);
   expect(serieDetails(series.search)).toEqual(['En cours', '2 / 4']);
   // The status is not provided for the series to complete
-  expect(serieDetails(series.toComplete)).toEqual(['2 album', '2 album manquant']);
+  expect(serieDetails(series.toComplete)).toEqual([
+    '2 album',
+    '2 album manquant',
+  ]);
   // The missing albums are preferred to the status when both are available
   expect(serieDetails(series.both)).toEqual(['2 / 4', '2 album manquant']);
   // Missing information leaves an empty line at the bottom of the card only
@@ -156,7 +187,12 @@ it('keeps the same card height whatever the content', () => {
   const long = {...album, TITRE_TOME: 'Un titre beaucoup trop long '.repeat(5)};
   const heights = [album, sparse, long].map(item =>
     renderedCardHeight(
-      <AlbumGridItem navigation={{}} item={item} width={width} showEditionDate />,
+      <AlbumGridItem
+        navigation={{}}
+        item={item}
+        width={width}
+        showEditionDate
+      />,
     ),
   );
   expect(new Set(heights).size).toBe(1);
@@ -183,5 +219,7 @@ it('renders enough grid rows to fill the screen, but not more', () => {
   expect(tuning.maxToRenderPerBatch).toBeGreaterThanOrEqual(2);
   expect(tuning.windowSize).toBeLessThan(10);
   // Very tall rows still render at least one row per batch
-  expect(getGridListTuning(2000, 800).initialNumToRender).toBeGreaterThanOrEqual(1);
+  expect(
+    getGridListTuning(2000, 800).initialNumToRender,
+  ).toBeGreaterThanOrEqual(1);
 });

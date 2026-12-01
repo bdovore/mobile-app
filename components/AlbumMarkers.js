@@ -26,21 +26,45 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
-import { LayoutAnimation, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {
+  LayoutAnimation,
+  Alert,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
-import { CommonStyles } from '../styles/CommonStyles';
-import * as APIManager from '../api/APIManager'
+import {CommonStyles} from '../styles/CommonStyles';
+import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
-import { useProcessingFlags } from '../hooks/useProcessingFlags';
-import { Icon } from '../components/Icon';
-import { MarkerButton } from './MarkerButton';
-import { GridColors, GridMarkerButton, GridMarkerPill, GridMoreButton, gridPillWidth } from './GridMarkers';
+import {useProcessingFlags} from '../hooks/useProcessingFlags';
+import {Icon} from '../components/Icon';
+import {MarkerButton} from './MarkerButton';
+import {
+  GridColors,
+  GridMarkerButton,
+  GridMarkerPill,
+  GridMoreButton,
+  gridPillWidth,
+} from './GridMarkers';
 
-
-export function AlbumMarkers({ item, style, reduceMode = true, retractableButtons = true, showExclude, showOwn = true, showExpandButton = true, gridMode = false, availableWidth, onMorePress, refreshCallback = () => { }, expandCallback = (expanded) => { } }) {
-
+export function AlbumMarkers({
+  item,
+  style,
+  reduceMode = true,
+  retractableButtons = true,
+  showExclude,
+  showOwn = true,
+  showExpandButton = true,
+  gridMode = false,
+  availableWidth,
+  onMorePress,
+  refreshCallback = () => {},
+  expandCallback = expanded => {},
+}) {
   const [album, setAlbum] = useState(item);
   const [initAlbum, setInitAlbum] = useState({});
   const [isProcessing, setProcessingBit] = useProcessingFlags();
@@ -50,7 +74,9 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
   const isAlbumInCollection = CollectionManager.isAlbumInCollection(album);
 
   const refresh = () => {
-    if (!item) { return; }
+    if (!item) {
+      return;
+    }
     let alb = null;
     alb = CollectionManager.getAlbumInWishlist(item);
     if (alb) {
@@ -68,7 +94,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     }
 
     setAlbum(Helpers.toDict(alb));
-  }
+  };
 
   useEffect(() => {
     setInitAlbum(item);
@@ -76,12 +102,14 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
   }, [item]);
 
   const onGotIt = async () => {
-    if (!Helpers.checkConnection()) { return; }
+    if (!Helpers.checkConnection()) {
+      return;
+    }
 
     if (!isAlbumInCollection) {
       setProcessingBit('own', true);
       // Add album to collection & remove it from the wishlist
-      CollectionManager.addAlbumToCollection(album, (result) => {
+      CollectionManager.addAlbumToCollection(album, result => {
         if (!result.error) {
           // If album was not collection and has been added
           CollectionManager.setAlbumExcludedFlag(album, false);
@@ -95,7 +123,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
 
     const removeCb = () => {
       setProcessingBit('own', true);
-      CollectionManager.removeAlbumFromCollection(album, (result) => {
+      CollectionManager.removeAlbumFromCollection(album, result => {
         if (!result.error) {
           CollectionManager.setAlbumExcludedFlag(album, false);
           // Album was in collection and has been removed
@@ -109,39 +137,43 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     if (global.confirmDeletion) {
       Alert.alert(
         album.TITRE_TOME,
-        "Voulez-vous vraiment retirer cet album de votre collection ?",
-        [{
-          text: "Oui",
-          onPress: () => removeCb()
-        }, {
-          text: "Annuler",
-          onPress: () => { },
-          style: "cancel"
-        }],
-        { cancelable: true });
-    }
-    else {
+        'Voulez-vous vraiment retirer cet album de votre collection ?',
+        [
+          {
+            text: 'Oui',
+            onPress: () => removeCb(),
+          },
+          {
+            text: 'Annuler',
+            onPress: () => {},
+            style: 'cancel',
+          },
+        ],
+        {cancelable: true},
+      );
+    } else {
       removeCb();
     }
   };
 
   const onWantIt = async () => {
-    if (!Helpers.checkConnection()) { return; }
+    if (!Helpers.checkConnection()) {
+      return;
+    }
 
     // Switch the want it flag
     const wantIt = !(album.FLG_ACHAT == 'O');
     setProcessingBit('wish', true);
     if (wantIt) {
-      CollectionManager.addAlbumToWishlist(album, (result) => {
+      CollectionManager.addAlbumToWishlist(album, result => {
         if (!result.error) {
           CollectionManager.setAlbumExcludedFlag(album, false);
           refreshCallback();
         }
         setProcessingBit('wish', false);
       });
-    }
-    else {
-      CollectionManager.removeAlbumFromWishlist(album, (result) => {
+    } else {
+      CollectionManager.removeAlbumFromWishlist(album, result => {
         if (!result.error) {
           CollectionManager.setAlbumExcludedFlag(album, false);
           refreshCallback();
@@ -153,10 +185,12 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
 
   // Switch a flag of the album in the collection (marker named 'name')
   const toggleFlag = (name, field, setter) => {
-    if (!Helpers.checkConnection()) { return; }
+    if (!Helpers.checkConnection()) {
+      return;
+    }
 
     setProcessingBit(name, true);
-    setter.call(CollectionManager, album, album[field] != 'O', (result) => {
+    setter.call(CollectionManager, album, album[field] != 'O', result => {
       if (!result.error) {
         refreshCallback();
       }
@@ -164,23 +198,39 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     });
   };
 
-  const onReadIt = () => toggleFlag('read', 'FLG_LU', CollectionManager.setAlbumReadFlag);
-  const onLendIt = () => toggleFlag('loan', 'FLG_PRET', CollectionManager.setAlbumLendFlag);
-  const onNumEd = () => toggleFlag('num', 'FLG_NUM', CollectionManager.setAlbumNumEdFlag);
-  const onGift = () => toggleFlag('gift', 'FLG_CADEAU', CollectionManager.setAlbumGiftFlag);
-  const onDedicace = () => toggleFlag('dedicace', 'FLG_DEDICACE', CollectionManager.setAlbumDedicaceFlag);
-  const onHeadPrint = () => toggleFlag('head', 'FLG_TETE', CollectionManager.setAlbumHeadPrintFlag);
+  const onReadIt = () =>
+    toggleFlag('read', 'FLG_LU', CollectionManager.setAlbumReadFlag);
+  const onLendIt = () =>
+    toggleFlag('loan', 'FLG_PRET', CollectionManager.setAlbumLendFlag);
+  const onNumEd = () =>
+    toggleFlag('num', 'FLG_NUM', CollectionManager.setAlbumNumEdFlag);
+  const onGift = () =>
+    toggleFlag('gift', 'FLG_CADEAU', CollectionManager.setAlbumGiftFlag);
+  const onDedicace = () =>
+    toggleFlag(
+      'dedicace',
+      'FLG_DEDICACE',
+      CollectionManager.setAlbumDedicaceFlag,
+    );
+  const onHeadPrint = () =>
+    toggleFlag('head', 'FLG_TETE', CollectionManager.setAlbumHeadPrintFlag);
 
   const onExcludeIt = async () => {
-    if (!Helpers.checkConnection()) { return; }
+    if (!Helpers.checkConnection()) {
+      return;
+    }
 
     const exclude = !CollectionManager.isAlbumExcluded(album);
     setProcessingBit('excluded', true);
-    const callback = (result) => {
+    const callback = result => {
       // The button stops spinning whatever the result
       setProcessingBit('excluded', false);
       if (result.error) {
-        Helpers.showToast(true, "Impossible de modifier l'album.", result.error);
+        Helpers.showToast(
+          true,
+          "Impossible de modifier l'album.",
+          result.error,
+        );
         return;
       }
       global.db.write(() => {
@@ -195,19 +245,32 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     } else {
       APIManager.includeAlbum(album, callback);
     }
-  }
+  };
 
   // 'enabledColor' vaut CommonStyles.markWishIconEnabled pour les marqueurs rouges (Je veux, Ignorer).
-  const Marker = ({ name, iconEnabled, iconDisabled, iconStyle, text, onPressCb, isCheckedCb = () => { }, enabledColor = CommonStyles.markIconEnabled }) => (
+  const Marker = ({
+    name,
+    iconEnabled,
+    iconDisabled,
+    iconStyle,
+    text,
+    onPressCb,
+    isCheckedCb = () => {},
+    enabledColor = CommonStyles.markIconEnabled,
+  }) => (
     <MarkerButton
       icon={iconDisabled}
       checkedIcon={iconEnabled}
       text={text}
       checked={!!isCheckedCb()}
-      tone={enabledColor === CommonStyles.markWishIconEnabled ? 'accent' : 'success'}
+      tone={
+        enabledColor === CommonStyles.markWishIconEnabled ? 'accent' : 'success'
+      }
       processing={isProcessing(name)}
       onPress={onPressCb}
-      iconStyle={iconStyle} />);
+      iconStyle={iconStyle}
+    />
+  );
 
   const switchExpandMarkers = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -215,7 +278,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
       expandCallback(!showMore);
     }
     setShowMore(!showMore);
-  }
+  };
 
   if (gridMode) {
     // Icon-only markers displayed over the cover. Secondary markers are available
@@ -224,107 +287,260 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     const isExcludedAlbum = CollectionManager.isAlbumExcluded(album);
     const markers = [];
     if (showOwn) {
-      markers.push({ name: 'own', label: "J'ai", checked: isAlbumInCollection, onPress: onGotIt,
-        icon: isAlbumInCollection ? 'check-bold' : 'check', color: GridColors.own });
+      markers.push({
+        name: 'own',
+        label: "J'ai",
+        checked: isAlbumInCollection,
+        onPress: onGotIt,
+        icon: isAlbumInCollection ? 'check-bold' : 'check',
+        color: GridColors.own,
+      });
     }
     if (!isAlbumInCollection) {
-      markers.push({ name: 'wish', label: 'Je veux', checked: isWished, onPress: onWantIt,
-        icon: isWished ? 'heart' : 'heart-outline', color: GridColors.wish });
+      markers.push({
+        name: 'wish',
+        label: 'Je veux',
+        checked: isWished,
+        onPress: onWantIt,
+        icon: isWished ? 'heart' : 'heart-outline',
+        color: GridColors.wish,
+      });
     }
-    if (showExclude && !isAlbumInCollection && !CollectionManager.isAlbumInWishlist(album)) {
-      markers.push({ name: 'excluded', label: 'Ignorer', checked: isExcludedAlbum, onPress: onExcludeIt,
-        icon: 'cancel', color: GridColors.excluded });
+    if (
+      showExclude &&
+      !isAlbumInCollection &&
+      !CollectionManager.isAlbumInWishlist(album)
+    ) {
+      markers.push({
+        name: 'excluded',
+        label: 'Ignorer',
+        checked: isExcludedAlbum,
+        onPress: onExcludeIt,
+        icon: 'cancel',
+        color: GridColors.excluded,
+      });
     }
     const nbButtons = markers.length + (onMorePress ? 1 : 0);
-    const compact = availableWidth > 0 && gridPillWidth(nbButtons) > availableWidth;
+    const compact =
+      availableWidth > 0 && gridPillWidth(nbButtons) > availableWidth;
     // In compact mode, only show the status of the album as a badge.
-    const shownMarkers = compact ? markers.filter(m => m.checked).slice(0, 1) : markers;
+    const shownMarkers = compact
+      ? markers.filter(m => m.checked).slice(0, 1)
+      : markers;
     if (shownMarkers.length == 0 && !onMorePress) {
       return null;
     }
     return (
       <GridMarkerPill>
-        {shownMarkers.map(m =>
-          <GridMarkerButton key={m.name} icon={m.icon} label={m.label}
+        {shownMarkers.map(m => (
+          <GridMarkerButton
+            key={m.name}
+            icon={m.icon}
+            label={m.label}
             color={m.checked ? m.color : GridColors.off}
             processing={isProcessing(m.name)}
-            onPress={compact ? undefined : m.onPress} />)}
+            onPress={compact ? undefined : m.onPress}
+          />
+        ))}
         {onMorePress ? <GridMoreButton onPress={onMorePress} /> : null}
-      </GridMarkerPill>);
+      </GridMarkerPill>
+    );
   }
 
   return (
-    <View style={[{ flexDirection: 'column' }, style]}>
-      {(showExpandButton && !reduceMode && isAlbumInCollection) ?
-        <TouchableOpacity onLongPress={switchExpandMarkers} onPress={switchExpandMarkers} title='...'
-          style={[{ paddingVertical: 8, paddingLeft: 0, width: 25, position: 'absolute', right: retractableButtons ? 0 : 4, zIndex: 3 }]} >
-          <Icon name='MaterialIcons/more-vert' size={25}
+    <View style={[{flexDirection: 'column'}, style]}>
+      {showExpandButton && !reduceMode && isAlbumInCollection ? (
+        <TouchableOpacity
+          onLongPress={switchExpandMarkers}
+          onPress={switchExpandMarkers}
+          title="..."
+          style={[
+            {
+              paddingVertical: 8,
+              paddingLeft: 0,
+              width: 25,
+              position: 'absolute',
+              right: retractableButtons ? 0 : 4,
+              zIndex: 3,
+            },
+          ]}>
+          <Icon
+            name="MaterialIcons/more-vert"
+            size={25}
             color={showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color}
-            style={[CommonStyles.markerIconStyle, {
-              paddingTop: 3, borderWidth: 0, width: 25
-            }]} />
-          <Text style={[CommonStyles.markerTextStyle, CommonStyles.markIconDisabled]}>{' '}</Text>
+            style={[
+              CommonStyles.markerIconStyle,
+              {
+                paddingTop: 3,
+                borderWidth: 0,
+                width: 25,
+              },
+            ]}
+          />
+          <Text
+            style={[
+              CommonStyles.markerTextStyle,
+              CommonStyles.markIconDisabled,
+            ]}>
+            {' '}
+          </Text>
         </TouchableOpacity>
-        :
-        null}
-      <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={{ alignSelf: 'center' }} contentContainerStyle={{}} >
-        <View style={[{ flexDirection: 'row', justifyContent: 'center' }]}>
-
+      ) : null}
+      <ScrollView
+        horizontal={true}
+        showsHorizontalScrollIndicator={false}
+        style={{alignSelf: 'center'}}
+        contentContainerStyle={{}}>
+        <View style={[{flexDirection: 'row', justifyContent: 'center'}]}>
           {/* J'ai and Je veux are always shown, even when the buttons are
               retracted (only the secondary actions are hidden) */}
-          {showOwn ?
-            <Marker name='own' iconEnabled='check-bold' iconDisabled='check' text="J'ai" onPressCb={onGotIt}
-              isCheckedCb={() => isAlbumInCollection} /> : null}
+          {showOwn ? (
+            <Marker
+              name="own"
+              iconEnabled="check-bold"
+              iconDisabled="check"
+              text="J'ai"
+              onPressCb={onGotIt}
+              isCheckedCb={() => isAlbumInCollection}
+            />
+          ) : null}
 
-          {album.FLG_ACHAT == 'O' || !isAlbumInCollection ?
-            <Marker name='wish' iconEnabled='heart' iconDisabled='heart-outline' text='Je veux' onPressCb={onWantIt}
-              isCheckedCb={() => album.FLG_ACHAT == 'O'} enabledColor={CommonStyles.markWishIconEnabled} /> : null}
+          {album.FLG_ACHAT == 'O' || !isAlbumInCollection ? (
+            <Marker
+              name="wish"
+              iconEnabled="heart"
+              iconDisabled="heart-outline"
+              text="Je veux"
+              onPressCb={onWantIt}
+              isCheckedCb={() => album.FLG_ACHAT == 'O'}
+              enabledColor={CommonStyles.markWishIconEnabled}
+            />
+          ) : null}
 
-          {(showExclude && (!global.retractableButtons || !retractableButtons || ((global.retractableButtons && retractableButtons) && (showMore || (!showMore && CollectionManager.isAlbumExcluded(album))))) && !isAlbumInCollection && !CollectionManager.isAlbumInWishlist(album)) ?
-            <Marker name='excluded' iconEnabled='cancel' iconDisabled='cancel' iconStyle={{ fontWeight: 'bold' }} text='Ignorer' onPressCb={onExcludeIt}
-              isCheckedCb={() => CollectionManager.isAlbumExcluded(album)} enabledColor={CommonStyles.markWishIconEnabled} /> : null}
+          {showExclude &&
+          (!global.retractableButtons ||
+            !retractableButtons ||
+            (global.retractableButtons &&
+              retractableButtons &&
+              (showMore ||
+                (!showMore && CollectionManager.isAlbumExcluded(album))))) &&
+          !isAlbumInCollection &&
+          !CollectionManager.isAlbumInWishlist(album) ? (
+            <Marker
+              name="excluded"
+              iconEnabled="cancel"
+              iconDisabled="cancel"
+              iconStyle={{fontWeight: 'bold'}}
+              text="Ignorer"
+              onPressCb={onExcludeIt}
+              isCheckedCb={() => CollectionManager.isAlbumExcluded(album)}
+              enabledColor={CommonStyles.markWishIconEnabled}
+            />
+          ) : null}
 
-          {(global.retractableButtons && retractableButtons && showMore) || !reduceMode ?
-            <View style={{ flexDirection: 'row' }}>
-              {showAllMarks ? <View style={[{ flexDirection: 'row' }]}>
-                <Marker name='read' iconEnabled='book' iconDisabled='book-outline' text='Lu' onPressCb={onReadIt}
-                  isCheckedCb={() => album.FLG_LU == 'O'} />
+          {(global.retractableButtons && retractableButtons && showMore) ||
+          !reduceMode ? (
+            <View style={{flexDirection: 'row'}}>
+              {showAllMarks ? (
+                <View style={[{flexDirection: 'row'}]}>
+                  <Marker
+                    name="read"
+                    iconEnabled="book"
+                    iconDisabled="book-outline"
+                    text="Lu"
+                    onPressCb={onReadIt}
+                    isCheckedCb={() => album.FLG_LU == 'O'}
+                  />
 
-                <Marker name='loan' iconEnabled='handshake' iconDisabled='handshake-outline' text='Prêt' onPressCb={onLendIt}
-                  isCheckedCb={() => album.FLG_PRET == 'O'} />
+                  <Marker
+                    name="loan"
+                    iconEnabled="handshake"
+                    iconDisabled="handshake-outline"
+                    text="Prêt"
+                    onPressCb={onLendIt}
+                    isCheckedCb={() => album.FLG_PRET == 'O'}
+                  />
 
-                <Marker name='num' iconEnabled='devices' iconDisabled='devices' text='Ed. Num.' onPressCb={onNumEd}
-                  isCheckedCb={() => album.FLG_NUM == 'O'} />
+                  <Marker
+                    name="num"
+                    iconEnabled="devices"
+                    iconDisabled="devices"
+                    text="Ed. Num."
+                    onPressCb={onNumEd}
+                    isCheckedCb={() => album.FLG_NUM == 'O'}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          {((global.retractableButtons && showMore) || !retractableButtons) &&
+          !reduceMode &&
+          isAlbumInCollection ? (
+            <View style={{flexDirection: 'row', justifyContent: 'center'}}>
+              <Marker
+                name="gift"
+                iconEnabled="gift"
+                iconDisabled="gift-outline"
+                text="Cadeau"
+                onPressCb={onGift}
+                isCheckedCb={() => album.FLG_CADEAU == 'O'}
+              />
 
-              </View> : null}
-            </View> : null}
-          {(((global.retractableButtons && showMore) || !retractableButtons) && !reduceMode && isAlbumInCollection) ?
-            <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-              <Marker name='gift' iconEnabled='gift' iconDisabled='gift-outline' text='Cadeau' onPressCb={onGift}
-                isCheckedCb={() => album.FLG_CADEAU == 'O'} />
+              <Marker
+                name="dedicace"
+                iconEnabled="Custom/dedicace"
+                iconDisabled="Custom/dedicace"
+                text="Dédicace"
+                onPressCb={onDedicace}
+                isCheckedCb={() => album.FLG_DEDICACE == 'O'}
+              />
 
-              <Marker name='dedicace' iconEnabled='Custom/dedicace' iconDisabled='Custom/dedicace' text='Dédicace' onPressCb={onDedicace}
-                isCheckedCb={() => album.FLG_DEDICACE == 'O'} />
-
-              <Marker name='head' iconEnabled='FontAwesome/diamond' iconDisabled='FontAwesome/diamond' text='E.O.' onPressCb={onHeadPrint}
-                isCheckedCb={() => album.FLG_TETE == 'O'} />
-            </View> :
-            null}
+              <Marker
+                name="head"
+                iconEnabled="FontAwesome/diamond"
+                iconDisabled="FontAwesome/diamond"
+                text="E.O."
+                onPressCb={onHeadPrint}
+                isCheckedCb={() => album.FLG_TETE == 'O'}
+              />
+            </View>
+          ) : null}
         </View>
-        {(reduceMode && global.retractableButtons && !isAlbumInCollection) ?
-          <TouchableOpacity onLongPress={switchExpandMarkers} onPress={switchExpandMarkers} title='...'
-            style={[{ paddingVertical: 8, paddingLeft: 0, width: 25 }]} >
-            <Icon name='MaterialIcons/more-vert' size={25}
-              color={showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color}
-              style={[CommonStyles.markerIconStyle, {
-                paddingTop: 3, borderWidth: 0, width: 25
-              }]} />
-            <Text style={[CommonStyles.markerTextStyle, CommonStyles.markIconDisabled]}>{' '}</Text>
+        {reduceMode && global.retractableButtons && !isAlbumInCollection ? (
+          <TouchableOpacity
+            onLongPress={switchExpandMarkers}
+            onPress={switchExpandMarkers}
+            title="..."
+            style={[{paddingVertical: 8, paddingLeft: 0, width: 25}]}>
+            <Icon
+              name="MaterialIcons/more-vert"
+              size={25}
+              color={
+                showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color
+              }
+              style={[
+                CommonStyles.markerIconStyle,
+                {
+                  paddingTop: 3,
+                  borderWidth: 0,
+                  width: 25,
+                },
+              ]}
+            />
+            <Text
+              style={[
+                CommonStyles.markerTextStyle,
+                CommonStyles.markIconDisabled,
+              ]}>
+              {' '}
+            </Text>
           </TouchableOpacity>
-          :
-          // Réserve la place du bouton "..." des listes ; inutile en mode complet, où les marqueurs sont centrés.
-          (reduceMode ? <View style={{ width: 25 }}/> : null)}
-        {reduceMode ? <View style={{ width: 2 }}></View> : null}
+        ) : // Réserve la place du bouton "..." des listes ; inutile en mode complet, où les marqueurs sont centrés.
+        reduceMode ? (
+          <View style={{width: 25}} />
+        ) : null}
+        {reduceMode ? <View style={{width: 2}} /> : null}
       </ScrollView>
-    </View>);
+    </View>
+  );
 }

@@ -49,9 +49,18 @@ export function getGridListTuning(rowHeight, windowHeight) {
   };
 }
 
-export function makeGridItemLayout(itemWidth, nbDetails, fontScale, headerHeight = 0) {
+export function makeGridItemLayout(
+  itemWidth,
+  nbDetails,
+  fontScale,
+  headerHeight = 0,
+) {
   const length = getGridItemHeight(itemWidth, nbDetails, fontScale);
-  return (data, index) => ({length, offset: headerHeight + length * index, index});
+  return (data, index) => ({
+    length,
+    offset: headerHeight + length * index,
+    index,
+  });
 }
 
 export function useAlbumPresentation() {

@@ -26,72 +26,95 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
+import React, {useState} from 'react';
+import {Alert, View} from 'react-native';
 
-import { GridColors, GridMarkerButton, GridMarkerPill } from './GridMarkers';
-import { MarkerButton } from './MarkerButton';
+import {GridColors, GridMarkerButton, GridMarkerPill} from './GridMarkers';
+import {MarkerButton} from './MarkerButton';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
-import { useProcessingFlags } from '../hooks/useProcessingFlags';
+import {useProcessingFlags} from '../hooks/useProcessingFlags';
 
-export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode = false, refreshCallback = () => { } }) {
-
+export function SerieMarkers({
+  item,
+  serieAlbums,
+  style,
+  showExclude,
+  gridMode = false,
+  refreshCallback = () => {},
+}) {
   const [isProcessing, setProcessingBit] = useProcessingFlags();
   const [serie] = useState(item);
 
   const addEverything = () => {
-    if (!Helpers.checkConnection()) { return; }
+    if (!Helpers.checkConnection()) {
+      return;
+    }
 
     setProcessingBit('addingall', true);
     CollectionManager.addSerieToCollection(serie, serieAlbums, () => {
       refreshCallback();
       setProcessingBit('addingall', false);
     });
-  }
+  };
 
   const addAlbums = () => {
-    if (!Helpers.checkConnection()) { return; }
+    if (!Helpers.checkConnection()) {
+      return;
+    }
 
     setProcessingBit('addingall', true);
     CollectionManager.addSerieAlbumsToCollection(serie, serieAlbums, () => {
       refreshCallback();
       setProcessingBit('addingall', false);
     });
-  }
+  };
 
   const onHaveAll = () => {
-    if (!global.isConnected) { return; }
+    if (!global.isConnected) {
+      return;
+    }
 
     Alert.alert(
       serie.NOM_SERIE,
-      "Que souhaitez-vous ajouter à votre collection ?",
-      [{
-        text: "Tout",
-        onPress: () => addEverything()
-      }, {
-        text: "Que les albums",
-        onPress: () => addAlbums()
-      }, {
-        text: "Annuler",
-        onPress: () => { },
-        style: "cancel"
-      }],
-      { cancelable: true });
-  }
+      'Que souhaitez-vous ajouter à votre collection ?',
+      [
+        {
+          text: 'Tout',
+          onPress: () => addEverything(),
+        },
+        {
+          text: 'Que les albums',
+          onPress: () => addAlbums(),
+        },
+        {
+          text: 'Annuler',
+          onPress: () => {},
+          style: 'cancel',
+        },
+      ],
+      {cancelable: true},
+    );
+  };
 
   const onExcludeIt = async () => {
-    if (!global.isConnected) { return; }
+    if (!global.isConnected) {
+      return;
+    }
 
     const exclude = !(serie.IS_EXCLU == 1);
     setProcessingBit('excluding', true);
-    const callback = (result) => {
+    const callback = result => {
       // The button stops spinning whatever the result, and the serie is only
       // marked as excluded once the server has accepted it
       setProcessingBit('excluding', false);
       if (result.error) {
-        Helpers.showToast(true, 'Impossible de modifier la série.', result.error);
+        Helpers.showToast(
+          true,
+          'Impossible de modifier la série.',
+          result.error,
+        );
         return;
       }
       global.db.write(() => {
@@ -105,9 +128,11 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
     } else {
       APIManager.includeSerie(serie, callback);
     }
-  }
+  };
 
-  const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
+  const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(
+    serie.ID_SERIE,
+  );
   const isSerieComplete = CollectionManager.isSerieComplete(serie.ID_SERIE);
   const isSerieExcluded = serie.IS_EXCLU == 1;
 
@@ -118,23 +143,41 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
     }
     return (
       <GridMarkerPill>
-        <GridMarkerButton icon='cancel' label='Ignorer'
+        <GridMarkerButton
+          icon="cancel"
+          label="Ignorer"
           color={isSerieExcluded ? GridColors.excluded : GridColors.off}
           processing={isProcessing('excluding')}
-          onPress={onExcludeIt} />
-      </GridMarkerPill>);
+          onPress={onExcludeIt}
+        />
+      </GridMarkerPill>
+    );
   }
 
   return (
-    <View style={[{ flexDirection: 'row' }, style, { marginRight: 3 }]}>
+    <View style={[{flexDirection: 'row'}, style, {marginRight: 3}]}>
+      {nbOfUserAlbums == 0 && serieAlbums && serieAlbums.length > 0 ? (
+        <MarkerButton
+          icon="check"
+          checkedIcon="check-bold"
+          text={"J'ai tout !"}
+          checked={isSerieComplete}
+          processing={isProcessing('addingall')}
+          onPress={onHaveAll}
+        />
+      ) : null}
 
-      {nbOfUserAlbums == 0 && serieAlbums && serieAlbums.length > 0 ?
-        <MarkerButton icon='check' checkedIcon='check-bold' text={'J\'ai tout !'}
-          checked={isSerieComplete} processing={isProcessing('addingall')} onPress={onHaveAll} /> : null}
-
-      {nbOfUserAlbums > 0 && showExclude ?
-        <MarkerButton icon='cancel' text='Ignorer' tone='accent' iconStyle={{ fontWeight: 'bold' }}
-          checked={isSerieExcluded} processing={isProcessing('excluding')} onPress={onExcludeIt} /> : null}
-
-    </View>);
+      {nbOfUserAlbums > 0 && showExclude ? (
+        <MarkerButton
+          icon="cancel"
+          text="Ignorer"
+          tone="accent"
+          iconStyle={{fontWeight: 'bold'}}
+          checked={isSerieExcluded}
+          processing={isProcessing('excluding')}
+          onPress={onExcludeIt}
+        />
+      ) : null}
+    </View>
+  );
 }

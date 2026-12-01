@@ -34,7 +34,9 @@ describe('purchase date helpers', () => {
     expect(date.getDate()).toBe(16);
     expect(Helpers.dateToISO(date)).toBe('2022-07-16');
     // Server dates carry a time part
-    expect(Helpers.dateToISO(Helpers.isoToDate('2021-01-05 14:32:10'))).toBe('2021-01-05');
+    expect(Helpers.dateToISO(Helpers.isoToDate('2021-01-05 14:32:10'))).toBe(
+      '2021-01-05',
+    );
     expect(Helpers.convertDate('2022-07-16')).toBe('16/07/2022');
   });
 
@@ -49,13 +51,28 @@ describe('purchase date helpers', () => {
 describe('authors by role', () => {
   it('groups the authors of an album by role', () => {
     const album = {
-      scpseudo: 'Pécau, Jean-Pierre', ID_SCENAR: 1, scapseudo: 'Aucun', ID_SCENAR_ALT: 0,
-      depseudo: 'Gibelin, Christophe', ID_DESSIN: 2, deapseudo: null,
-      copseudo: 'Indéterminé', ID_COLOR: 3, coapseudo: '<N/A>',
+      scpseudo: 'Pécau, Jean-Pierre',
+      ID_SCENAR: 1,
+      scapseudo: 'Aucun',
+      ID_SCENAR_ALT: 0,
+      depseudo: 'Gibelin, Christophe',
+      ID_DESSIN: 2,
+      deapseudo: null,
+      copseudo: 'Indéterminé',
+      ID_COLOR: 3,
+      coapseudo: '<N/A>',
     };
     expect(Helpers.getAlbumAuthorsByRole(album)).toEqual([
-      {label: 'Scénario', roles: ['scenario'], authors: [{name: 'Pécau, Jean-Pierre', id: 1}]},
-      {label: 'Dessin', roles: ['dessin'], authors: [{name: 'Gibelin, Christophe', id: 2}]},
+      {
+        label: 'Scénario',
+        roles: ['scenario'],
+        authors: [{name: 'Pécau, Jean-Pierre', id: 1}],
+      },
+      {
+        label: 'Dessin',
+        roles: ['dessin'],
+        authors: [{name: 'Gibelin, Christophe', id: 2}],
+      },
       // 'Indéterminé' colorist: no 'Couleurs' row
     ]);
     expect(Helpers.isPlaceholderAuthor('Indéterminé')).toBe(true);
@@ -65,14 +82,28 @@ describe('authors by role', () => {
 
   it('merges roles held by the same authors', () => {
     const album = {
-      scpseudo: 'Hergé', ID_SCENAR: 1, depseudo: 'Hergé', ID_DESSIN: 1,
-      copseudo: '<n&b>', ID_COLOR: 0,
+      scpseudo: 'Hergé',
+      ID_SCENAR: 1,
+      depseudo: 'Hergé',
+      ID_DESSIN: 1,
+      copseudo: '<n&b>',
+      ID_COLOR: 0,
     };
     expect(Helpers.getAlbumAuthorsByRole(album)).toEqual([
-      {label: 'Scénario & dessin', roles: ['scenario', 'dessin'], authors: [{name: 'Hergé', id: 1}]},
+      {
+        label: 'Scénario & dessin',
+        roles: ['scenario', 'dessin'],
+        authors: [{name: 'Hergé', id: 1}],
+      },
     ]);
-    expect(Helpers.getAlbumAuthorsByRole({...album, copseudo: 'Hergé', ID_COLOR: 1})).toEqual([
-      {label: 'Scénario, dessin & couleurs', roles: ['scenario', 'dessin', 'couleurs'], authors: [{name: 'Hergé', id: 1}]},
+    expect(
+      Helpers.getAlbumAuthorsByRole({...album, copseudo: 'Hergé', ID_COLOR: 1}),
+    ).toEqual([
+      {
+        label: 'Scénario, dessin & couleurs',
+        roles: ['scenario', 'dessin', 'couleurs'],
+        authors: [{name: 'Hergé', id: 1}],
+      },
     ]);
   });
 });
@@ -103,7 +134,9 @@ describe('CollectionManager purchase date / price', () => {
 
   beforeEach(() => {
     APIManager.updateAlbumInCollection.mockReset();
-    APIManager.updateAlbumInCollection.mockImplementation((id, cb) => cb({error: ''}));
+    APIManager.updateAlbumInCollection.mockImplementation((id, cb) =>
+      cb({error: ''}),
+    );
     album = {
       ID_TOME: 424304,
       ID_EDITION: 447353,
@@ -141,7 +174,10 @@ describe('CollectionManager purchase date / price', () => {
     APIManager.updateAlbumInCollection.mockClear();
     CollectionManager.setAlbumPrice(album, '15.90');
     expect(album.cote).toBe('15.90');
-    expect(sentParams()).toMatchObject({cote: '15.90', date_achat: '2026-09-16'});
+    expect(sentParams()).toMatchObject({
+      cote: '15.90',
+      date_achat: '2026-09-16',
+    });
   });
 
   it('keeps the purchase date when updating another attribute', () => {
@@ -171,25 +207,36 @@ describe('CollectionManager purchase date / price', () => {
     ['E.O.', 'setAlbumHeadPrintFlag', 'FLG_TETE', 'flg_tete'],
   ];
 
-  it.each(FLAGS)('sends the "%s" flag to the server', (label, setter, field, param) => {
-    CollectionManager[setter](album, true);
-    expect(album[field]).toBe('O');
-    expect(sentParams()[param]).toBe('O');
-    // Other attributes are kept
-    expect(sentParams()).toMatchObject({date_achat: '2026-09-09', cote: '12.00'});
+  it.each(FLAGS)(
+    'sends the "%s" flag to the server',
+    (label, setter, field, param) => {
+      CollectionManager[setter](album, true);
+      expect(album[field]).toBe('O');
+      expect(sentParams()[param]).toBe('O');
+      // Other attributes are kept
+      expect(sentParams()).toMatchObject({
+        date_achat: '2026-09-09',
+        cote: '12.00',
+      });
 
-    APIManager.updateAlbumInCollection.mockClear();
-    CollectionManager[setter](album, false);
-    expect(album[field]).toBe('N');
-    expect(sentParams()[param]).toBe('N');
-  });
+      APIManager.updateAlbumInCollection.mockClear();
+      CollectionManager[setter](album, false);
+      expect(album[field]).toBe('N');
+      expect(sentParams()[param]).toBe('N');
+    },
+  );
 
-  it.each(FLAGS)('restores the "%s" flag when the server fails', (label, setter, field) => {
-    album[field] = 'N';
-    APIManager.updateAlbumInCollection.mockImplementation((id, cb) => cb({error: 'boom'}));
-    CollectionManager[setter](album, true);
-    expect(album[field]).toBe('N');
-  });
+  it.each(FLAGS)(
+    'restores the "%s" flag when the server fails',
+    (label, setter, field) => {
+      album[field] = 'N';
+      APIManager.updateAlbumInCollection.mockImplementation((id, cb) =>
+        cb({error: 'boom'}),
+      );
+      CollectionManager[setter](album, true);
+      expect(album[field]).toBe('N');
+    },
+  );
 
   it('clears the borrower when the album is no more lent', () => {
     album.FLG_PRET = 'O';
@@ -206,7 +253,9 @@ describe('CollectionManager purchase date / price', () => {
   });
 
   it('restores the previous value when the server fails', () => {
-    APIManager.updateAlbumInCollection.mockImplementation((id, cb) => cb({error: 'boom'}));
+    APIManager.updateAlbumInCollection.mockImplementation((id, cb) =>
+      cb({error: 'boom'}),
+    );
     CollectionManager.setAlbumPurchaseDate(album, '2020-01-01');
     expect(album.DATE_ACHAT).toBe('2026-09-09 10:00:00');
     CollectionManager.setAlbumPrice(album, '99.00');
@@ -222,117 +271,142 @@ const BASE_URL = 'https://www.bdovore.com';
 const TEST_LOGIN = 'react';
 const TEST_PASSWD = 'reacttest';
 
-(E2E ? describe : describe.skip)('album personal attributes on bdovore.com (react account)', () => {
-  jest.setTimeout(30000);
-  const realFetch = global.fetch;
-  let token;
+(E2E ? describe : describe.skip)(
+  'album personal attributes on bdovore.com (react account)',
+  () => {
+    jest.setTimeout(30000);
+    const realFetch = global.fetch;
+    let token;
 
-  const getJSON = async url => {
-    const resp = await realFetch(url, {headers: {'User-Agent': 'bdovore test'}});
-    expect(resp.status).toBe(200);
-    return resp.json();
-  };
+    const getJSON = async url => {
+      const resp = await realFetch(url, {
+        headers: {'User-Agent': 'bdovore test'},
+      });
+      expect(resp.status).toBe(200);
+      return resp.json();
+    };
 
-  const fetchUserAlbums = async () =>
-    (await getJSON(`${BASE_URL}/getjson?data=Useralbum&API_TOKEN=${encodeURIComponent(token)}&mode=2&page=1&length=1000`)).data;
+    const fetchUserAlbums = async () =>
+      (
+        await getJSON(
+          `${BASE_URL}/getjson?data=Useralbum&API_TOKEN=${encodeURIComponent(
+            token,
+          )}&mode=2&page=1&length=1000`,
+        )
+      ).data;
 
-  const majCollection = params => {
-    const query = Object.entries({API_TOKEN: token, api_version: 2, ...params})
-      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-    return getJSON(`${BASE_URL}/macollection/majcollection?${query}`);
-  };
+    const majCollection = params => {
+      const query = Object.entries({
+        API_TOKEN: token,
+        api_version: 2,
+        ...params,
+      })
+        .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+        .join('&');
+      return getJSON(`${BASE_URL}/macollection/majcollection?${query}`);
+    };
 
-  const albumParams = (album, overrides) => ({
-    id_tome: album.ID_TOME,
-    id_edition: album.ID_EDITION,
-    flg_achat: 'N',
-    flg_cadeau: album.FLG_CADEAU ?? 'N',
-    flg_dedicace: album.FLG_DEDICACE ?? 'N',
-    flg_lu: album.FLG_LU ?? 'N',
-    flg_num: album.FLG_NUM ?? 'N',
-    flg_pret: album.FLG_PRET ?? 'N',
-    flg_tete: album.FLG_TETE ?? 'N',
-    comment: album.comment ?? '',
-    cote: album.cote ?? '',
-    nom_pret: album.NOM_PRET ?? '',
-    email_pret: album.EMAIL_PRET ?? '',
-    date_achat: (album.DATE_ACHAT ?? '').substring(0, 10),
-    ...overrides,
-  });
-
-  beforeAll(async () => {
-    const resp = await realFetch(`${BASE_URL}/auth/gettoken`, {
-      method: 'POST',
-      headers: {'User-Agent': 'bdovore test', 'Content-Type': 'application/x-www-form-urlencoded'},
-      body: `user_login=${TEST_LOGIN}&user_password=${TEST_PASSWD}`,
+    const albumParams = (album, overrides) => ({
+      id_tome: album.ID_TOME,
+      id_edition: album.ID_EDITION,
+      flg_achat: 'N',
+      flg_cadeau: album.FLG_CADEAU ?? 'N',
+      flg_dedicace: album.FLG_DEDICACE ?? 'N',
+      flg_lu: album.FLG_LU ?? 'N',
+      flg_num: album.FLG_NUM ?? 'N',
+      flg_pret: album.FLG_PRET ?? 'N',
+      flg_tete: album.FLG_TETE ?? 'N',
+      comment: album.comment ?? '',
+      cote: album.cote ?? '',
+      nom_pret: album.NOM_PRET ?? '',
+      email_pret: album.EMAIL_PRET ?? '',
+      date_achat: (album.DATE_ACHAT ?? '').substring(0, 10),
+      ...overrides,
     });
-    const json = await resp.json();
-    if (json.Error) {
-      throw new Error('Login failed for the test account: ' + json.Error);
-    }
-    token = json.Token;
-  });
 
-  // Server field -> majcollection parameter, for the album screen markers
-  const FLAG_FIELDS = {
-    FLG_LU: 'flg_lu', // Lu
-    FLG_PRET: 'flg_pret', // Prêt
-    FLG_NUM: 'flg_num', // Ed. Num.
-    FLG_CADEAU: 'flg_cadeau', // Cadeau
-    FLG_DEDICACE: 'flg_dedicace', // Dédicace
-    FLG_TETE: 'flg_tete', // E.O.
-  };
-
-  const allFlags = value =>
-    Object.fromEntries(Object.values(FLAG_FIELDS).map(param => [param, value]));
-
-  const fetchAlbum = async edition =>
-    (await fetchUserAlbums()).find(a => a.ID_EDITION == edition);
-
-  it('saves and reads back all the personal attributes of an album', async () => {
-    const albums = await fetchUserAlbums();
-    expect(albums.length).toBeGreaterThan(0);
-    const original = albums[0];
-    const memo = 'Mémo de test : très bon état & dédicacé\n2e ligne';
-
-    try {
-      // 1. Set all flags, the memo, the borrower, the purchase date and price
-      let result = await majCollection(albumParams(original, {
-        ...allFlags('O'),
-        comment: memo,
-        date_achat: '2020-02-29',
-        cote: '23.45',
-        nom_pret: 'Testeur',
-        email_pret: 'testeur@example.com',
-      }));
-      expect(result.error).toBe('');
-
-      let updated = await fetchAlbum(original.ID_EDITION);
-      for (const field of Object.keys(FLAG_FIELDS)) {
-        expect([field, updated[field]]).toEqual([field, 'O']);
+    beforeAll(async () => {
+      const resp = await realFetch(`${BASE_URL}/auth/gettoken`, {
+        method: 'POST',
+        headers: {
+          'User-Agent': 'bdovore test',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `user_login=${TEST_LOGIN}&user_password=${TEST_PASSWD}`,
+      });
+      const json = await resp.json();
+      if (json.Error) {
+        throw new Error('Login failed for the test account: ' + json.Error);
       }
-      expect(updated.comment).toBe(memo);
-      expect(updated.DATE_ACHAT.substring(0, 10)).toBe('2020-02-29');
-      expect(parseFloat(updated.cote)).toBeCloseTo(23.45);
-      expect(updated.NOM_PRET).toBe('Testeur');
-      expect(updated.EMAIL_PRET).toBe('testeur@example.com');
+      token = json.Token;
+    });
 
-      // 2. Clear all flags and the memo: other attributes must be kept
-      result = await majCollection(albumParams(updated, {...allFlags('N'), comment: ''}));
-      expect(result.error).toBe('');
+    // Server field -> majcollection parameter, for the album screen markers
+    const FLAG_FIELDS = {
+      FLG_LU: 'flg_lu', // Lu
+      FLG_PRET: 'flg_pret', // Prêt
+      FLG_NUM: 'flg_num', // Ed. Num.
+      FLG_CADEAU: 'flg_cadeau', // Cadeau
+      FLG_DEDICACE: 'flg_dedicace', // Dédicace
+      FLG_TETE: 'flg_tete', // E.O.
+    };
 
-      updated = await fetchAlbum(original.ID_EDITION);
-      for (const field of Object.keys(FLAG_FIELDS)) {
-        expect([field, updated[field]]).toEqual([field, 'N']);
+    const allFlags = value =>
+      Object.fromEntries(
+        Object.values(FLAG_FIELDS).map(param => [param, value]),
+      );
+
+    const fetchAlbum = async edition =>
+      (await fetchUserAlbums()).find(a => a.ID_EDITION == edition);
+
+    it('saves and reads back all the personal attributes of an album', async () => {
+      const albums = await fetchUserAlbums();
+      expect(albums.length).toBeGreaterThan(0);
+      const original = albums[0];
+      const memo = 'Mémo de test : très bon état & dédicacé\n2e ligne';
+
+      try {
+        // 1. Set all flags, the memo, the borrower, the purchase date and price
+        let result = await majCollection(
+          albumParams(original, {
+            ...allFlags('O'),
+            comment: memo,
+            date_achat: '2020-02-29',
+            cote: '23.45',
+            nom_pret: 'Testeur',
+            email_pret: 'testeur@example.com',
+          }),
+        );
+        expect(result.error).toBe('');
+
+        let updated = await fetchAlbum(original.ID_EDITION);
+        for (const field of Object.keys(FLAG_FIELDS)) {
+          expect([field, updated[field]]).toEqual([field, 'O']);
+        }
+        expect(updated.comment).toBe(memo);
+        expect(updated.DATE_ACHAT.substring(0, 10)).toBe('2020-02-29');
+        expect(parseFloat(updated.cote)).toBeCloseTo(23.45);
+        expect(updated.NOM_PRET).toBe('Testeur');
+        expect(updated.EMAIL_PRET).toBe('testeur@example.com');
+
+        // 2. Clear all flags and the memo: other attributes must be kept
+        result = await majCollection(
+          albumParams(updated, {...allFlags('N'), comment: ''}),
+        );
+        expect(result.error).toBe('');
+
+        updated = await fetchAlbum(original.ID_EDITION);
+        for (const field of Object.keys(FLAG_FIELDS)) {
+          expect([field, updated[field]]).toEqual([field, 'N']);
+        }
+        expect(updated.comment ?? '').toBe('');
+        expect(updated.DATE_ACHAT.substring(0, 10)).toBe('2020-02-29');
+        expect(parseFloat(updated.cote)).toBeCloseTo(23.45);
+      } finally {
+        await majCollection(albumParams(original));
       }
-      expect(updated.comment ?? '').toBe('');
-      expect(updated.DATE_ACHAT.substring(0, 10)).toBe('2020-02-29');
-      expect(parseFloat(updated.cote)).toBeCloseTo(23.45);
-    } finally {
-      await majCollection(albumParams(original));
-    }
-  });
-});
+    });
+  },
+);
 
 describe('sort by purchase date', () => {
   it('sorts by descending date and puts albums without date last', () => {
@@ -345,7 +419,12 @@ describe('sort by purchase date', () => {
     ];
     const sorted = Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
     expect(sorted.slice(0, 3).map(a => a.ID)).toEqual([3, 5, 1]);
-    expect(sorted.slice(3).map(a => a.ID).sort()).toEqual([2, 4]);
+    expect(
+      sorted
+        .slice(3)
+        .map(a => a.ID)
+        .sort(),
+    ).toEqual([2, 4]);
     // The original array is left untouched
     expect(albums.map(a => a.ID)).toEqual([1, 2, 3, 4, 5]);
   });

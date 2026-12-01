@@ -26,56 +26,74 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import * as Progress from 'react-native-progress';
-import { format } from 'react-string-format';
+import {format} from 'react-string-format';
 
-import { PresentationToggle } from '../components/PresentationToggle';
-import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
-import { AlbumGridItem } from '../components/AlbumGridItem';
-import { albumGridDetailCount, serieGridDetailCount, ListSearchHeaderHeight } from '../components/GridLayout';
-import { AlbumItem } from '../components/AlbumItem';
-import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
-import { IconButton } from '../components/IconButton';
-import { OptionSheet } from '../components/MenuSheet';
-import { SearchField } from '../components/SearchField';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { OfflineBanner } from '../components/OfflineBanner';
-import { Icon } from '../components/Icon';
-import { SerieItem } from '../components/SerieItem';
+import {PresentationToggle} from '../components/PresentationToggle';
+import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {AlbumGridItem} from '../components/AlbumGridItem';
+import {
+  albumGridDetailCount,
+  serieGridDetailCount,
+  ListSearchHeaderHeight,
+} from '../components/GridLayout';
+import {AlbumItem} from '../components/AlbumItem';
+import {
+  bdovored,
+  bdovorlightred,
+  AlbumItemHeight,
+  CommonStyles,
+} from '../styles/CommonStyles';
+import {IconButton} from '../components/IconButton';
+import {OptionSheet} from '../components/MenuSheet';
+import {SearchField} from '../components/SearchField';
+import {SegmentedControl} from '../components/SegmentedControl';
+import {OfflineBanner} from '../components/OfflineBanner';
+import {Icon} from '../components/Icon';
+import {SerieItem} from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
-
 
 const defaultSortMode = 1;
 
 const sortModes = {
   0: 'Tri par série',
-  1: 'Tri par date d\'ajout',
+  1: "Tri par date d'ajout",
   2: 'Tri par note',
-  3: 'Tri par date d\'achat',
-}
+  3: "Tri par date d'achat",
+};
 
 // Order of the sort modes in the sort chooser
 const sortModesOrder = [0, 2, 1, 3];
 
 const sortAlbums = (albums, mode) => {
   switch (parseInt(mode)) {
-    case 1: return Helpers.sliceSortByDate(albums);
-    case 2: return Helpers.sliceSortByUserRating(albums);
-    case 3: return Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
-    default: return null;
+    case 1:
+      return Helpers.sliceSortByDate(albums);
+    case 2:
+      return Helpers.sliceSortByUserRating(albums);
+    case 3:
+      return Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
+    default:
+      return null;
   }
-}
+};
 
 const sortIcons = {
   0: 'sort-alphabetical-ascending',
   1: 'calendar-clock',
   2: 'star-outline',
   3: 'cart-outline',
-}
+};
 
 const serieFilterModes = {
   0: 'Toutes',
@@ -85,21 +103,21 @@ const serieFilterModes = {
   4: 'Terminées',
   5: 'En cours',
   6: 'Interrompues',
-}
+};
 
 const filterModes = {
   0: 'Tous',
   1: 'Non lus',
   2: 'Prêtés',
   3: 'Numériques',
-}
+};
 
 const filterModesAlbumsSearch = {
   0: 'Rechercher dans mes{0}...',
   1: 'Rechercher dans mes{0} non lus...',
   2: 'Rechercher dans mes{0} prêtés...',
   3: 'Rechercher dans mes{0} numériques...',
-}
+};
 
 const filterModesSeriesSearch = {
   0: 'Rechercher dans mes{0}...',
@@ -109,16 +127,24 @@ const filterModesSeriesSearch = {
   4: 'Rechercher dans mes{0} terminées...',
   5: 'Rechercher dans mes{0} en cours...',
   6: 'Rechercher dans mes{0} interrompues...',
-}
+};
 
 let cachedToken = '';
 let loadingSteps = 0;
 let loadTime = 0;
 let loadedItems = 0;
 
-function CollectionScreen({ route, navigation }) {
-
-  const { gridMode, numColumns, itemWidth, listKey, onLayout, togglePresentation, getGridItemLayout, getListTuning } = useAlbumPresentation();
+function CollectionScreen({route, navigation}) {
+  const {
+    gridMode,
+    numColumns,
+    itemWidth,
+    listKey,
+    onLayout,
+    togglePresentation,
+    getGridItemLayout,
+    getListTuning,
+  } = useAlbumPresentation();
 
   const [collectionType, setCollectionType] = useState(0); // 0: Series, 1: Albums
   const [errortext, setErrortext] = useState('');
@@ -133,7 +159,7 @@ function CollectionScreen({ route, navigation }) {
   const [showFilterChooser, setShowFilterChooser] = useState(false);
   const [showSerieFilterChooser, setShowSerieFilterChooser] = useState(false);
   const [showSortChooser, setShowSortChooser] = useState(false);
-  const [sortMode, setSortMode] = useState(defaultSortMode);  // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
+  const [sortMode, setSortMode] = useState(defaultSortMode); // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
   const [toggleElement, setToggleElement] = useState(0);
   const applyFiltersRef = useRef();
   const flatList = useRef();
@@ -145,23 +171,37 @@ function CollectionScreen({ route, navigation }) {
 
   const toggle = () => {
     setToggleElement(value => value + 1);
-  }
+  };
 
   const refreshDataIfNeeded = (force = false) => {
-    if ((force || global.autoSync) &&
-      !global.forceOffline && cachedToken != 'fetching' &&
-      (cachedToken != global.token || global.localTimestamp != global.serverTimestamp || !global.collectionFetched)) {
+    if (
+      (force || global.autoSync) &&
+      !global.forceOffline &&
+      cachedToken != 'fetching' &&
+      (cachedToken != global.token ||
+        global.localTimestamp != global.serverTimestamp ||
+        !global.collectionFetched)
+    ) {
       const savedCachedToken = cachedToken;
-      APIManager.onConnected(navigation, () => {
-        cachedToken = 'fetching';
-        if (global.localTimestamp != global.serverTimestamp || !global.collectionFetched) {
-          fetchData();
-        } else {
-          cachedToken = global.token;
-        }
-      }, () => { cachedToken = savedCachedToken; });
+      APIManager.onConnected(
+        navigation,
+        () => {
+          cachedToken = 'fetching';
+          if (
+            global.localTimestamp != global.serverTimestamp ||
+            !global.collectionFetched
+          ) {
+            fetchData();
+          } else {
+            cachedToken = global.token;
+          }
+        },
+        () => {
+          cachedToken = savedCachedToken;
+        },
+      );
     }
-  }
+  };
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
@@ -175,7 +215,10 @@ function CollectionScreen({ route, navigation }) {
 
   useEffect(() => {
     navigation.setOptions({
-      title: collectionGenre == 0  ? 'Ma collection' : 'Mes ' + CollectionManager.CollectionGenres[collectionGenre][0],
+      title:
+        collectionGenre == 0
+          ? 'Ma collection'
+          : 'Mes ' + CollectionManager.CollectionGenres[collectionGenre][0],
     });
     applyFilters();
     setScrollPos([40, 40]);
@@ -184,20 +227,38 @@ function CollectionScreen({ route, navigation }) {
 
   useEffect(() => {
     applyFilters();
-  }, [collectionType, filterMode, serieFilterMode, sortMode, keywords, toggleElement]);
+  }, [
+    collectionType,
+    filterMode,
+    serieFilterMode,
+    sortMode,
+    keywords,
+    toggleElement,
+  ]);
 
-  useEffect(() => { setScrollPos([40, 40]); }, [listKey]);
+  useEffect(() => {
+    setScrollPos([40, 40]);
+  }, [listKey]);
 
   const filterCollection = (collection, mode) => {
+    const lowerSearchText = Helpers.lowerCaseNoAccentuatedChars(
+      stateRefKeywords.current,
+    );
 
-    const lowerSearchText = Helpers.lowerCaseNoAccentuatedChars(stateRefKeywords.current);
-
-    return collection.filter((item) => {
+    return collection.filter(item => {
       // Search for keywords if provided
       if (lowerSearchText != '') {
         // search text in lowercase title without taking accents
-        if ((mode == 1 ? !Helpers.lowerCaseNoAccentuatedChars(item.TITRE_TOME).includes(lowerSearchText) : true)
-          && !Helpers.lowerCaseNoAccentuatedChars(item.NOM_SERIE).includes(lowerSearchText)) {
+        if (
+          (mode == 1
+            ? !Helpers.lowerCaseNoAccentuatedChars(item.TITRE_TOME).includes(
+                lowerSearchText,
+              )
+            : true) &&
+          !Helpers.lowerCaseNoAccentuatedChars(item.NOM_SERIE).includes(
+            lowerSearchText,
+          )
+        ) {
           return false;
         }
       }
@@ -208,43 +269,64 @@ function CollectionScreen({ route, navigation }) {
           const isComplete = CollectionManager.isSerieComplete(item.ID_SERIE);
           const flagStatus = item.LIB_FLG_FINI_SERIE;
           switch (fMode) {
-            case 1: return isComplete;
-            case 2: return !isComplete;
-            case 3: return flagStatus == 'One Shot';
-            case 4: return flagStatus == 'Fini';
-            case 5: return flagStatus == 'En cours';
-            case 6: return flagStatus == 'Interrompue';
-            default: return false;
+            case 1:
+              return isComplete;
+            case 2:
+              return !isComplete;
+            case 3:
+              return flagStatus == 'One Shot';
+            case 4:
+              return flagStatus == 'Fini';
+            case 5:
+              return flagStatus == 'En cours';
+            case 6:
+              return flagStatus == 'Interrompue';
+            default:
+              return false;
           }
         }
-      }
-      else {
+      } else {
         // For albums, check the status of selected filter modes
         switch (parseInt(filterMode)) {
-          case 1: return item.FLG_LU == 'N';
-          case 2: return item.FLG_PRET == 'O';
-          case 3: return item.FLG_NUM == 'O';
+          case 1:
+            return item.FLG_LU == 'N';
+          case 2:
+            return item.FLG_PRET == 'O';
+          case 3:
+            return item.FLG_NUM == 'O';
         }
       }
       return true;
     });
-  }
+  };
 
   const applyFilters = () => {
-    if (stateRefKeywords.current == '' && collectionGenre == 0 && filterMode == 0) {
+    if (
+      stateRefKeywords.current == '' &&
+      collectionGenre == 0 &&
+      filterMode == 0
+    ) {
       setFilteredAlbums(sortAlbums(CollectionManager.getAlbums(), sortMode));
     } else {
-      const filteredAlbums = filterCollection(CollectionManager.getAlbums(collectionGenre), 1);
+      const filteredAlbums = filterCollection(
+        CollectionManager.getAlbums(collectionGenre),
+        1,
+      );
       setFilteredAlbums(sortAlbums(filteredAlbums, sortMode) ?? filteredAlbums);
     }
 
-    if (stateRefKeywords.current == '' && collectionGenre == 0 && serieFilterMode == 0) {
+    if (
+      stateRefKeywords.current == '' &&
+      collectionGenre == 0 &&
+      serieFilterMode == 0
+    ) {
       setFilteredSeries(null);
+    } else {
+      setFilteredSeries(
+        filterCollection(CollectionManager.getSeries(collectionGenre), 0),
+      );
     }
-    else {
-      setFilteredSeries(filterCollection(CollectionManager.getSeries(collectionGenre), 0));
-    }
-  }
+  };
 
   // Long-lived navigation and fetch callbacks must use the current filter state.
   applyFiltersRef.current = applyFilters;
@@ -264,13 +346,15 @@ function CollectionScreen({ route, navigation }) {
       loadTime = Date.now();
       const requestId = ++collectionRequest.current;
       CollectionManager.fetchCollection(navigation, (result, type) => {
-        if (requestId === collectionRequest.current) onFetchCollection(result, type);
+        if (requestId === collectionRequest.current) {
+          onFetchCollection(result, type);
+        }
       });
       if (global.verbose) {
         Helpers.showToast(false, 'Téléchargement de la collection...');
       }
     }
-  }
+  };
 
   const onFetchCollection = (result, type) => {
     setErrortext(result.error);
@@ -306,9 +390,13 @@ function CollectionScreen({ route, navigation }) {
     if (result.done && result.error) {
       // The sync is aborted on error (the local collection is kept)
       loadingSteps = 0;
-      Helpers.showToast(true, 'Erreur lors de la synchronisation de la collection.', result.error);
+      Helpers.showToast(
+        true,
+        'Erreur lors de la synchronisation de la collection.',
+        result.error,
+      );
     } else {
-      loadingSteps -= (result.done ? 1 : 0);
+      loadingSteps -= result.done ? 1 : 0;
     }
     setLoading(loadingSteps > 0);
     if (loadingSteps == 0) {
@@ -316,73 +404,135 @@ function CollectionScreen({ route, navigation }) {
       console.debug('Collection loaded in ' + millis / 1000 + ' seconds');
       cachedToken = global.token;
       if (global.verbose) {
-        Helpers.showToast(false, 'Collection téléchargée en ' + Helpers.pluralWord(Math.round(millis / 1000.0), 'seconde'));
+        Helpers.showToast(
+          false,
+          'Collection téléchargée en ' +
+            Helpers.pluralWord(Math.round(millis / 1000.0), 'seconde'),
+        );
       }
     }
-  }
+  };
 
-  const onPressCollectionType = (selectedIndex) => {
+  const onPressCollectionType = selectedIndex => {
     setCollectionType(parseInt(selectedIndex));
-    Helpers.safeScrollToOffset(flatList, { offset: scrollPos[parseInt(selectedIndex)], animated: false });
-  }
+    Helpers.safeScrollToOffset(flatList, {
+      offset: scrollPos[parseInt(selectedIndex)],
+      animated: false,
+    });
+  };
 
   const onSerieFilterModePress = () => {
     setShowSerieFilterChooser(true);
-  }
+  };
 
   const onFilterModePress = () => {
     setShowFilterChooser(true);
-  }
+  };
 
   const onSortModePress = () => {
     setShowSortChooser(true);
-  }
+  };
 
-  const onSearchChanged = (searchText) => {
+  const onSearchChanged = searchText => {
     setKeywords(searchText);
-  }
+  };
 
   const scrollToTop = (offset = 40) => {
-    Helpers.safeScrollToOffset(flatList, { offset, animated: false });
-  }
+    Helpers.safeScrollToOffset(flatList, {offset, animated: false});
+  };
 
-  const renderItem = useCallback(({ item, index }) => {
-    if (Helpers.isValid(item)) {
-      switch (collectionType) {
-        case 0: return (<SerieItem navigation={navigation} item={Helpers.toDict(item)} index={index} collectionMode={true} />);
-        case 1: return (<AlbumItem navigation={navigation} item={Helpers.toDict(item)} index={index} collectionMode={true} refreshCallback={toggle} />);
+  const renderItem = useCallback(
+    ({item, index}) => {
+      if (Helpers.isValid(item)) {
+        switch (collectionType) {
+          case 0:
+            return (
+              <SerieItem
+                navigation={navigation}
+                item={Helpers.toDict(item)}
+                index={index}
+                collectionMode={true}
+              />
+            );
+          case 1:
+            return (
+              <AlbumItem
+                navigation={navigation}
+                item={Helpers.toDict(item)}
+                index={index}
+                collectionMode={true}
+                refreshCallback={toggle}
+              />
+            );
+        }
       }
-    }
-    return null;
-  }, [collectionType]);
+      return null;
+    },
+    [collectionType],
+  );
 
-  const renderGridItem = useCallback(({ item, index }) => {
-    if (!Helpers.isValid(item)) return null;
-    const props = { navigation, item: Helpers.toDict(item) };
-    return collectionType == 0
-      ? <SerieItem {...props} index={index} collectionMode={true} gridWidth={itemWidth} />
-      : <AlbumGridItem {...props} width={itemWidth} showMarkers={false} refreshCallback={toggle} />;
-  }, [collectionType, navigation, itemWidth]);
+  const renderGridItem = useCallback(
+    ({item, index}) => {
+      if (!Helpers.isValid(item)) {
+        return null;
+      }
+      const props = {navigation, item: Helpers.toDict(item)};
+      return collectionType == 0 ? (
+        <SerieItem
+          {...props}
+          index={index}
+          collectionMode={true}
+          gridWidth={itemWidth}
+        />
+      ) : (
+        <AlbumGridItem
+          {...props}
+          width={itemWidth}
+          showMarkers={false}
+          refreshCallback={toggle}
+        />
+      );
+    },
+    [collectionType, navigation, itemWidth],
+  );
 
-  const gridDetails = collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
-  const gridItemLayout = useMemo(() => getGridItemLayout(gridDetails, ListSearchHeaderHeight), [getGridItemLayout, gridDetails]);
+  const gridDetails =
+    collectionType == 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+  const gridItemLayout = useMemo(
+    () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
+    [getGridItemLayout, gridDetails],
+  );
 
-  const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ? (collectionType == 0 ? parseInt(item.ID_SERIE) : Helpers.getAlbumUID(item)) : index),
-    [collectionType]);
+  const keyExtractor = useCallback(
+    (item, index) =>
+      String(
+        Helpers.isValid(item)
+          ? collectionType == 0
+            ? parseInt(item.ID_SERIE)
+            : Helpers.getAlbumUID(item)
+          : index,
+      ),
+    [collectionType],
+  );
 
-  const getItemLayout = useCallback((data, index) => ({
-    length: AlbumItemHeight,
-    offset: 40 + AlbumItemHeight * index,
-    index
-  }), []);
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: AlbumItemHeight,
+      offset: 40 + AlbumItemHeight * index,
+      index,
+    }),
+    [],
+  );
 
-  const onScrollEvent = (event) => {
+  const onScrollEvent = event => {
     if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
       const curPos = event.nativeEvent.contentOffset.y;
-      setScrollPos(pos => { pos.splice(collectionType, 1, curPos); return pos; });
+      setScrollPos(pos => {
+        pos.splice(collectionType, 1, curPos);
+        return pos;
+      });
     }
-  }
+  };
 
   return (
     <View style={CommonStyles.screenStyle}>
@@ -390,127 +540,247 @@ function CollectionScreen({ route, navigation }) {
 
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
-          style={{ flex: 1 }}
+          style={{flex: 1}}
           onPress={onPressCollectionType}
           selectedIndex={collectionType}
           segments={[
-            Helpers.pluralWord(CollectionManager.numberOfSeries(collectionGenre), 'série'),
-            Helpers.pluralWord(CollectionManager.numberOfAlbums(collectionGenre), 'album')]}
+            Helpers.pluralWord(
+              CollectionManager.numberOfSeries(collectionGenre),
+              'série',
+            ),
+            Helpers.pluralWord(
+              CollectionManager.numberOfAlbums(collectionGenre),
+              'album',
+            ),
+          ]}
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
-        {(!global.autoSync && global.serverTimestamp != global.localTimestamp) ?
-          <IconButton icon='refresh' onPress={() => refreshDataIfNeeded(true)} accessibilityLabel='Synchroniser' /> : null}
+        {!global.autoSync && global.serverTimestamp != global.localTimestamp ? (
+          <IconButton
+            icon="refresh"
+            onPress={() => refreshDataIfNeeded(true)}
+            accessibilityLabel="Synchroniser"
+          />
+        ) : null}
       </View>
       {errortext ? (
         <Text style={CommonStyles.errorTextStyle} accessibilityRole="alert">
           {errortext}
         </Text>
       ) : null}
-      {loading ?
-        <Progress.Bar animated={false} progress={progressRate} width={null} color={CommonStyles.progressBarStyle.color} style={CommonStyles.progressBarStyle} /> :
-        null}
-      {!loading && CollectionManager.isCollectionEmpty() ?
-        <View style={[CommonStyles.screenStyle, { height: '50%', flexDirection: 'column' }]}>
-          <View style={{ flex: 1 }}></View>
-          <Text style={[CommonStyles.defaultText, CommonStyles.center]}>Aucun album{CollectionManager.CollectionGenres[collectionGenre][1]} dans la collection.{'\n'}</Text>
-          <View style={{ flexDirection: 'row', alignSelf: 'center' }}>
-            <Text style={[CommonStyles.defaultText, CommonStyles.center, {textAlign: 'center'}]}>
-              <Text style={CommonStyles.defaultText}>Ajoutez vos albums via les onglets{'\n'}</Text>
-              <Text style={CommonStyles.linkText} onPress={() => navigation.navigate('Actualité')}>Actualité</Text>
-              <Text style={CommonStyles.defaultText}>{' '}et{' '}</Text>
-              <Text style={CommonStyles.linkText} onPress={() => navigation.navigate('Rechercher')}>Rechercher</Text>
+      {loading ? (
+        <Progress.Bar
+          animated={false}
+          progress={progressRate}
+          width={null}
+          color={CommonStyles.progressBarStyle.color}
+          style={CommonStyles.progressBarStyle}
+        />
+      ) : null}
+      {!loading && CollectionManager.isCollectionEmpty() ? (
+        <View
+          style={[
+            CommonStyles.screenStyle,
+            {height: '50%', flexDirection: 'column'},
+          ]}>
+          <View style={{flex: 1}} />
+          <Text style={[CommonStyles.defaultText, CommonStyles.center]}>
+            Aucun album{CollectionManager.CollectionGenres[collectionGenre][1]}{' '}
+            dans la collection.{'\n'}
+          </Text>
+          <View style={{flexDirection: 'row', alignSelf: 'center'}}>
+            <Text
+              style={[
+                CommonStyles.defaultText,
+                CommonStyles.center,
+                {textAlign: 'center'},
+              ]}>
+              <Text style={CommonStyles.defaultText}>
+                Ajoutez vos albums via les onglets{'\n'}
+              </Text>
+              <Text
+                style={CommonStyles.linkText}
+                onPress={() => navigation.navigate('Actualité')}>
+                Actualité
+              </Text>
+              <Text style={CommonStyles.defaultText}> et </Text>
+              <Text
+                style={CommonStyles.linkText}
+                onPress={() => navigation.navigate('Rechercher')}>
+                Rechercher
+              </Text>
               <Text style={CommonStyles.defaultText}>.{'\n'}</Text>
             </Text>
           </View>
           <Text style={[CommonStyles.defaultText, CommonStyles.center]}>
             Le mode ajout automatique du scanner{'\n'}
             de codes-barres vous permet de référencer{'\n'}
-            rapidement votre collection.</Text>
-          <TouchableOpacity onPress={() =>
-            { if (global.isConnected) { navigation.push('BarcodeScanner'); }}}
+            rapidement votre collection.
+          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              if (global.isConnected) {
+                navigation.push('BarcodeScanner');
+              }
+            }}
             title="Search"
-            style={{ marginLeft: 5, marginRight: 8, marginVertical: 0, alignSelf:'center' }}>
+            style={{
+              marginLeft: 5,
+              marginRight: 8,
+              marginVertical: 0,
+              alignSelf: 'center',
+            }}>
             <Icon
-              name='barcode-scan'
+              name="barcode-scan"
               size={42}
-              color={CommonStyles.iconStyle.color} />
+              color={CommonStyles.iconStyle.color}
+            />
           </TouchableOpacity>
-          <View style={{ flex: 1 }}></View>
+          <View style={{flex: 1}} />
         </View>
-        :
-        <View style={{ flex: 1, marginTop: 0 }} onLayout={onLayout}>
-          {<FlatList
-            key={`${collectionType}-${listKey}`}
-            numColumns={numColumns}
-            ref={flatList}
-            initialNumToRender={6}
-            maxToRenderPerBatch={10}
-            windowSize={10}
-            {...getListTuning(gridDetails)}
-            data={(collectionType == 0 ? (filteredSeries ? filteredSeries : CollectionManager.getSeries()) : (filteredAlbums ? filteredAlbums : CollectionManager.getAlbums()))}
-            keyExtractor={keyExtractor}
-            renderItem={gridMode ? renderGridItem : renderItem}
-            extraData={toggleElement}
-            ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
-            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
-            refreshControl={<RefreshControl
-              colors={[bdovorlightred, global.isDarkMode ? bdovorlightred : bdovored]}
-              tintColor={global.isDarkMode ? bdovorlightred : bdovored}
-              refreshing={loading}
-              onRefresh={fetchData} />}
-            onScroll={onScrollEvent}
-            ListHeaderComponent={
-              <View style={[CommonStyles.listSearchHeaderStyle, { height: ListSearchHeaderHeight }]}>
-                <SearchField
-                  placeholder={(collectionType == 0) ?
-                    format(filterModesSeriesSearch[serieFilterMode], CollectionManager.CollectionGenres[collectionGenre][3]) :
-                    format(filterModesAlbumsSearch[filterMode], CollectionManager.CollectionGenres[collectionGenre][2])}
-                  onChangeText={onSearchChanged}
-                  onClear={() => setKeywords('')}
-                  value={keywords}
+      ) : (
+        <View style={{flex: 1, marginTop: 0}} onLayout={onLayout}>
+          {
+            <FlatList
+              key={`${collectionType}-${listKey}`}
+              numColumns={numColumns}
+              ref={flatList}
+              initialNumToRender={6}
+              maxToRenderPerBatch={10}
+              windowSize={10}
+              {...getListTuning(gridDetails)}
+              data={
+                collectionType == 0
+                  ? filteredSeries
+                    ? filteredSeries
+                    : CollectionManager.getSeries()
+                  : filteredAlbums
+                  ? filteredAlbums
+                  : CollectionManager.getAlbums()
+              }
+              keyExtractor={keyExtractor}
+              renderItem={gridMode ? renderGridItem : renderItem}
+              extraData={toggleElement}
+              ItemSeparatorComponent={
+                gridMode ? undefined : Helpers.renderSeparator
+              }
+              getItemLayout={gridMode ? gridItemLayout : getItemLayout}
+              refreshControl={
+                <RefreshControl
+                  colors={[
+                    bdovorlightred,
+                    global.isDarkMode ? bdovorlightred : bdovored,
+                  ]}
+                  tintColor={global.isDarkMode ? bdovorlightred : bdovored}
+                  refreshing={loading}
+                  onRefresh={fetchData}
                 />
-                {collectionType == 0 ?
-                  <IconButton icon='filter-variant' active={serieFilterMode != 0}
-                    onPress={onSerieFilterModePress} accessibilityLabel='Filtrer les séries' />
-                  :
-                  <>
-                    <IconButton icon='sort' active={sortMode != defaultSortMode}
-                      onPress={onSortModePress} accessibilityLabel='Trier' />
-                    <IconButton icon='filter-variant' active={filterMode != 0}
-                      onPress={onFilterModePress} accessibilityLabel='Filtrer les albums' />
-                  </>
-                }
-              </View>
-            }
-          />}
-        </View>}
+              }
+              onScroll={onScrollEvent}
+              ListHeaderComponent={
+                <View
+                  style={[
+                    CommonStyles.listSearchHeaderStyle,
+                    {height: ListSearchHeaderHeight},
+                  ]}>
+                  <SearchField
+                    placeholder={
+                      collectionType == 0
+                        ? format(
+                            filterModesSeriesSearch[serieFilterMode],
+                            CollectionManager.CollectionGenres[
+                              collectionGenre
+                            ][3],
+                          )
+                        : format(
+                            filterModesAlbumsSearch[filterMode],
+                            CollectionManager.CollectionGenres[
+                              collectionGenre
+                            ][2],
+                          )
+                    }
+                    onChangeText={onSearchChanged}
+                    onClear={() => setKeywords('')}
+                    value={keywords}
+                  />
+                  {collectionType == 0 ? (
+                    <IconButton
+                      icon="filter-variant"
+                      active={serieFilterMode != 0}
+                      onPress={onSerieFilterModePress}
+                      accessibilityLabel="Filtrer les séries"
+                    />
+                  ) : (
+                    <>
+                      <IconButton
+                        icon="sort"
+                        active={sortMode != defaultSortMode}
+                        onPress={onSortModePress}
+                        accessibilityLabel="Trier"
+                      />
+                      <IconButton
+                        icon="filter-variant"
+                        active={filterMode != 0}
+                        onPress={onFilterModePress}
+                        accessibilityLabel="Filtrer les albums"
+                      />
+                    </>
+                  )}
+                </View>
+              }
+            />
+          }
+        </View>
+      )}
 
       {/* Serie filter chooser */}
       <OptionSheet
         isVisible={showSerieFilterChooser}
         visibleSetter={setShowSerieFilterChooser}
-        title='Filtrer les séries'
-        options={Object.entries(serieFilterModes).map(([mode, title]) => ({ key: mode, label: title }))}
+        title="Filtrer les séries"
+        options={Object.entries(serieFilterModes).map(([mode, title]) => ({
+          key: mode,
+          label: title,
+        }))}
         selectedKey={serieFilterMode}
-        onSelect={(mode) => { setSerieFilterMode(mode); setShowSerieFilterChooser(false); }} />
+        onSelect={mode => {
+          setSerieFilterMode(mode);
+          setShowSerieFilterChooser(false);
+        }}
+      />
 
       {/* Filter chooser */}
       <OptionSheet
         isVisible={showFilterChooser}
         visibleSetter={setShowFilterChooser}
-        title='Filtrer les albums'
-        options={Object.entries(filterModes).map(([mode, title]) => ({ key: mode, label: title }))}
+        title="Filtrer les albums"
+        options={Object.entries(filterModes).map(([mode, title]) => ({
+          key: mode,
+          label: title,
+        }))}
         selectedKey={filterMode}
-        onSelect={(mode) => { setFilterMode(mode); setShowFilterChooser(false); }} />
+        onSelect={mode => {
+          setFilterMode(mode);
+          setShowFilterChooser(false);
+        }}
+      />
 
       {/* Sort chooser */}
       <OptionSheet
         isVisible={showSortChooser}
         visibleSetter={setShowSortChooser}
-        title='Trier'
-        options={sortModesOrder.map((mode) => ({ key: String(mode), label: sortModes[mode], icon: sortIcons[mode] }))}
+        title="Trier"
+        options={sortModesOrder.map(mode => ({
+          key: String(mode),
+          label: sortModes[mode],
+          icon: sortIcons[mode],
+        }))}
         selectedKey={sortMode}
-        onSelect={(mode) => { setSortMode(mode); setShowSortChooser(false); }} />
+        onSelect={mode => {
+          setSortMode(mode);
+          setShowSortChooser(false);
+        }}
+      />
     </View>
   );
 }

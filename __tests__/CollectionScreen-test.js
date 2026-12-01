@@ -28,7 +28,9 @@ jest.mock('../components/AlbumGridItem', () => ({
 jest.mock('react-native-progress', () => ({Bar: 'ProgressBar'}));
 jest.mock('@react-navigation/native', () => ({useFocusEffect: jest.fn()}));
 jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
-jest.mock('../components/LoadingIndicator', () => ({LoadingIndicator: 'LoadingIndicator'}));
+jest.mock('../components/LoadingIndicator', () => ({
+  LoadingIndicator: 'LoadingIndicator',
+}));
 jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
@@ -36,7 +38,13 @@ jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
 jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../styles/CommonStyles', () => ({
-  CommonStyles: {iconStyle: {}, iconEnabledStyle: {}, progressBarStyle: {}, switchStyle: {}, markIconDisabled: {}},
+  CommonStyles: {
+    iconStyle: {},
+    iconEnabledStyle: {},
+    progressBarStyle: {},
+    switchStyle: {},
+    markIconDisabled: {},
+  },
   AlbumItemHeight: 100,
 }));
 jest.mock('../api/APIManager', () => ({
@@ -182,10 +190,16 @@ it('sorts albums by purchase date and keeps it on focus', () => {
   showAlbums();
   Helpers.sliceSortByDate.mockClear();
   selectFilter(2, 3);
-  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(albums, 'DATE_ACHAT');
+  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
+    albums,
+    'DATE_ACHAT',
+  );
   expect(data()).toEqual([albums[1], albums[0]]);
   act(() => focus());
-  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(albums, 'DATE_ACHAT');
+  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
+    albums,
+    'DATE_ACHAT',
+  );
 });
 
 it('reapplies filters when a row requests a refresh', () => {
@@ -201,7 +215,9 @@ it('reapplies filters when a row requests a refresh', () => {
 
 it('switches collection albums and series to the shared grid mode', () => {
   act(() => SettingsManager.toggleAlbumGridMode());
-  expect(screen.root.findByType(FlatList).props.numColumns).toBe(columns('medium'));
+  expect(screen.root.findByType(FlatList).props.numColumns).toBe(
+    columns('medium'),
+  );
   let row = screen.root
     .findByType(FlatList)
     .props.renderItem({item: albums[0], index: 0});
@@ -232,12 +248,20 @@ it('synchronizes list/grid changes in both directions between news and collectio
   });
   try {
     act(() => news.root.findByType(PresentationToggle).props.onPress());
-    expect(news.root.findByType(FlatList).props.numColumns).toBe(columns('medium'));
-    expect(screen.root.findByType(FlatList).props.numColumns).toBe(columns('medium'));
+    expect(news.root.findByType(FlatList).props.numColumns).toBe(
+      columns('medium'),
+    );
+    expect(screen.root.findByType(FlatList).props.numColumns).toBe(
+      columns('medium'),
+    );
     act(() => SettingsManager.setAlbumGridSize('large'));
     expect(columns('large')).toBeLessThan(columns('medium'));
-    expect(news.root.findByType(FlatList).props.numColumns).toBe(columns('large'));
-    expect(screen.root.findByType(FlatList).props.numColumns).toBe(columns('large'));
+    expect(news.root.findByType(FlatList).props.numColumns).toBe(
+      columns('large'),
+    );
+    expect(screen.root.findByType(FlatList).props.numColumns).toBe(
+      columns('large'),
+    );
     act(() => SettingsManager.setAlbumGridSize('medium'));
     act(() => screen.root.findByType(PresentationToggle).props.onPress());
     expect(news.root.findByType(FlatList).props.numColumns).toBe(1);
@@ -368,14 +392,17 @@ it('ignores the late results of a missing albums fetch superseded by a refresh',
   try {
     // Two refreshes in a row: the first fetch is superseded by the second one
     act(() => list().props.refreshControl.props.onRefresh());
-    const firstOnSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    const firstOnSeries =
+      APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
     act(() => list().props.refreshControl.props.onRefresh());
     const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
 
     const page = [{ID_SERIE: 1}, {ID_SERIE: 2}];
     act(() => onSeries({items: page, error: '', totalItems: 2, done: true}));
     // The late answer of the first fetch must not add the series twice
-    act(() => firstOnSeries({items: page, error: '', totalItems: 2, done: true}));
+    act(() =>
+      firstOnSeries({items: page, error: '', totalItems: 2, done: true}),
+    );
 
     expect(list().props.data).toHaveLength(2);
   } finally {
@@ -415,7 +442,11 @@ it.each([false, true])(
 
 // --- Grid layout optimizations ---------------------------------------------
 
-const ListDefaults = {initialNumToRender: 6, maxToRenderPerBatch: 10, windowSize: 10};
+const ListDefaults = {
+  initialNumToRender: 6,
+  maxToRenderPerBatch: 10,
+  windowSize: 10,
+};
 const windowHeight = () => Dimensions.get('window').height;
 
 // Checks getItemLayout and the rendering settings of a grid list against the
@@ -442,7 +473,11 @@ const renderScreen = Screen => {
     tree = renderer.create(
       <Screen
         route={{params: {collectionGenre: 0}}}
-        navigation={{addListener: () => () => {}, setOptions: jest.fn(), push: jest.fn()}}
+        navigation={{
+          addListener: () => () => {},
+          setOptions: jest.fn(),
+          push: jest.fn(),
+        }}
       />,
     );
   });

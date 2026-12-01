@@ -26,17 +26,17 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { Linking, Platform } from 'react-native';
-import { InAppBrowser } from 'react-native-inappbrowser-reborn';
+import {Linking, Platform} from 'react-native';
+import {InAppBrowser} from 'react-native-inappbrowser-reborn';
 
 import * as Helpers from '../api/Helpers';
 import SettingsManager from './SettingsManager';
 import * as AuthManager from './AuthManager';
-import { bdovoreBaseURL } from './Config';
+import {bdovoreBaseURL} from './Config';
 
 const bdovoreUserAgent = 'bdovore ' + Platform.OS + ' v0.1';
 
-export { bdovoreBaseURL };
+export {bdovoreBaseURL};
 const bdovoreBaseUserURL = bdovoreBaseURL + '/getjson?';
 
 // Error raised when the server rejects the API token (HTTP 401)
@@ -45,14 +45,17 @@ const CONNECTION_ERROR = 'Erreur de connexion au serveur.';
 
 // Show a connection error to the user, avoiding to stack the same toast
 // when several requests fail at the same time.
-let lastConnectionErrorToast = { time: 0, text: '' };
+let lastConnectionErrorToast = {time: 0, text: ''};
 export function showConnectionError(text1, text2 = '') {
   const now = Date.now();
   const text = text1 + text2;
-  if (lastConnectionErrorToast.text == text && now - lastConnectionErrorToast.time < 10000) {
+  if (
+    lastConnectionErrorToast.text == text &&
+    now - lastConnectionErrorToast.time < 10000
+  ) {
     return;
   }
-  lastConnectionErrorToast = { time: now, text };
+  lastConnectionErrorToast = {time: now, text};
   Helpers.showToast(true, text1, text2, 5000);
 }
 
@@ -93,21 +96,48 @@ const GETHeaders = new Headers({
 
 const fetchZIP = async (url, signal) => {
   await AuthManager.initialize();
-  if (global.forceOffline) { throw new Error('Mode hors ligne activé.'); }
+  if (global.forceOffline) {
+    throw new Error('Mode hors ligne activé.');
+  }
   const token = AuthManager.getToken();
   const headers = new Headers(GETHeaders);
-  if (token) { headers.set('Authorization', 'Bearer ' + token); }
-  const response = await fetch(url, { method: 'GET', headers, credentials: 'omit', ...(signal ? { signal } : {}) });
-  if (response.status === 401) {
-    if (token) { await AuthManager.clearSession(token); }
-    throw new AuthManager.AccountError('Votre session a expiré. Veuillez vous reconnecter.', 'invalid_session', 401);
+  if (token) {
+    headers.set('Authorization', 'Bearer ' + token);
   }
-  if (token !== AuthManager.getToken()) { throw new AuthManager.AccountError('La session a changé.', 'session_changed'); }
-  if (!response.ok) { throw new Error('Le serveur est temporairement indisponible.'); }
+  const response = await fetch(url, {
+    method: 'GET',
+    headers,
+    credentials: 'omit',
+    ...(signal ? {signal} : {}),
+  });
+  if (response.status === 401) {
+    if (token) {
+      await AuthManager.clearSession(token);
+    }
+    throw new AuthManager.AccountError(
+      'Votre session a expiré. Veuillez vous reconnecter.',
+      'invalid_session',
+      401,
+    );
+  }
+  if (token !== AuthManager.getToken()) {
+    throw new AuthManager.AccountError(
+      'La session a changé.',
+      'session_changed',
+    );
+  }
+  if (!response.ok) {
+    throw new Error('Le serveur est temporairement indisponible.');
+  }
   const parseJSON = response.json.bind(response);
   response.json = async () => {
     const data = await parseJSON();
-    if (token !== AuthManager.getToken()) { throw new AuthManager.AccountError('La session a changé.', 'session_changed'); }
+    if (token !== AuthManager.getToken()) {
+      throw new AuthManager.AccountError(
+        'La session a changé.',
+        'session_changed',
+      );
+    }
     return data;
   };
   return response;
@@ -115,7 +145,12 @@ const fetchZIP = async (url, signal) => {
 
 // Call the callback once a valid token is available (relogin if needed).
 // failCallback(error) is called if no token can be obtained.
-export function checkForToken(navigation = null, callback = null, loadingRetry = 0, failCallback = null) {
+export function checkForToken(
+  navigation = null,
+  callback = null,
+  loadingRetry = 0,
+  failCallback = null,
+) {
   const fail = (error = undefined) => {
     if (failCallback) {
       try {
@@ -128,21 +163,40 @@ export function checkForToken(navigation = null, callback = null, loadingRetry =
 
   if (global.settingsLoaded === false) {
     if (callback && loadingRetry < 50) {
-      setTimeout(() => checkForToken(navigation, callback, loadingRetry + 1, failCallback), 100);
+      setTimeout(
+        () =>
+          checkForToken(navigation, callback, loadingRetry + 1, failCallback),
+        100,
+      );
     } else {
       fail();
     }
     return null;
   }
-  if (AuthManager.hasSession()) { return callback ? callback() : AuthManager.getToken(); }
-  if (global.forceOffline && global.collectionOwnerLogin) { return callback ? callback() : 'offline'; }
+  if (AuthManager.hasSession()) {
+    return callback ? callback() : AuthManager.getToken();
+  }
+  if (global.forceOffline && global.collectionOwnerLogin) {
+    return callback ? callback() : 'offline';
+  }
   fail(AUTH_ERROR);
-  if (navigation) { navigation.navigate('Login'); }
+  if (navigation) {
+    navigation.navigate('Login');
+  }
   return null;
 }
 
-export async function reloginBDovore(navigation, callback = null, failCallback = null) {
-  if (AuthManager.hasSession()) { if (callback) { callback(); } return true; }
+export async function reloginBDovore(
+  navigation,
+  callback = null,
+  failCallback = null,
+) {
+  if (AuthManager.hasSession()) {
+    if (callback) {
+      callback();
+    }
+    return true;
+  }
   if (failCallback) {
     try {
       failCallback(AUTH_ERROR);
@@ -150,11 +204,18 @@ export async function reloginBDovore(navigation, callback = null, failCallback =
       console.debug(error);
     }
   }
-  if (navigation) { navigation.navigate('Login'); }
+  if (navigation) {
+    navigation.navigate('Login');
+  }
   return false;
 }
 
-export async function onConnected(navigation, successCb = () => { }, failCb = () => { }, reloginFailCb = null) {
+export async function onConnected(
+  navigation,
+  successCb = () => {},
+  failCb = () => {},
+  reloginFailCb = null,
+) {
   SettingsManager.getConnectionStatus(() => {
     if (global.isConnected) {
       return checkForToken(navigation, successCb, 0, reloginFailCb ?? failCb);
@@ -163,344 +224,453 @@ export async function onConnected(navigation, successCb = () => { }, failCb = ()
   });
 }
 
-export async function fetchJSON(request, context, callback, params = {},
-  datamode = false, multipage = false, multipageTotalField = 'nbTotal', pageLength = 1000, retry = 5) {
-
-  const formatResult = (items = [], error = '', done = true, totalItems = null) => {
+export async function fetchJSON(
+  request,
+  context,
+  callback,
+  params = {},
+  datamode = false,
+  multipage = false,
+  multipageTotalField = 'nbTotal',
+  pageLength = 1000,
+  retry = 5,
+) {
+  const formatResult = (
+    items = [],
+    error = '',
+    done = true,
+    totalItems = null,
+  ) => {
     const nbItems = Object.keys(items).length;
     return {
       nbItems,
       items,
       error,
       done,
-      totalItems: (totalItems ? totalItems : nbItems)
+      totalItems: totalItems ? totalItems : nbItems,
     };
-  }
+  };
 
   // The callback must always be called, even when the request cannot be done
-  const onFailure = (error) => {
+  const onFailure = error => {
     try {
       callback(formatResult([], error));
     } catch (error) {
       console.debug(error);
     }
-  }
+  };
 
-  onConnected(context ? context.navigation : null, () => {
+  onConnected(
+    context ? context.navigation : null,
+    () => {
+      let userMode = false;
+      if (global.token != '') {
+        userMode = true;
+      }
 
-    let userMode = false;
-    if (global.token != '') {
-      userMode = true;
-    }
+      const baseUrl = concatParamsToURL(
+        userMode ? getBaseUserURL(global.token, request) : getBaseURL(request),
+        params,
+      );
+      let url = baseUrl;
+      if (multipage && datamode) {
+        url += '&page=1&length=' + pageLength;
+      }
 
-    const baseUrl = concatParamsToURL(userMode ? getBaseUserURL(global.token, request) : getBaseURL(request), params);
-    let url = baseUrl;
-    if (multipage && datamode) {
-      url += '&page=1&length=' + pageLength;
-    }
+      fetchZIP(url)
+        .then(checkHTTPStatus)
+        .then(response => response.json())
+        .then(json => {
+          let data = datamode ? json.data : json;
+          if (data == null) {
+            // No data is not an empty result: an empty result would remove the
+            // whole local table during a collection sync.
+            onFailure(json?.error || 'Réponse inattendue du serveur.');
+            return;
+          }
 
-    fetchZIP(url)
-      .then(checkHTTPStatus)
-      .then(response => response.json())
-      .then(json => {
-        let data = datamode ? json.data : json;
-        if (data == null) {
-          // No data is not an empty result: an empty result would remove the
-          // whole local table during a collection sync.
-          onFailure(json?.error || 'Réponse inattendue du serveur.');
-          return;
-        }
-
-        // Get total number of items and compute number of pages to fetch
-        let nbItems = (multipage && datamode) ? parseInt(json[multipageTotalField]) : null;
-        let nbPages = (multipage && datamode) ? Math.ceil(nbItems / pageLength) : 1;
-        if (!(nbPages >= 1)) {
-          // Missing or invalid total: consider there is a single page
-          nbPages = 1;
-        }
-        try {
-          callback(formatResult(data, '', nbPages <= 1, nbItems));
-        } catch (error) {
-          console.debug(error);
-        }
-
-        // Pages are fetched in parallel and may arrive in any order: the fetch
-        // is done only once all pages have been received (or have failed).
-        let nbPendingPages = nbPages - 1;
-        let pagesError = '';
-
-        const onPageDone = (pageData, error) => {
-          nbPendingPages--;
-          if (error) {
-            pagesError = error;
+          // Get total number of items and compute number of pages to fetch
+          let nbItems =
+            multipage && datamode ? parseInt(json[multipageTotalField]) : null;
+          let nbPages =
+            multipage && datamode ? Math.ceil(nbItems / pageLength) : 1;
+          if (!(nbPages >= 1)) {
+            // Missing or invalid total: consider there is a single page
+            nbPages = 1;
           }
           try {
-            callback(formatResult(pageData, pagesError, nbPendingPages == 0, nbItems));
+            callback(formatResult(data, '', nbPages <= 1, nbItems));
           } catch (error) {
             console.debug(error);
           }
-        }
 
-        const loadPage = (page, pageRetry = 3) => {
-          const url = baseUrl + '&page=' + page + '&length=' + pageLength;
-          fetchZIP(url)
-            .then(checkHTTPStatus)
-            .then(response => response.json())
-            .then(json => {
-              if (json?.data == null) {
-                throw new Error('Réponse inattendue du serveur.');
-              }
-              onPageDone(json.data, '');
-            })
-            .catch((error) => {
-              console.debug('Error while fetching page ' + page + '/' + nbPages + ': ' + error);
-              if (pageRetry > 0 && global.isConnected) {
-                setTimeout(() => loadPage(page, pageRetry - 1), 1000);
-              } else {
-                showConnectionError(CONNECTION_ERROR, error.message ?? error.toString());
-                onPageDone([], 'Erreur lors du téléchargement de la page ' + page + '/' + nbPages + '.');
-              }
-            });
-        }
-        // Perform all pages request at once. It is far far faster than
-        // making them iteratively once the previous has been fetched.
-        // Will it create an overload serverside?
-        for (let i = 2; i <= nbPages; i++) {
-          loadPage(i);
-        }
-      })
-      .catch((error) => {
-        if (error.code === 'session_changed') {
-          onFailure(error.message);
-          return;
-        }
-        if (error.code === 'invalid_session') {
-          if (context?.navigation) { context.navigation.navigate('Login'); }
-          onFailure(error.message);
-        } else if (retry > 0 && global.isConnected) {
-          console.debug(error);
-          if (global.verbose) {
-            Helpers.showToast(true, 'Connexion perdue. Reconnexion en cours...', 'Tentative n°' + (5 - retry + 1));
+          // Pages are fetched in parallel and may arrive in any order: the fetch
+          // is done only once all pages have been received (or have failed).
+          let nbPendingPages = nbPages - 1;
+          let pagesError = '';
+
+          const onPageDone = (pageData, error) => {
+            nbPendingPages--;
+            if (error) {
+              pagesError = error;
+            }
+            try {
+              callback(
+                formatResult(
+                  pageData,
+                  pagesError,
+                  nbPendingPages == 0,
+                  nbItems,
+                ),
+              );
+            } catch (error) {
+              console.debug(error);
+            }
+          };
+
+          const loadPage = (page, pageRetry = 3) => {
+            const url = baseUrl + '&page=' + page + '&length=' + pageLength;
+            fetchZIP(url)
+              .then(checkHTTPStatus)
+              .then(response => response.json())
+              .then(json => {
+                if (json?.data == null) {
+                  throw new Error('Réponse inattendue du serveur.');
+                }
+                onPageDone(json.data, '');
+              })
+              .catch(error => {
+                console.debug(
+                  'Error while fetching page ' +
+                    page +
+                    '/' +
+                    nbPages +
+                    ': ' +
+                    error,
+                );
+                if (pageRetry > 0 && global.isConnected) {
+                  setTimeout(() => loadPage(page, pageRetry - 1), 1000);
+                } else {
+                  showConnectionError(
+                    CONNECTION_ERROR,
+                    error.message ?? error.toString(),
+                  );
+                  onPageDone(
+                    [],
+                    'Erreur lors du téléchargement de la page ' +
+                      page +
+                      '/' +
+                      nbPages +
+                      '.',
+                  );
+                }
+              });
+          };
+          // Perform all pages request at once. It is far far faster than
+          // making them iteratively once the previous has been fetched.
+          // Will it create an overload serverside?
+          for (let i = 2; i <= nbPages; i++) {
+            loadPage(i);
           }
-          setTimeout(() => {
-            console.debug("Retry " + (5 - retry + 1) + ' / 5');
-            reloginBDovore(context ? context.navigation : null, () => {
-              fetchJSON(request, context, callback, params, datamode, multipage, multipageTotalField, pageLength, retry - 1);
-            }, (reloginError) => {
-              // Relogin failed (error already shown to the user): stop retrying
-              onFailure(reloginError);
-            });
-          }, 1000 + (5 - retry) * 100);
-        } else {
-          console.debug("Error: " + error);
-          const message = error.message ?? error.toString();
-          showConnectionError(CONNECTION_ERROR, message);
-          try {
-            callback(formatResult([], message));
-          } catch (error) {
+        })
+        .catch(error => {
+          if (error.code === 'session_changed') {
+            onFailure(error.message);
+            return;
+          }
+          if (error.code === 'invalid_session') {
+            if (context?.navigation) {
+              context.navigation.navigate('Login');
+            }
+            onFailure(error.message);
+          } else if (retry > 0 && global.isConnected) {
             console.debug(error);
+            if (global.verbose) {
+              Helpers.showToast(
+                true,
+                'Connexion perdue. Reconnexion en cours...',
+                'Tentative n°' + (5 - retry + 1),
+              );
+            }
+            setTimeout(() => {
+              console.debug('Retry ' + (5 - retry + 1) + ' / 5');
+              reloginBDovore(
+                context ? context.navigation : null,
+                () => {
+                  fetchJSON(
+                    request,
+                    context,
+                    callback,
+                    params,
+                    datamode,
+                    multipage,
+                    multipageTotalField,
+                    pageLength,
+                    retry - 1,
+                  );
+                },
+                reloginError => {
+                  // Relogin failed (error already shown to the user): stop retrying
+                  onFailure(reloginError);
+                },
+              );
+            }, 1000 + (5 - retry) * 100);
+          } else {
+            console.debug('Error: ' + error);
+            const message = error.message ?? error.toString();
+            showConnectionError(CONNECTION_ERROR, message);
+            try {
+              callback(formatResult([], message));
+            } catch (error) {
+              console.debug(error);
+            }
           }
-        }
-      });
-  }, (error) => {
-    // Unable to get a valid token: report the error to the caller
-    onFailure(error ?? (global.isConnected ? 'Connexion au serveur impossible.' : 'Connexion internet indisponible.'));
-  });
-};
+        });
+    },
+    error => {
+      // Unable to get a valid token: report the error to the caller
+      onFailure(
+        error ??
+          (global.isConnected
+            ? 'Connexion au serveur impossible.'
+            : 'Connexion internet indisponible.'),
+      );
+    },
+  );
+}
 
 export async function fetchJSONData(request, context, callback, params = {}) {
   fetchJSON(request, context, callback, params, true);
-};
+}
 
-export async function fetchCollectionData(request, context, callback, params = {}) {
-
-  fetchJSON(request, context, callback, {
-    ...{
-      mode: 2,
-    }, ...params
-  }, true, true, (request === 'Userserie') ? 'nbserie' : 'nbTotal');
+export async function fetchCollectionData(
+  request,
+  context,
+  callback,
+  params = {},
+) {
+  fetchJSON(
+    request,
+    context,
+    callback,
+    {
+      ...{
+        mode: 2,
+      },
+      ...params,
+    },
+    true,
+    true,
+    request === 'Userserie' ? 'nbserie' : 'nbTotal',
+  );
 }
 
 export async function fetchSerie(id_serie, callback, params = {}) {
-
   fetchJSON('Serie', null, callback, {
     ...{
       id_serie,
       mode: 1,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 // The catalogue returns compact rows. Fetch the full record only when opening a sheet.
 export async function catalogueRequest(data, params, signal) {
-  const response = await fetchZIP(concatParamsToURL(getBaseURL(data), params), signal);
+  const response = await fetchZIP(
+    concatParamsToURL(getBaseURL(data), params),
+    signal,
+  );
   return response.json();
 }
 
 export async function fetchSerieAlbums(id_serie, callback, params = {}) {
-
   fetchJSON('Album', null, callback, {
     ...{
       id_serie,
       mode: 1,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export async function fetchAlbumsManquants(context, callback, params = {}) {
-
-  fetchJSON('Albummanquant', context, callback, {
-    ...{
-      mode: 'all',
-    }, ...params
-  }, true, true, 'nbmanquant');
+  fetchJSON(
+    'Albummanquant',
+    context,
+    callback,
+    {
+      ...{
+        mode: 'all',
+      },
+      ...params,
+    },
+    true,
+    true,
+    'nbmanquant',
+  );
 }
 
 export async function fetchSeriesManquants(context, callback, params = {}) {
-
-  fetchJSON('Albummanquant', context, callback, {
-    ...{
-      mode: '1',
-    }, ...params
-  }, true);
+  fetchJSON(
+    'Albummanquant',
+    context,
+    callback,
+    {
+      ...{
+        mode: '1',
+      },
+      ...params,
+    },
+    true,
+  );
 }
 
 export async function fetchNews(origine, context, callback, params = {}) {
-
   fetchJSON('Actu', context, callback, {
     ...{
       origine,
       mode: 1,
       page: 1,
-      length: 100
-    }, ...params
+      length: 100,
+    },
+    ...params,
   });
-};
+}
 
 export async function fetchUserNews(context, callback, params = {}) {
-
   fetchJSONData('Useractu', context, callback, {
     ...{
       mode: 1,
-      nb_mois: 12
-    }, ...params
+      nb_mois: 12,
+    },
+    ...params,
   });
-};
+}
 
 export async function fetchWishlist(context, callback, params = {}) {
-
   fetchJSONData('Useralbum', context, callback, {
     ...{
       mode: 2,
       page: 1,
       length: 999,
-      flg_achat: 'O'
-    }, ...params
+      flg_achat: 'O',
+    },
+    ...params,
   });
-};
+}
 
 export async function fetchMyCollection(context, callback) {
-
   const url = bdovoreBaseURL + '/Macollection';
 
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      callback({ error: '', items: json });
+      callback({error: '', items: json});
     })
-    .catch((error) => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString(), items: {}});
+    .catch(error => {
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString(), items: {}});
     });
 }
 
 export async function fetchCollectionStat(by, context, callback) {
-
-  const url = bdovoreBaseURL + '/getjson?data=CollectionStat&by='+by;
+  const url = bdovoreBaseURL + '/getjson?data=CollectionStat&by=' + by;
 
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      callback({ error: '', items: json });
+      callback({error: '', items: json});
     })
-    .catch((error) => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString(), items: {}});
+    .catch(error => {
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString(), items: {}});
     });
-
 }
 export async function fetchSimilAlbums(id_tome, callback) {
-  const url = concatParamsToURL(bdovoreBaseURL + '/simil/gettopsimil?', { ID_TOME: id_tome, });
+  const url = concatParamsToURL(bdovoreBaseURL + '/simil/gettopsimil?', {
+    ID_TOME: id_tome,
+  });
 
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      callback({ error: '', items: json, nbItems: Object.keys(json).length, });
+      callback({error: '', items: json, nbItems: Object.keys(json).length});
     })
-    .catch((error) => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString(), items: [], nbItems: 0 });
+    .catch(error => {
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString(), items: [], nbItems: 0});
     });
 }
 
 export async function fetchAlbumComments(id_tome, callback, all = 0) {
-  const url = concatParamsToURL(bdovoreBaseURL + '/Albumcomment?all=' + all, id_tome ? { id_tome, } : null);
+  const url = concatParamsToURL(
+    bdovoreBaseURL + '/Albumcomment?all=' + all,
+    id_tome ? {id_tome} : null,
+  );
 
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      callback({ error: '', items: json, nbItems: Object.keys(json).length, });
+      callback({error: '', items: json, nbItems: Object.keys(json).length});
     })
-    .catch((error) => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString(), items: [], nbItems: 0 });
+    .catch(error => {
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString(), items: [], nbItems: 0});
     });
 }
 
-export async function sendAlbumComment(id_tome, callback, note = 0, comment = '') {
-
+export async function sendAlbumComment(
+  id_tome,
+  callback,
+  note = 0,
+  comment = '',
+) {
   checkForToken();
-  const url = concatParamsToURL(bdovoreBaseURL + '/albumcomment/writecomment?',
+  const url = concatParamsToURL(
+    bdovoreBaseURL + '/albumcomment/writecomment?',
     {
       id_tome: id_tome,
       note: note,
-      comment: comment
-    });
+      comment: comment,
+    },
+  );
 
   fetchZIP(url)
     .then(response => {
-      callback({ error: (response.status != '200') });
+      callback({error: response.status != '200'});
     })
     .catch(error => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString() });
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString()});
     });
 }
 
 export async function fetchAlbum(callback, params = {}) {
-
   fetchJSON('Album', null, callback, {
     ...{
-      mode: 2
-    }, ...params
+      mode: 2,
+    },
+    ...params,
   });
-};
+}
 
 export async function fetchAlbumEditions(id_tome, callback, params = {}) {
-
   fetchJSON('Edition', null, callback, {
     ...{
       id_tome,
-    }, ...params
+    },
+    ...params,
   });
-};
+}
 
 export async function fetchAuteur(id_auteur, callback, params = {}) {
   fetchJSON('Auteur', null, callback, {
-     ...{
-       id_auteur,
-       mode: 2
-     }, ...params
+    ...{
+      id_auteur,
+      mode: 2,
+    },
+    ...params,
   });
 }
 
@@ -510,18 +680,20 @@ export async function fetchSponsors(callback, params = {}) {
   fetchZIP(url)
     .then(response => response.json())
     .then(json => {
-      callback({ error: '', items: json, nbItems: Object.keys(json).length, });
+      callback({error: '', items: json, nbItems: Object.keys(json).length});
     })
-    .catch((error) => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString(), items: [], nbItems: 0 });
+    .catch(error => {
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString(), items: [], nbItems: 0});
     });
 }
 
 export async function updateCollection(func, callback, params = {}) {
-
   checkForToken();
-  const url = concatParamsToURL(bdovoreBaseURL + '/macollection/' + func + '?api_version=2', params);
+  const url = concatParamsToURL(
+    bdovoreBaseURL + '/macollection/' + func + '?api_version=2',
+    params,
+  );
 
   fetchZIP(url)
     .then(checkHTTPStatus)
@@ -531,156 +703,179 @@ export async function updateCollection(func, callback, params = {}) {
         AuthManager.saveCollectionTimestamp(response.timestamp);
         Helpers.saveTimestamp();
       }
-      callback({ error: response.error });
+      callback({error: response.error});
     })
-    .catch((error) => {
-      console.debug('==> error : ' + error.toString())
-      callback({ error: error.toString() });
+    .catch(error => {
+      console.debug('==> error : ' + error.toString());
+      callback({error: error.toString()});
     });
 }
 
 export async function updateAlbumInCollection(id_tome, callback, params = {}) {
-
   updateCollection('majcollection', callback, {
     ...{
       id_tome,
-    }, ...params
+    },
+    ...params,
   });
 }
 
-export async function deleteAlbumInCollection(id_edition, callback, params = {}) {
-
+export async function deleteAlbumInCollection(
+  id_edition,
+  callback,
+  params = {},
+) {
   updateCollection('deleteAlbum', callback, {
     ...{
       id_edition,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export async function addSerieInCollection(id_serie, callback, params = {}) {
-
   updateCollection('addSerie', callback, {
     ...{
       id_serie,
-    }, ...params
+    },
+    ...params,
   });
 }
 
-export async function fetchExcludeStatusOfSerieAlbums(id_serie, callback, params = {}) {
-
+export async function fetchExcludeStatusOfSerieAlbums(
+  id_serie,
+  callback,
+  params = {},
+) {
   fetchJSON('ListTomesExclus', null, callback, {
     ...{
       id_serie,
-    }, ...params
+    },
+    ...params,
   });
 }
 
-
 export async function fetchIsAlbumExcluded(album, callback, params = {}) {
-
   fetchJSON('isExclu', null, callback, {
     ...{
       id_tome: album.ID_TOME,
       id_serie: album.ID_SERIE,
       id_edition: album.ID_EDITION,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export async function excludeAlbum(album, callback, params = {}) {
-
   updateCollection('excludeAlbum', callback, {
     ...{
       id_tome: album.ID_TOME,
       id_serie: album.ID_SERIE,
       id_edition: album.ID_EDITION,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export async function includeAlbum(album, callback, params = {}) {
-
   updateCollection('includeAlbum', callback, {
     ...{
       id_tome: album.ID_TOME,
       id_serie: album.ID_SERIE,
       id_edition: album.ID_EDITION,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export async function excludeSerie(serie, callback, params = {}) {
-
   updateCollection('excludeSerie', callback, {
     ...{
       id_serie: serie.ID_SERIE,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export async function includeSerie(serie, callback, params = {}) {
-
   updateCollection('includeSerie', callback, {
     ...{
       id_serie: serie.ID_SERIE,
-    }, ...params
+    },
+    ...params,
   });
 }
 
 export function getAlbumCoverURL(item) {
-  return encodeURI(bdovoreBaseURL + '/images/couv/' + ((item && item.IMG_COUV) ?? 'default.png'));
+  return encodeURI(
+    bdovoreBaseURL +
+      '/images/couv/' +
+      ((item && item.IMG_COUV) ?? 'default.png'),
+  );
 }
 
 export function getSerieCoverURL(item) {
-  return encodeURI(bdovoreBaseURL + '/images/couv/' + ((item && item.IMG_COUV_SERIE) ? item.IMG_COUV_SERIE : item.IMG_COUV ?? 'default.png'));
+  return encodeURI(
+    bdovoreBaseURL +
+      '/images/couv/' +
+      (item && item.IMG_COUV_SERIE
+        ? item.IMG_COUV_SERIE
+        : item.IMG_COUV ?? 'default.png'),
+  );
 }
 
 export function getAuteurCoverURL(item) {
-  return encodeURI(bdovoreBaseURL + '/images/auteur/' + ((item && item.IMG_AUT) ?? 'default_auteur.png'));
+  return encodeURI(
+    bdovoreBaseURL +
+      '/images/auteur/' +
+      ((item && item.IMG_AUT) ?? 'default_auteur.png'),
+  );
 }
 export async function addProposition(keywords) {
   if (global.isConnected) {
     try {
-      const url = await AuthManager.openWeb({ type: 'album', keyword: keywords || '' });
+      const url = await AuthManager.openWeb({
+        type: 'album',
+        keyword: keywords || '',
+      });
       if (await InAppBrowser.isAvailable()) {
-              await InAppBrowser.open(url, {
-                // iOS Properties
-                dismissButtonStyle: 'Cancel',
-                preferredBarTintColor: '#FFFFFF',
-                preferredControlTintColor: 'blue',
-                readerMode: false,
-                animated: true,
-                modalPresentationStyle: 'fullScreen',
-                modalTransitionStyle: 'coverVertical',
-                modalEnabled: true,
-                enableBarCollapsing: false,
-                // Android Properties
-                showTitle: false,
-                toolbarColor: 'white',
-                secondaryToolbarColor: 'black',
-                navigationBarColor: 'black',
-                navigationBarDividerColor: 'blue',
-                enableUrlBarHiding: true,
-                enableDefaultShare: false,
-                forceCloseOnRedirection: false,
-                // Specify full animation resource identifier(package:anim/name)
-                // or only resource name(in case of animation bundled with app).
-                animations: {
-                  startEnter: 'slide_in_right',
-                  startExit: 'slide_out_left',
-                  endEnter: 'slide_in_left',
-                  endExit: 'slide_out_right'
-                },
-                headers: {
-                  'my-custom-header': 'Faire une proposition d\'ajout'
-                }
-              })
-            }
-        else {
-          Linking.openURL(url);
-        }
-    }
-    catch (error) {
+        await InAppBrowser.open(url, {
+          // iOS Properties
+          dismissButtonStyle: 'Cancel',
+          preferredBarTintColor: '#FFFFFF',
+          preferredControlTintColor: 'blue',
+          readerMode: false,
+          animated: true,
+          modalPresentationStyle: 'fullScreen',
+          modalTransitionStyle: 'coverVertical',
+          modalEnabled: true,
+          enableBarCollapsing: false,
+          // Android Properties
+          showTitle: false,
+          toolbarColor: 'white',
+          secondaryToolbarColor: 'black',
+          navigationBarColor: 'black',
+          navigationBarDividerColor: 'blue',
+          enableUrlBarHiding: true,
+          enableDefaultShare: false,
+          forceCloseOnRedirection: false,
+          // Specify full animation resource identifier(package:anim/name)
+          // or only resource name(in case of animation bundled with app).
+          animations: {
+            startEnter: 'slide_in_right',
+            startExit: 'slide_out_left',
+            endEnter: 'slide_in_left',
+            endExit: 'slide_out_right',
+          },
+          headers: {
+            'my-custom-header': "Faire une proposition d'ajout",
+          },
+        });
+      } else {
+        Linking.openURL(url);
+      }
+    } catch (error) {
       Helpers.showToast(true, error.message);
     }
-  }};
+  }
+}

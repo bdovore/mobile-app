@@ -24,10 +24,17 @@ jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
 jest.mock('../styles/CommonStyles', () => {
   // Any style is an empty object
   const styles = new Proxy({}, {get: () => ({})});
-  return {CommonStyles: styles, AlbumItemHeight: 100, bdovored: 'red', bdovorlightred: 'red'};
+  return {
+    CommonStyles: styles,
+    AlbumItemHeight: 100,
+    bdovored: 'red',
+    bdovorlightred: 'red',
+  };
 });
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
-jest.mock('../components/AlbumGridItem', () => ({AlbumGridItem: 'AlbumGridItem'}));
+jest.mock('../components/AlbumGridItem', () => ({
+  AlbumGridItem: 'AlbumGridItem',
+}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../api/APIManager', () => ({
   onConnected: jest.fn((navigation, callback) => callback()),
@@ -81,9 +88,15 @@ const render = element => {
     tree = renderer.create(element);
   });
 };
-const displayed = () => tree.root.findByType(FlatList).props.data.map(item => item.ID_TOME);
+const displayed = () =>
+  tree.root.findByType(FlatList).props.data.map(item => item.ID_TOME);
 const pressIcon = label =>
-  act(() => tree.root.findAllByType(IconButton).find(b => b.props.accessibilityLabel === label).props.onPress());
+  act(() =>
+    tree.root
+      .findAllByType(IconButton)
+      .find(b => b.props.accessibilityLabel === label)
+      .props.onPress(),
+  );
 
 describe('Actualité', () => {
   // The news of the current user, in the server order
@@ -92,8 +105,9 @@ describe('Actualité', () => {
     album(2, {ORIGINE: 'BD'}),
     album(3, {ORIGINE: 'Mangas'}),
   ];
-  const renderNews = (collectionGenre) =>
-    <NewsScreen route={{params: {collectionGenre}}} navigation={navigation} />;
+  const renderNews = collectionGenre => (
+    <NewsScreen route={{params: {collectionGenre}}} navigation={navigation} />
+  );
   // The screen callbacks are async functions: act must not receive their promise
   const answerUserNews = () => {
     const callback = APIManager.fetchUserNews.mock.calls.slice(-1)[0][1];
@@ -136,8 +150,9 @@ describe('Actualité', () => {
   it('ignores the late news of a previous genre', () => {
     global.token = 'token-late';
     render(renderNews(1));
-    const forthcomingOf = (call) => call[2];
-    const forthcomingCalls = () => APIManager.fetchNews.mock.calls.filter(call => call[3]?.mode === 2);
+    const forthcomingOf = call => call[2];
+    const forthcomingCalls = () =>
+      APIManager.fetchNews.mock.calls.filter(call => call[3]?.mode === 2);
     const bdForthcoming = forthcomingOf(forthcomingCalls().slice(-1)[0]);
 
     act(() => tree.update(renderNews(2)));
@@ -162,16 +177,25 @@ describe('Wishlist', () => {
     album(3, {DATE_AJOUT: '2026-02-01 10:00:00'}),
   ];
   const renderWishlist = () =>
-    render(<WishlistScreen route={{params: {collectionGenre: 0}}} navigation={navigation} />);
+    render(
+      <WishlistScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={navigation}
+      />,
+    );
 
   it('refreshes the list once an album is removed from a row', () => {
     CollectionManager.getWishes.mockReturnValue(wishes);
     renderWishlist();
-    expect(displayed()).toEqual([2, 3, 1]);   // most recent first
+    expect(displayed()).toEqual([2, 3, 1]); // most recent first
 
     // Album 3 is removed from the wishlist from its row
-    CollectionManager.getWishes.mockReturnValue(wishes.filter(w => w.ID_TOME !== 3));
-    const row = tree.root.findByType(FlatList).props.renderItem({item: wishes[2], index: 2});
+    CollectionManager.getWishes.mockReturnValue(
+      wishes.filter(w => w.ID_TOME !== 3),
+    );
+    const row = tree.root
+      .findByType(FlatList)
+      .props.renderItem({item: wishes[2], index: 2});
     act(() => row.props.refreshCallback());
 
     expect(displayed()).toEqual([2, 1]);
@@ -180,7 +204,7 @@ describe('Wishlist', () => {
   it('keeps the current sort when the screen gets the focus again', () => {
     CollectionManager.getWishes.mockReturnValue(wishes);
     renderWishlist();
-    pressIcon("Tri par date d'ajout");   // sort by date off: database order
+    pressIcon("Tri par date d'ajout"); // sort by date off: database order
     expect(displayed()).toEqual([1, 2, 3]);
 
     act(() => onFocus());

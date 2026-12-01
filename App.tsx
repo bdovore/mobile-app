@@ -29,20 +29,20 @@
 import 'react-native-gesture-handler';
 
 import React from 'react';
-import { useColorScheme } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import {useColorScheme} from 'react-native';
+import {NavigationContainer} from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
 
-import { DefaultTheme, DarkTheme } from '@react-navigation/native';
-import { rebuildSheet } from './styles/CommonStyles';
+import {DefaultTheme, DarkTheme} from '@react-navigation/native';
+import {rebuildSheet} from './styles/CommonStyles';
 import MainTab from './routes/MainTab';
+import {ErrorBoundary} from './components/ErrorBoundary';
 
 declare global {
   var isDarkMode: boolean;
 }
 
 const App = () => {
-
   // Note: the splash screen is hidden by MainTab, once the session is loaded
 
   global.isDarkMode = useColorScheme() === 'dark';
@@ -50,10 +50,12 @@ const App = () => {
   rebuildSheet();
 
   return (
-    <NavigationContainer theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
-      <MainTab />
-      <Toast />
-    </NavigationContainer>
+    <ErrorBoundary>
+      <NavigationContainer theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
+        <MainTab />
+        <Toast />
+      </NavigationContainer>
+    </ErrorBoundary>
   );
 };
 

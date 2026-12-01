@@ -26,21 +26,20 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState, useRef } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, {useEffect, useState, useRef} from 'react';
+import {ScrollView, StyleSheet, Text, View} from 'react-native';
 
-import { CommonStyles } from '../styles/CommonStyles';
-import { getMenuTheme } from '../styles/MenuTheme';
-import { OfflineMessage } from '../components/OfflineMessage';
-import { useConnectivity } from '../hooks/useConnectivity';
-import { useRetryLater } from '../hooks/useRetryLater';
-import { CollapsableSection } from '../components/CollapsableSection';
-import { LoadingIndicator } from '../components/LoadingIndicator';
-import { SegmentedControl } from '../components/SegmentedControl';
+import {CommonStyles} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
+import {OfflineMessage} from '../components/OfflineMessage';
+import {useConnectivity} from '../hooks/useConnectivity';
+import {useRetryLater} from '../hooks/useRetryLater';
+import {CollapsableSection} from '../components/CollapsableSection';
+import {LoadingIndicator} from '../components/LoadingIndicator';
+import {SegmentedControl} from '../components/SegmentedControl';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
-
 
 // Number of entries displayed in the rankings
 const RankingSize = 10;
@@ -49,39 +48,57 @@ const RankingSize = 10;
 // The orange, aqua and yellow light steps are below 3:1 on white: every bar is
 // directly labeled with its name and value, which is the required relief.
 const ChartColors = {
-  genre: { light: '#257de0', dark: '#338ced' },
-  auteur: { light: '#f47230', dark: '#e76624' },
-  editeur: { light: '#00b894', dark: '#00a888' },
-  note: { light: '#f2a600', dark: '#d28e05' },
+  genre: {light: '#257de0', dark: '#338ced'},
+  auteur: {light: '#f47230', dark: '#e76624'},
+  editeur: {light: '#00b894', dark: '#00a888'},
+  note: {light: '#f2a600', dark: '#d28e05'},
 };
-const chartColor = (chart) => ChartColors[chart][global.isDarkMode ? 'dark' : 'light'];
+const chartColor = chart =>
+  ChartColors[chart][global.isDarkMode ? 'dark' : 'light'];
 
 // The server values are strings (e.g. "21", "12.0")
-const toNumber = (value) => parseFloat(value) || 0;
+const toNumber = value => parseFloat(value) || 0;
 
 // Ranked horizontal bars: full name, bar proportional to the first value, value at the end
-function RankingChart({ items, color, theme, formatValue = (v) => String(v) }) {
+function RankingChart({items, color, theme, formatValue = v => String(v)}) {
   if (items.length == 0) {
-    return <Text style={[styles.empty, { color: theme.muted }]}>Aucune donnée</Text>;
+    return (
+      <Text style={[styles.empty, {color: theme.muted}]}>Aucune donnée</Text>
+    );
   }
   const max = Math.max(...items.map(item => item.value), 1);
   return (
     <View style={styles.chart}>
       {items.map((item, index) => (
         <View key={index} style={styles.rankRow}>
-          <Text style={[styles.rank, { color: theme.muted }]}>{index + 1}</Text>
+          <Text style={[styles.rank, {color: theme.muted}]}>{index + 1}</Text>
           <View style={styles.rankContent}>
             <View style={styles.rankLabelRow}>
-              <Text style={[styles.rankLabel, { color: theme.text }]} numberOfLines={1}>{item.label}</Text>
-              <Text style={[styles.rankValue, { color: theme.text }]}>{formatValue(item.value)}</Text>
+              <Text
+                style={[styles.rankLabel, {color: theme.text}]}
+                numberOfLines={1}>
+                {item.label}
+              </Text>
+              <Text style={[styles.rankValue, {color: theme.text}]}>
+                {formatValue(item.value)}
+              </Text>
             </View>
-            <View style={[styles.track, { backgroundColor: theme.chip }]}>
-              <View style={[styles.bar, { width: `${Math.max(2, (item.value / max) * 100)}%`, backgroundColor: color }]} />
+            <View style={[styles.track, {backgroundColor: theme.chip}]}>
+              <View
+                style={[
+                  styles.bar,
+                  {
+                    width: `${Math.max(2, (item.value / max) * 100)}%`,
+                    backgroundColor: color,
+                  },
+                ]}
+              />
             </View>
           </View>
         </View>
       ))}
-    </View>);
+    </View>
+  );
 }
 
 // Rounded scale (1, 2 or 5 times a power of ten) giving about 4 grid lines,
@@ -90,7 +107,7 @@ function niceScale(max) {
   const raw = Math.max(max, 1) / 4;
   const power = Math.pow(10, Math.floor(Math.log10(raw)));
   const step = [1, 2, 5, 10].map(f => f * power).find(v => v >= raw);
-  return { step, top: Math.ceil((Math.max(max, 1) * 1.12) / step) * step };
+  return {step, top: Math.ceil((Math.max(max, 1) * 1.12) / step) * step};
 }
 
 const ColumnChartHeight = 170;
@@ -98,78 +115,152 @@ const ColumnLabelHeight = 84;
 
 // Column chart: y scale with light grid lines, value above each column and
 // full names written diagonally below the axis
-function ColumnChart({ items, color, theme, formatValue = (v) => String(v) }) {
+function ColumnChart({items, color, theme, formatValue = v => String(v)}) {
   if (items.length == 0) {
-    return <Text style={[styles.empty, { color: theme.muted }]}>Aucune donnée</Text>;
+    return (
+      <Text style={[styles.empty, {color: theme.muted}]}>Aucune donnée</Text>
+    );
   }
-  const { step, top } = niceScale(Math.max(...items.map(item => item.value)));
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const {step, top} = niceScale(Math.max(...items.map(item => item.value)));
+  const ticks = Array.from(
+    {length: Math.round(top / step) + 1},
+    (_, i) => i * step,
+  );
   return (
     <View style={styles.chart}>
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{flexDirection: 'row'}}>
         {/* Y axis labels */}
-        <View style={[styles.yAxis, { height: ColumnChartHeight }]}>
-          {ticks.map(tick =>
-            <Text key={tick} style={[styles.yTick, { color: theme.muted, bottom: (tick / top) * ColumnChartHeight - 7 }]}>{tick}</Text>)}
+        <View style={[styles.yAxis, {height: ColumnChartHeight}]}>
+          {ticks.map(tick => (
+            <Text
+              key={tick}
+              style={[
+                styles.yTick,
+                {
+                  color: theme.muted,
+                  bottom: (tick / top) * ColumnChartHeight - 7,
+                },
+              ]}>
+              {tick}
+            </Text>
+          ))}
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{flex: 1}}>
           {/* Plot: grid lines then columns */}
-          <View style={{ height: ColumnChartHeight }}>
-            {ticks.map(tick =>
-              <View key={tick} style={[styles.gridLine, {
-                bottom: (tick / top) * ColumnChartHeight,
-                backgroundColor: tick == 0 ? theme.muted : theme.separator,
-              }]} />)}
+          <View style={{height: ColumnChartHeight}}>
+            {ticks.map(tick => (
+              <View
+                key={tick}
+                style={[
+                  styles.gridLine,
+                  {
+                    bottom: (tick / top) * ColumnChartHeight,
+                    backgroundColor: tick == 0 ? theme.muted : theme.separator,
+                  },
+                ]}
+              />
+            ))}
             <View style={styles.plotColumns}>
               {items.map((item, index) => (
-                <View key={index} style={styles.plotColumn} accessible accessibilityLabel={`${item.label} : ${formatValue(item.value)}`}>
-                  <Text style={[styles.columnValue, { color: theme.text }]} numberOfLines={1}>{formatValue(item.value)}</Text>
-                  <View style={[styles.columnBar, { width: '62%', height: (item.value / top) * ColumnChartHeight, backgroundColor: color }]} />
+                <View
+                  key={index}
+                  style={styles.plotColumn}
+                  accessible
+                  accessibilityLabel={`${item.label} : ${formatValue(
+                    item.value,
+                  )}`}>
+                  <Text
+                    style={[styles.columnValue, {color: theme.text}]}
+                    numberOfLines={1}>
+                    {formatValue(item.value)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.columnBar,
+                      {
+                        width: '62%',
+                        height: (item.value / top) * ColumnChartHeight,
+                        backgroundColor: color,
+                      },
+                    ]}
+                  />
                 </View>
               ))}
             </View>
           </View>
           {/* X axis labels, written diagonally from the center of each column */}
-          <View style={[styles.xLabels, { height: ColumnLabelHeight }]}>
+          <View style={[styles.xLabels, {height: ColumnLabelHeight}]}>
             {items.map((item, index) => (
               <View key={index} style={styles.xLabelCell}>
-                <Text numberOfLines={1} style={[styles.xLabel, { color: theme.text }]}>{item.label}</Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.xLabel, {color: theme.text}]}>
+                  {item.label}
+                </Text>
               </View>
             ))}
           </View>
         </View>
       </View>
-    </View>);
+    </View>
+  );
 }
 
 // Distribution of the ratings: one column per rating, count above each column
-function RatingChart({ notes, color, theme }) {
+function RatingChart({notes, color, theme}) {
   const max = Math.max(...notes.map(n => n.count), 1);
   const total = notes.reduce((sum, n) => sum + n.count, 0);
   return (
     <View style={styles.chart}>
-      {total == 0 ?
-        <Text style={[styles.empty, { color: theme.muted }]}>Aucune note pour le moment</Text> :
+      {total == 0 ? (
+        <Text style={[styles.empty, {color: theme.muted}]}>
+          Aucune note pour le moment
+        </Text>
+      ) : (
         <View style={styles.columns}>
           {notes.map(n => (
-            <View key={n.note} style={styles.column} accessible accessibilityLabel={`Note ${n.note} : ${n.count}`}>
-              <Text style={[styles.columnValue, { color: theme.text }]}>{n.count > 0 ? n.count : ' '}</Text>
+            <View
+              key={n.note}
+              style={styles.column}
+              accessible
+              accessibilityLabel={`Note ${n.note} : ${n.count}`}>
+              <Text style={[styles.columnValue, {color: theme.text}]}>
+                {n.count > 0 ? n.count : ' '}
+              </Text>
               <View style={styles.columnTrack}>
-                <View style={[styles.columnBar, { height: `${n.count > 0 ? Math.max(4, (n.count / max) * 100) : 0}%`, backgroundColor: color }]} />
+                <View
+                  style={[
+                    styles.columnBar,
+                    {
+                      height: `${
+                        n.count > 0 ? Math.max(4, (n.count / max) * 100) : 0
+                      }%`,
+                      backgroundColor: color,
+                    },
+                  ]}
+                />
               </View>
-              <View style={[styles.baseline, { backgroundColor: theme.separator }]} />
-              <Text style={[styles.columnLabel, { color: theme.muted }]}>{n.note}</Text>
+              <View
+                style={[styles.baseline, {backgroundColor: theme.separator}]}
+              />
+              <Text style={[styles.columnLabel, {color: theme.muted}]}>
+                {n.note}
+              </Text>
             </View>
           ))}
-        </View>}
-      {total > 0 ?
-        <Text style={[styles.caption, { color: theme.muted }]}>
-          {Helpers.pluralWord(total, 'album')} {Helpers.pluralize(total, 'noté')} · note sur 10
-        </Text> : null}
-    </View>);
+        </View>
+      )}
+      {total > 0 ? (
+        <Text style={[styles.caption, {color: theme.muted}]}>
+          {Helpers.pluralWord(total, 'album')}{' '}
+          {Helpers.pluralize(total, 'noté')} · note sur 10
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
-function CollectionStatScreen({ route, navigation }) {
+function CollectionStatScreen({route, navigation}) {
   const [errortext, setErrortext] = useState('');
   const [dataGenre, setDataGenre] = useState(null);
   const [dataAuteur, setDataAuteur] = useState(null);
@@ -180,10 +271,10 @@ function CollectionStatScreen({ route, navigation }) {
 
   const theme = getMenuTheme();
 
-  const onPresentationChanged = (index) => {
+  const onPresentationChanged = index => {
     setGraphMode(index == 1);
     Helpers.setAndSaveGlobal('statGraphMode', index == 1);
-  }
+  };
 
   useEffect(() => {
     fetchData();
@@ -196,7 +287,7 @@ function CollectionStatScreen({ route, navigation }) {
     };
   }, []);
 
-  const { isConnected } = useConnectivity();
+  const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
   // Fetch the data as soon as the connection is back
@@ -211,39 +302,65 @@ function CollectionStatScreen({ route, navigation }) {
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
-        Helpers.showToast(false, 'Téléchargement des informations utilisateur...');
+        Helpers.showToast(
+          false,
+          'Téléchargement des informations utilisateur...',
+        );
       }
       setErrortext('');
       fetchInfo();
     } else if (!dataGenre || dataGenre.length == 0) {
       if (global.verbose) {
-        Helpers.showToast(false, 'Will try to fetch user\'s info again in 2sec.');
+        Helpers.showToast(
+          false,
+          "Will try to fetch user's info again in 2sec.",
+        );
       }
       retryFetchLater();
     }
-  }
+  };
 
   const fetchInfo = () => {
-    APIManager.fetchCollectionStat('genre', { navigation }, result => setDataGenre(
-      toStatList(result).map(item => ({ label: item.libelle, value: toNumber(item.nbtome) }))));
-    APIManager.fetchCollectionStat('auteur', { navigation }, result => setDataAuteur(
-      toStatList(result).map(item => ({ label: Helpers.reverseAuteurName(item.pseudo ?? ''), value: toNumber(item.score) }))));
-    APIManager.fetchCollectionStat('editeur', { navigation }, result => setDataEditeur(
-      toStatList(result).map(item => ({ label: item.nom, value: toNumber(item.nbtome) }))));
-    APIManager.fetchCollectionStat('note', { navigation }, result => setDataNote(toRatingDistribution(toStatList(result))));
-  }
+    APIManager.fetchCollectionStat('genre', {navigation}, result =>
+      setDataGenre(
+        toStatList(result).map(item => ({
+          label: item.libelle,
+          value: toNumber(item.nbtome),
+        })),
+      ),
+    );
+    APIManager.fetchCollectionStat('auteur', {navigation}, result =>
+      setDataAuteur(
+        toStatList(result).map(item => ({
+          label: Helpers.reverseAuteurName(item.pseudo ?? ''),
+          value: toNumber(item.score),
+        })),
+      ),
+    );
+    APIManager.fetchCollectionStat('editeur', {navigation}, result =>
+      setDataEditeur(
+        toStatList(result).map(item => ({
+          label: item.nom,
+          value: toNumber(item.nbtome),
+        })),
+      ),
+    );
+    APIManager.fetchCollectionStat('note', {navigation}, result =>
+      setDataNote(toRatingDistribution(toStatList(result))),
+    );
+  };
 
   // On error, the items are not a list (e.g. an empty object)
-  const toStatList = (result) => {
+  const toStatList = result => {
     if (result.error) {
       setErrortext(result.error);
     }
     return Array.isArray(result.items) ? result.items : [];
-  }
+  };
 
   // The server returns the actual counts followed by zero entries for every rating
   // (with duplicates): the counts are summed per rating, for all ratings 1 to 10.
-  const toRatingDistribution = (items) => {
+  const toRatingDistribution = items => {
     const counts = {};
     items.forEach(item => {
       const note = parseInt(item.note, 10);
@@ -251,42 +368,84 @@ function CollectionStatScreen({ route, navigation }) {
         counts[note] = (counts[note] ?? 0) + toNumber(item.nbnotes);
       }
     });
-    return Array.from({ length: 10 }, (_, i) => ({ note: i + 1, count: counts[i + 1] ?? 0 }));
-  }
+    return Array.from({length: 10}, (_, i) => ({
+      note: i + 1,
+      count: counts[i + 1] ?? 0,
+    }));
+  };
 
-  const ranking = (data) => data.slice(0, RankingSize);
+  const ranking = data => data.slice(0, RankingSize);
   const Chart = graphMode ? ColumnChart : RankingChart;
-  const formatScore = (value) => Number.isInteger(value) ? String(value) : value.toFixed(1);
+  const formatScore = value =>
+    Number.isInteger(value) ? String(value) : value.toFixed(1);
 
   const renderSection = (title, icon, data, render) => (
     <CollapsableSection sectionName={title} icon={icon} noAnimation={true}>
       {data ? render(data) : <LoadingIndicator />}
-    </CollapsableSection>);
+    </CollapsableSection>
+  );
 
   return (
     <View style={CommonStyles.screenStyle}>
-      {!isConnected ?
+      {!isConnected ? (
         <OfflineMessage
-          title='Statistiques indisponibles hors connexion'
+          title="Statistiques indisponibles hors connexion"
           navigation={navigation}
-          onRetry={() => SettingsManager.getConnectionStatus()} />
-        :
-        <ScrollView style={[CommonStyles.screenStyle, { margin: 0 }]} contentContainerStyle={{ paddingBottom: 16 }}>
-          {errortext ? <Text style={[CommonStyles.errorTextStyle, { margin: 10 }]}>{errortext}</Text> : null}
+          onRetry={() => SettingsManager.getConnectionStatus()}
+        />
+      ) : (
+        <ScrollView
+          style={[CommonStyles.screenStyle, {margin: 0}]}
+          contentContainerStyle={{paddingBottom: 16}}>
+          {errortext ? (
+            <Text style={[CommonStyles.errorTextStyle, {margin: 10}]}>
+              {errortext}
+            </Text>
+          ) : null}
           <View style={CommonStyles.toolbarStyle}>
-            <SegmentedControl style={{ flex: 1 }} segments={['Liste', 'Graphe']}
-              selectedIndex={graphMode ? 1 : 0} onPress={onPresentationChanged} />
+            <SegmentedControl
+              style={{flex: 1}}
+              segments={['Liste', 'Graphe']}
+              selectedIndex={graphMode ? 1 : 0}
+              onPress={onPresentationChanged}
+            />
           </View>
-          {renderSection('Genres préférés', 'tag-outline', dataGenre, data =>
-            <Chart items={ranking(data)} color={chartColor('genre')} theme={theme} />)}
-          {renderSection('Auteurs préférés', 'account-group-outline', dataAuteur, data =>
-            <Chart items={ranking(data)} color={chartColor('auteur')} theme={theme} formatValue={formatScore} />)}
-          {renderSection('Éditeurs', 'domain', dataEditeur, data =>
-            <Chart items={ranking(data)} color={chartColor('editeur')} theme={theme} />)}
-          {renderSection('Mes notes', 'star-outline', dataNote, data =>
-            <RatingChart notes={data} color={chartColor('note')} theme={theme} />)}
+          {renderSection('Genres préférés', 'tag-outline', dataGenre, data => (
+            <Chart
+              items={ranking(data)}
+              color={chartColor('genre')}
+              theme={theme}
+            />
+          ))}
+          {renderSection(
+            'Auteurs préférés',
+            'account-group-outline',
+            dataAuteur,
+            data => (
+              <Chart
+                items={ranking(data)}
+                color={chartColor('auteur')}
+                theme={theme}
+                formatValue={formatScore}
+              />
+            ),
+          )}
+          {renderSection('Éditeurs', 'domain', dataEditeur, data => (
+            <Chart
+              items={ranking(data)}
+              color={chartColor('editeur')}
+              theme={theme}
+            />
+          ))}
+          {renderSection('Mes notes', 'star-outline', dataNote, data => (
+            <RatingChart
+              notes={data}
+              color={chartColor('note')}
+              theme={theme}
+            />
+          ))}
         </ScrollView>
-      }
+      )}
     </View>
   );
 }
@@ -409,7 +568,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     fontSize: 11,
     transformOrigin: 'top right',
-    transform: [{ rotate: '-45deg' }],
+    transform: [{rotate: '-45deg'}],
   },
   caption: {
     fontSize: 12,

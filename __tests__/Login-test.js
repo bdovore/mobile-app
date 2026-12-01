@@ -3,14 +3,16 @@
  * always be called (otherwise the screens keep loading forever).
  */
 
-jest.mock('react-native-inappbrowser-reborn', () => ({ InAppBrowser: {} }));
+jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
-  setAndSaveGlobal: jest.fn((name, value) => { global[name] = value; }),
+  setAndSaveGlobal: jest.fn((name, value) => {
+    global[name] = value;
+  }),
 }));
 jest.mock('../api/SettingsManager', () => ({
   __esModule: true,
-  default: { getConnectionStatus: (callback) => callback() },
+  default: {getConnectionStatus: callback => callback()},
 }));
 jest.mock('../api/AuthManager', () => ({
   initialize: jest.fn(async () => {}),
@@ -30,9 +32,10 @@ let APIManager;
 let AuthManager;
 let token;
 
-const flush = () => new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
+const flush = () =>
+  new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
 // Let the requests and retries run for the given number of seconds
-const runFor = async (seconds) => {
+const runFor = async seconds => {
   for (let s = 0; s < seconds; s++) {
     await flush();
     jest.advanceTimersByTime(1000);
@@ -40,13 +43,19 @@ const runFor = async (seconds) => {
   }
 };
 
-const json = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
-const htmlPage = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
+const json = body =>
+  Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(body)});
+const htmlPage = () =>
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+  });
 
 // Fake server: behavior of the data endpoint, and count of requests
 let server;
 const setServer = (data = () => json([])) => {
-  server = { count: 0 };
+  server = {count: 0};
   global.fetch = jest.fn(() => {
     server.count++;
     return data();
@@ -76,14 +85,18 @@ afterEach(() => {
 
 describe('request callbacks', () => {
   it('returns the data when the request succeeds', async () => {
-    setServer(() => json([{ ID_TOME: 1 }]));
+    setServer(() => json([{ID_TOME: 1}]));
     const callback = jest.fn();
 
     APIManager.fetchJSON('Album', null, callback);
     await runFor(1);
 
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0]).toMatchObject({ error: '', done: true, items: [{ ID_TOME: 1 }] });
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      error: '',
+      done: true,
+      items: [{ID_TOME: 1}],
+    });
   });
 
   it('reports an error when offline', async () => {
@@ -95,7 +108,11 @@ describe('request callbacks', () => {
     await runFor(1);
 
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0]).toMatchObject({ error: 'Connexion internet indisponible.', done: true, items: [] });
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      error: 'Connexion internet indisponible.',
+      done: true,
+      items: [],
+    });
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
@@ -114,14 +131,19 @@ describe('request callbacks', () => {
 
   it('retries the request after a transient error', async () => {
     let nbDataRequests = 0;
-    setServer(() => (++nbDataRequests == 1 ? htmlPage() : json([{ ID_TOME: 1 }])));
+    setServer(() =>
+      ++nbDataRequests == 1 ? htmlPage() : json([{ID_TOME: 1}]),
+    );
     const callback = jest.fn();
 
     APIManager.fetchJSON('Album', null, callback);
     await runFor(10);
 
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0]).toMatchObject({ error: '', items: [{ ID_TOME: 1 }] });
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      error: '',
+      items: [{ID_TOME: 1}],
+    });
   });
 
   it('stops retrying after 5 attempts and reports the error', async () => {

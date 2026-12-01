@@ -27,17 +27,17 @@
  */
 
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import {ActivityIndicator, View} from 'react-native';
 
-import { bdovored, bdovorlightred } from '../styles/CommonStyles';
+import {bdovored, bdovorlightred} from '../styles/CommonStyles';
 
-
-export function LoadingIndicator({ style }) {
-
+export function LoadingIndicator({style}) {
   return (
-    <View style={[{ justifyContent: 'center' }, style ? style : null]}>
-      <ActivityIndicator size="large" color={global.isDarkMode ? bdovorlightred : bdovored} />
+    <View style={[{justifyContent: 'center'}, style ? style : null]}>
+      <ActivityIndicator
+        size="large"
+        color={global.isDarkMode ? bdovorlightred : bdovored}
+      />
     </View>
   );
 }
-

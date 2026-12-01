@@ -40,7 +40,12 @@ import {
   getCoverWidth,
 } from './CoverGridItem';
 import {GridColors} from './GridMarkers';
-import {getAlbumEditionDate, getAlbumNote, getAlbumStatusFlags, openAlbum} from './AlbumInfo';
+import {
+  getAlbumEditionDate,
+  getAlbumNote,
+  getAlbumStatusFlags,
+  openAlbum,
+} from './AlbumInfo';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
@@ -156,7 +161,10 @@ export function AlbumGridItem({
           {item.NOM_SERIE}
         </CoverGridDetail>
         {showEditionDate ? (
-          <CoverGridDetail style={isUpcoming ? {color: theme.accent, fontWeight: '600'} : null}>
+          <CoverGridDetail
+            style={
+              isUpcoming ? {color: theme.accent, fontWeight: '600'} : null
+            }>
             {editionDate ? (
               <>
                 <Icon
@@ -178,7 +186,8 @@ export function AlbumGridItem({
           visibleSetter={setSheetVisible}
           title={item.TITRE_TOME}
           subtitle={
-            item.NOM_SERIE + (item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : '')
+            item.NOM_SERIE +
+            (item.NUM_TOME > 0 ? ` · Tome ${item.NUM_TOME}` : '')
           }
           modalProps={{onModalHide: onSheetHidden}}>
           <MenuCard style={styles.sheetCard}>
@@ -188,7 +197,9 @@ export function AlbumGridItem({
                 {editionDate ? (
                   <View style={styles.sheetDate}>
                     <Icon
-                      name={isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'}
+                      name={
+                        isUpcoming ? 'calendar-clock' : 'calendar-blank-outline'
+                      }
                       size={16}
                       color={isUpcoming ? theme.accent : theme.muted}
                     />

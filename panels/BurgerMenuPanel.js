@@ -26,21 +26,23 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, {useState} from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Modal from 'react-native-modal';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {
+  useNavigation,
+  useRoute,
+  getFocusedRouteNameFromRoute,
+} from '@react-navigation/native';
 
-import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
-import { Icon } from '../components/Icon';
-import { useConnectivity } from '../hooks/useConnectivity';
+import {getMenuTheme, TabBarHeight} from '../styles/MenuTheme';
+import {Icon} from '../components/Icon';
+import {useConnectivity} from '../hooks/useConnectivity';
 import AboutPanel from './AboutPanel';
 import SettingsPanel from './SettingsPanel';
 
-
-function BurgerMenuPanel({ isVisible, visibleSetter }) {
-
+function BurgerMenuPanel({isVisible, visibleSetter}) {
   const [showAboutPanel, setShowAboutPanel] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
@@ -52,51 +54,72 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
   const theme = getMenuTheme();
   const accent = theme.accent;
 
-  const isLogged = typeof global.login == 'string' && global.login.trim().length > 0;
-  const { forceOffline, isConnected } = useConnectivity();
+  const isLogged =
+    typeof global.login === 'string' && global.login.trim().length > 0;
+  const {forceOffline, isConnected} = useConnectivity();
   const offline = forceOffline || !isConnected;
 
   const close = () => visibleSetter(false);
 
-  const navigate = (screen) => {
+  const navigate = screen => {
     navigation.navigate(screen);
     close();
-  }
+  };
 
-  const Item = ({ icon, title, subtitle, screen, callback }) => {
+  const Item = ({icon, title, subtitle, screen, callback}) => {
     const active = !!screen && routeName == screen;
     return (
       <Pressable
         onPress={callback ?? (() => navigate(screen))}
-        android_ripple={{ color: theme.pressed }}
-        style={({ pressed }) => [
+        android_ripple={{color: theme.pressed}}
+        style={({pressed}) => [
           styles.item,
-          active && { backgroundColor: theme.activeBg },
-          pressed && !active && { backgroundColor: theme.pressed },
+          active && {backgroundColor: theme.activeBg},
+          pressed && !active && {backgroundColor: theme.pressed},
         ]}>
-        <View style={[styles.iconChip, { backgroundColor: active ? theme.activeChip : theme.chip }]}>
+        <View
+          style={[
+            styles.iconChip,
+            {backgroundColor: active ? theme.activeChip : theme.chip},
+          ]}>
           <Icon name={icon} size={20} color={active ? accent : theme.text} />
         </View>
         <View style={styles.itemTextContainer}>
-          <Text style={[styles.itemTitle, { color: active ? accent : theme.text }]} numberOfLines={1}>{title}</Text>
-          {subtitle ? <Text style={[styles.itemSubtitle, { color: theme.muted }]} numberOfLines={1}>{subtitle}</Text> : null}
+          <Text
+            style={[styles.itemTitle, {color: active ? accent : theme.text}]}
+            numberOfLines={1}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text
+              style={[styles.itemSubtitle, {color: theme.muted}]}
+              numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
-        <Icon name='chevron-right' size={18} color={active ? accent : theme.muted} />
-      </Pressable>);
+        <Icon
+          name="chevron-right"
+          size={18}
+          color={active ? accent : theme.muted}
+        />
+      </Pressable>
+    );
   };
 
-  const Section = ({ title, children }) =>
+  const Section = ({title, children}) => (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: theme.muted }]}>{title}</Text>
+      <Text style={[styles.sectionTitle, {color: theme.muted}]}>{title}</Text>
       {children}
-    </View>;
+    </View>
+  );
 
   return (
     <Modal
       coverScreen={false}
       isVisible={isVisible}
-      animationIn='fadeInUp'
-      animationOut='fadeOutDown'
+      animationIn="fadeInUp"
+      animationOut="fadeOutDown"
       animationInTiming={220}
       animationOutTiming={180}
       backdropOpacity={0.35}
@@ -107,60 +130,126 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
       swipeDirection={['down']}
       useNativeDriver={true}
       hideModalContentWhileAnimating={true}
-      style={styles.modal}
-    >
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginBottom: TabBarHeight + insets.bottom + 8 }]}>
-
+      style={styles.modal}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.card,
+            borderColor: theme.border,
+            marginBottom: TabBarHeight + insets.bottom + 8,
+          },
+        ]}>
         {/* En-tête compte */}
         <Pressable
           onPress={() => navigate('Login')}
-          style={({ pressed }) => [styles.accountHeader, { backgroundColor: routeName == 'Login' ? theme.activeBg : theme.chip }, pressed && { opacity: 0.7 }]}>
-          <View style={[styles.avatar, { backgroundColor: accent }]}>
-            {isLogged
-              ? <Text style={styles.avatarText}>{global.login.trim().charAt(0).toUpperCase()}</Text>
-              : <Icon name='account-outline' size={22} color='white' />}
-            {offline ?
-              <View style={[styles.offlineBadge, { backgroundColor: theme.card, borderColor: theme.card }]}>
-
-                <Icon name='cloud-off-outline' size={12} color={theme.warning} />
-              </View> : null}
+          style={({pressed}) => [
+            styles.accountHeader,
+            {
+              backgroundColor:
+                routeName == 'Login' ? theme.activeBg : theme.chip,
+            },
+            pressed && {opacity: 0.7},
+          ]}>
+          <View style={[styles.avatar, {backgroundColor: accent}]}>
+            {isLogged ? (
+              <Text style={styles.avatarText}>
+                {global.login.trim().charAt(0).toUpperCase()}
+              </Text>
+            ) : (
+              <Icon name="account-outline" size={22} color="white" />
+            )}
+            {offline ? (
+              <View
+                style={[
+                  styles.offlineBadge,
+                  {backgroundColor: theme.card, borderColor: theme.card},
+                ]}>
+                <Icon
+                  name="cloud-off-outline"
+                  size={12}
+                  color={theme.warning}
+                />
+              </View>
+            ) : null}
           </View>
           <View style={styles.itemTextContainer}>
-            <Text style={[styles.accountName, { color: theme.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.accountName, {color: theme.text}]}
+              numberOfLines={1}>
               {isLogged ? global.login : 'Se connecter'}
             </Text>
-            <Text style={[styles.itemSubtitle, { color: offline ? theme.warning : theme.muted }]} numberOfLines={1}>
-              {offline ? (forceOffline ? 'Mode hors ligne' : 'Pas de connexion internet')
-                : isLogged ? 'Gérer mon compte' : 'Synchronisez votre collection'}
+            <Text
+              style={[
+                styles.itemSubtitle,
+                {color: offline ? theme.warning : theme.muted},
+              ]}
+              numberOfLines={1}>
+              {offline
+                ? forceOffline
+                  ? 'Mode hors ligne'
+                  : 'Pas de connexion internet'
+                : isLogged
+                ? 'Gérer mon compte'
+                : 'Synchronisez votre collection'}
             </Text>
           </View>
-          <Icon name='chevron-right' size={18} color={theme.muted} />
+          <Icon name="chevron-right" size={18} color={theme.muted} />
         </Pressable>
 
-        <Section title='MA COLLECTION'>
-          <Item icon='chart-bar' title='Statistiques' screen='CollectionStat' />
-          <Item icon='FontAwesome/comments-o' title='Critiques' screen='Critiques' />
-          <Item icon='barcode-scan' title='Scan code-barre' screen='BarcodeScanner' />
+        <Section title="MA COLLECTION">
+          <Item icon="chart-bar" title="Statistiques" screen="CollectionStat" />
+          <Item
+            icon="FontAwesome/comments-o"
+            title="Critiques"
+            screen="Critiques"
+          />
+          <Item
+            icon="barcode-scan"
+            title="Scan code-barre"
+            screen="BarcodeScanner"
+          />
         </Section>
 
-        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        <View style={[styles.divider, {backgroundColor: theme.border}]} />
 
-        <Section title='APPLICATION'>
-          <Item icon='cog-outline' title='Paramètres' callback={() => setShowSettingsPanel(true)} />
-          <Item icon='information-outline' title='À propos' callback={() => setShowAboutPanel(true)} />
+        <Section title="APPLICATION">
+          <Item
+            icon="cog-outline"
+            title="Paramètres"
+            callback={() => setShowSettingsPanel(true)}
+          />
+          <Item
+            icon="information-outline"
+            title="À propos"
+            callback={() => setShowAboutPanel(true)}
+          />
         </Section>
-
       </View>
 
-      <SettingsPanel navigation={navigation}
+      <SettingsPanel
+        navigation={navigation}
         isVisible={showSettingsPanel}
-        visibleSetter={(visible) => { if (!visible) { close(); } setShowSettingsPanel(visible); }} />
+        visibleSetter={visible => {
+          if (!visible) {
+            close();
+          }
+          setShowSettingsPanel(visible);
+        }}
+      />
 
-      <AboutPanel navigation={navigation}
+      <AboutPanel
+        navigation={navigation}
         isVisible={showAboutPanel}
-        visibleSetter={(visible) => { if (!visible) { close(); } setShowAboutPanel(visible); }} />
-
-    </Modal>);
+        visibleSetter={visible => {
+          if (!visible) {
+            close();
+          }
+          setShowAboutPanel(visible);
+        }}
+      />
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -177,7 +266,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: {width: 0, height: 8},
     shadowOpacity: 0.25,
     shadowRadius: 20,
     elevation: 16,
@@ -208,7 +297,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-
     color: 'white',
     fontSize: 18,
     fontWeight: '700',

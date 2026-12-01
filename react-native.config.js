@@ -1,8 +1,8 @@
 module.exports = {
-     project: {
-        ios: {},
-        android: {
-            packageName: 'com.mobileapp.bdovore',
-        }
-    }
+  project: {
+    ios: {},
+    android: {
+      packageName: 'com.mobileapp.bdovore',
+    },
+  },
 };

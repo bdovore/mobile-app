@@ -26,19 +26,23 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {Text, View} from 'react-native';
 
-import { Image } from 'react-native-elements';
+import {Image} from 'react-native-elements';
 import SettingsManager from '../api/SettingsManager';
 
-import { CommonStyles, AlbumImageHeight, AlbumImageWidth, FullAlbumImageHeight, FullAlbumImageWidth } from '../styles/CommonStyles';
-import { Icon } from '../components/Icon';
+import {
+  CommonStyles,
+  AlbumImageHeight,
+  AlbumImageWidth,
+  FullAlbumImageHeight,
+  FullAlbumImageWidth,
+} from '../styles/CommonStyles';
+import {Icon} from '../components/Icon';
 import * as APIManager from '../api/APIManager';
 
-
-export function CoverImage({ item, category, style, noResize, largeMode }) {
-
+export function CoverImage({item, category, style, noResize, largeMode}) {
   const [width, setWidth] = useState(AlbumImageWidth);
   const [height, setHeight] = useState(AlbumImageHeight);
   const [source, setSource] = useState(null);
@@ -60,37 +64,60 @@ export function CoverImage({ item, category, style, noResize, largeMode }) {
         break;
     }
     if (largeMode) {
-      Image.getSize(source, (srcWidth, srcHeight) => {
-        if (srcWidth > srcHeight) {
-          setWidth(FullAlbumImageHeight * 2);
-          setHeight(FullAlbumImageHeight);
-        } else {
-          setWidth(FullAlbumImageWidth);
-          setHeight(FullAlbumImageHeight);
-        }
-      }, (error) => { console.debug(error); });
+      Image.getSize(
+        source,
+        (srcWidth, srcHeight) => {
+          if (srcWidth > srcHeight) {
+            setWidth(FullAlbumImageHeight * 2);
+            setHeight(FullAlbumImageHeight);
+          } else {
+            setWidth(FullAlbumImageWidth);
+            setHeight(FullAlbumImageHeight);
+          }
+        },
+        error => {
+          console.debug(error);
+        },
+      );
     }
   }, [item]);
 
   // When images cannot be downloaded, the cached ones are still shown (the
   // placeholder is only shown for the images which are not in the cache).
-  const nodownload = !global.isConnected || (global.imageOnWifi && !SettingsManager.isWifiConnected());
+  const nodownload =
+    !global.isConnected ||
+    (global.imageOnWifi && !SettingsManager.isWifiConnected());
 
-  return (nodownload && notCached ?
-    <View style={[{ width, height, backgroundColor: 'lightgrey' }, style]}>
-      <Text style={[CommonStyles.defaultText, CommonStyles.evenSmallerText, { textAlign: 'center', height: '100%', textAlignVertical: 'center' }]}>
-        <Icon name='MaterialIcons/image-not-supported' size={20} />{'\n'}
-        Image{'\n'}non disponible{'\n'}hors {!global.isConnected ? 'connexion' : 'WiFi'}
+  return nodownload && notCached ? (
+    <View style={[{width, height, backgroundColor: 'lightgrey'}, style]}>
+      <Text
+        style={[
+          CommonStyles.defaultText,
+          CommonStyles.evenSmallerText,
+          {textAlign: 'center', height: '100%', textAlignVertical: 'center'},
+        ]}>
+        <Icon name="MaterialIcons/image-not-supported" size={20} />
+        {'\n'}
+        Image{'\n'}non disponible{'\n'}hors{' '}
+        {!global.isConnected ? 'connexion' : 'WiFi'}
       </Text>
-    </View > :
+    </View>
+  ) : (
     <Image
       source={{
         uri: source,
         cache: nodownload ? 'only-if-cached' : 'default',
       }}
-      onError={() => { if (nodownload) { setNotCached(true); } }}
-
-      style={[CommonStyles.albumImageStyle, noResize ? { resizeMode: 'cover', } : { height, width }, style]}
+      onError={() => {
+        if (nodownload) {
+          setNotCached(true);
+        }
+      }}
+      style={[
+        CommonStyles.albumImageStyle,
+        noResize ? {resizeMode: 'cover'} : {height, width},
+        style,
+      ]}
       //PlaceholderContent={nodownload ? null : <ActivityIndicator size='small' color={bdovored} />}
     />
   );

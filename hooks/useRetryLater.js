@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import {useCallback, useEffect, useRef} from 'react';
 
 // Returns a function that calls 'callback' once after 'delay' ms (e.g. to fetch
 // the data of a screen again while offline). Calls made while a call is already
@@ -37,10 +37,13 @@ export function useRetryLater(callback, delay = 2000) {
   latestCallback.current = callback;
   const timer = useRef(null);
 
-  useEffect(() => () => {
-    clearTimeout(timer.current);
-    timer.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      timer.current = null;
+    },
+    [],
+  );
 
   return useCallback(() => {
     if (timer.current) {

@@ -26,41 +26,67 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, {useState} from 'react';
+import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 
-import { Icon } from './Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
-
+import {Icon} from './Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Long text (synopsis, biography) shown as a preview of a few lines, with a
 // "Lire la suite" link to display it entirely. The link only appears when the
 // text is actually truncated. 'maxExpandedHeight' limits the expanded text (it then
 // scrolls), for texts displayed above a list.
-export function ExpandableText({ text, numberOfLines = 3, maxExpandedHeight, style }) {
+export function ExpandableText({
+  text,
+  numberOfLines = 3,
+  maxExpandedHeight,
+  style,
+}) {
   const theme = getMenuTheme();
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
 
   // The full text is measured once (hidden) to know whether it needs the link
-  const onMeasure = (event) => {
+  const onMeasure = event => {
     setTruncated(event.nativeEvent.lines.length > numberOfLines);
   };
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={[styles.text, styles.measure]} onTextLayout={onMeasure} aria-hidden>{text}</Text>
-      {expanded && maxExpandedHeight ?
-        <ScrollView style={{ maxHeight: maxExpandedHeight }} nestedScrollEnabled>
-          <Text style={[styles.text, { color: theme.text }]}>{text}</Text>
-        </ScrollView> :
-        <Text style={[styles.text, { color: theme.text }]} numberOfLines={expanded ? undefined : numberOfLines}>{text}</Text>}
-      {truncated ?
-        <Pressable onPress={() => setExpanded(!expanded)} hitSlop={8} style={styles.link}>
-          <Text style={[styles.linkText, { color: theme.accent }]}>{expanded ? 'Réduire' : 'Lire la suite'}</Text>
-          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.accent} />
-        </Pressable> : null}
-    </View>);
+      <Text
+        style={[styles.text, styles.measure]}
+        onTextLayout={onMeasure}
+        aria-hidden>
+        {text}
+      </Text>
+      {expanded && maxExpandedHeight ? (
+        <ScrollView style={{maxHeight: maxExpandedHeight}} nestedScrollEnabled>
+          <Text style={[styles.text, {color: theme.text}]}>{text}</Text>
+        </ScrollView>
+      ) : (
+        <Text
+          style={[styles.text, {color: theme.text}]}
+          numberOfLines={expanded ? undefined : numberOfLines}>
+          {text}
+        </Text>
+      )}
+      {truncated ? (
+        <Pressable
+          onPress={() => setExpanded(!expanded)}
+          hitSlop={8}
+          style={styles.link}>
+          <Text style={[styles.linkText, {color: theme.accent}]}>
+            {expanded ? 'Réduire' : 'Lire la suite'}
+          </Text>
+          <Icon
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={theme.accent}
+          />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

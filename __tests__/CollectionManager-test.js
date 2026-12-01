@@ -2,10 +2,10 @@
  * synchronization with the server and local updates of the albums.
  */
 
-import { FakeRealm } from '../test-utils/FakeRealm';
+import {FakeRealm} from '../test-utils/FakeRealm';
 
 jest.mock('realm', () => ({
-  open: jest.fn(() => new Promise(() => { })),
+  open: jest.fn(() => new Promise(() => {})),
   deleteFile: jest.fn(),
 }));
 
@@ -19,14 +19,17 @@ jest.mock('../api/APIManager', () => ({
 }));
 
 jest.mock('../api/Helpers', () => {
-  const uid = (album) => (album ? (parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION)) : 0);
+  const uid = album =>
+    album ? parseInt(album.ID_TOME) * 1000000 + parseInt(album.ID_EDITION) : 0;
   return {
     getAlbumUID: uid,
     getNowDateString: () => '2026-11-30 12:00:00',
     saveTimestamp: jest.fn(),
-    setAndSaveGlobal: jest.fn((name, value) => { global[name] = value; }),
+    setAndSaveGlobal: jest.fn((name, value) => {
+      global[name] = value;
+    }),
     showToast: jest.fn(),
-    toDict: (item) => ({ ...item }),
+    toDict: item => ({...item}),
   };
 });
 
@@ -34,28 +37,45 @@ const APIManager = require('../api/APIManager');
 const Helpers = require('../api/Helpers');
 const CollectionManager = require('../api/CollectionManager').default;
 
-const serie = (ID_SERIE, extra = {}) => ({ ID_SERIE, NOM_SERIE: 'Serie ' + ID_SERIE, ...extra });
-const album = (ID_TOME, ID_EDITION, ID_SERIE, extra = {}) =>
-  ({ ID_TOME, ID_EDITION, ID_SERIE, TITRE_TOME: 'Album ' + ID_TOME, ...extra });
-const uid = (a) => a.ID_TOME * 1000000 + a.ID_EDITION;
+const serie = (ID_SERIE, extra = {}) => ({
+  ID_SERIE,
+  NOM_SERIE: 'Serie ' + ID_SERIE,
+  ...extra,
+});
+const album = (ID_TOME, ID_EDITION, ID_SERIE, extra = {}) => ({
+  ID_TOME,
+  ID_EDITION,
+  ID_SERIE,
+  TITRE_TOME: 'Album ' + ID_TOME,
+  ...extra,
+});
+const uid = a => a.ID_TOME * 1000000 + a.ID_EDITION;
 
 // Fill the local database (as if the collection was previously synchronized)
 const addLocal = (table, entries) => {
   global.db.write(() => {
-    entries.forEach(entry => global.db.create(table,
-      table === 'Series' ? entry : { ...entry, _id: uid(entry) }));
+    entries.forEach(entry =>
+      global.db.create(
+        table,
+        table === 'Series' ? entry : {...entry, _id: uid(entry)},
+      ),
+    );
   });
 };
 
 // Make the server answer the collection requests with the given pages
 // (array of { items, error, done } per request)
-const mockServer = ({ series = [], albums = [], wishes = [] }) => {
+const mockServer = ({series = [], albums = [], wishes = []}) => {
   const calls = [];
-  APIManager.fetchCollectionData.mockImplementation((request, context, callback) => {
-    calls.push(request);
-    (request === 'Userserie' ? series : albums).forEach(page => callback(page));
-    return Promise.resolve();
-  });
+  APIManager.fetchCollectionData.mockImplementation(
+    (request, context, callback) => {
+      calls.push(request);
+      (request === 'Userserie' ? series : albums).forEach(page =>
+        callback(page),
+      );
+      return Promise.resolve();
+    },
+  );
   APIManager.fetchWishlist.mockImplementation((context, callback) => {
     calls.push('Wishlist');
     wishes.forEach(page => callback(page));
@@ -64,17 +84,21 @@ const mockServer = ({ series = [], albums = [], wishes = [] }) => {
   return calls;
 };
 
-const page = (items, done = true, error = '') => ({ items, done, error, totalItems: null });
+const page = (items, done = true, error = '') => ({
+  items,
+  done,
+  error,
+  totalItems: null,
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
-  global.db = new FakeRealm({ Series: 'ID_SERIE', Albums: '_id', Wishes: '_id' });
+  global.db = new FakeRealm({Series: 'ID_SERIE', Albums: '_id', Wishes: '_id'});
   global.isConnected = true;
   global.collectionFetched = true;
 });
 
 describe('collection synchronization', () => {
-
   it('does not clear the local collection before downloading it', () => {
     addLocal('Albums', [album(1, 10, 100)]);
     let nbAlbumsWhenFetching = -1;
@@ -83,29 +107,52 @@ describe('collection synchronization', () => {
       return Promise.resolve();
     });
 
-    CollectionManager.fetchCollection(null, () => { });
+    CollectionManager.fetchCollection(null, () => {});
 
     expect(nbAlbumsWhenFetching).toBe(1);
   });
 
   it('updates the local collection and removes the entries deleted on the server', () => {
     addLocal('Series', [serie(100), serie(200)]);
-    addLocal('Albums', [album(1, 10, 100, { comment: 'old memo', FLG_LU: 'O' }), album(2, 20, 200)]);
+    addLocal('Albums', [
+      album(1, 10, 100, {comment: 'old memo', FLG_LU: 'O'}),
+      album(2, 20, 200),
+    ]);
     addLocal('Wishes', [album(3, 30, 100)]);
     const calls = mockServer({
       series: [page([serie(100), serie(300)])],
       // Album 1 has no more memo, album 2 was removed, album 4 was added
-      albums: [page([album(1, 10, 100, { FLG_LU: 'N' })], false), page([album(4, 40, 300)])],
+      albums: [
+        page([album(1, 10, 100, {FLG_LU: 'N'})], false),
+        page([album(4, 40, 300)]),
+      ],
       wishes: [page([album(5, 50, 100)])],
     });
     const steps = [];
 
-    CollectionManager.fetchCollection(null, (result, type) => steps.push([type, result.done, result.error]));
+    CollectionManager.fetchCollection(null, (result, type) =>
+      steps.push([type, result.done, result.error]),
+    );
 
     expect(calls).toEqual(['Userserie', 'Useralbum', 'Wishlist']);
-    expect(steps).toEqual([[0, true, ''], [1, false, ''], [1, true, ''], [2, true, '']]);
-    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
-    expect(global.db.objects('Albums').map(a => a.ID_TOME).sort()).toEqual([1, 4]);
+    expect(steps).toEqual([
+      [0, true, ''],
+      [1, false, ''],
+      [1, true, ''],
+      [2, true, ''],
+    ]);
+    expect(
+      global.db
+        .objects('Series')
+        .map(s => s.ID_SERIE)
+        .sort(),
+    ).toEqual([100, 300]);
+    expect(
+      global.db
+        .objects('Albums')
+        .map(a => a.ID_TOME)
+        .sort(),
+    ).toEqual([1, 4]);
     expect(global.db.objects('Wishes').map(a => a.ID_TOME)).toEqual([5]);
 
     // Fields are updated, and fields missing in the server data are cleared
@@ -124,18 +171,32 @@ describe('collection synchronization', () => {
     global.collectionFetched = false;
     const calls = mockServer({
       series: [page([serie(100)])],
-      albums: [page([album(1, 10, 100)], false), page([], true, 'Erreur lors du téléchargement de la page 2/2.')],
+      albums: [
+        page([album(1, 10, 100)], false),
+        page([], true, 'Erreur lors du téléchargement de la page 2/2.'),
+      ],
       wishes: [page([])],
     });
     const steps = [];
 
-    CollectionManager.fetchCollection(null, (result, type) => steps.push([type, result.done, result.error]));
+    CollectionManager.fetchCollection(null, (result, type) =>
+      steps.push([type, result.done, result.error]),
+    );
 
     // The sync stops at the albums step (the wishlist is not fetched)
     expect(calls).toEqual(['Userserie', 'Useralbum']);
-    expect(steps[steps.length - 1]).toEqual([1, true, 'Erreur lors du téléchargement de la page 2/2.']);
+    expect(steps[steps.length - 1]).toEqual([
+      1,
+      true,
+      'Erreur lors du téléchargement de la page 2/2.',
+    ]);
     // Albums not received are not removed, the wishlist is untouched
-    expect(global.db.objects('Albums').map(a => a.ID_TOME).sort()).toEqual([1, 2]);
+    expect(
+      global.db
+        .objects('Albums')
+        .map(a => a.ID_TOME)
+        .sort(),
+    ).toEqual([1, 2]);
     expect(global.db.objects('Wishes').map(a => a.ID_TOME)).toEqual([3]);
     // The collection is not marked as synchronized
     expect(Helpers.saveTimestamp).not.toHaveBeenCalled();
@@ -144,11 +205,14 @@ describe('collection synchronization', () => {
 
   it('stores the boolean values of integer fields as 1 and 0', () => {
     mockServer({
-      series: [page([serie(100, { IS_EXCLU: true }), serie(200, { IS_EXCLU: false })])],
-      albums: [page([])], wishes: [page([])],
+      series: [
+        page([serie(100, {IS_EXCLU: true}), serie(200, {IS_EXCLU: false})]),
+      ],
+      albums: [page([])],
+      wishes: [page([])],
     });
 
-    CollectionManager.fetchCollection(null, () => { });
+    CollectionManager.fetchCollection(null, () => {});
 
     expect(global.db.objectForPrimaryKey('Series', 100).IS_EXCLU).toBe(1);
     expect(global.db.objectForPrimaryKey('Series', 200).IS_EXCLU).toBe(0);
@@ -158,22 +222,40 @@ describe('collection synchronization', () => {
     addLocal('Series', [serie(100), serie(200)]);
     // The first sync receives its first page of series, then waits
     const firstSyncPages = [];
-    APIManager.fetchCollectionData.mockImplementationOnce((request, context, callback) => {
-      firstSyncPages.push(callback);
-      callback(page([serie(100)], false));
-      return Promise.resolve();
-    });
+    APIManager.fetchCollectionData.mockImplementationOnce(
+      (request, context, callback) => {
+        firstSyncPages.push(callback);
+        callback(page([serie(100)], false));
+        return Promise.resolve();
+      },
+    );
     const firstSteps = [];
-    CollectionManager.fetchCollection(null, (result, type) => firstSteps.push(type));
+    CollectionManager.fetchCollection(null, (result, type) =>
+      firstSteps.push(type),
+    );
 
     // A second sync starts and completes (serie 200 was deleted on the server)
-    mockServer({ series: [page([serie(100), serie(300)])], albums: [page([])], wishes: [page([])] });
-    CollectionManager.fetchCollection(null, () => { });
-    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
+    mockServer({
+      series: [page([serie(100), serie(300)])],
+      albums: [page([])],
+      wishes: [page([])],
+    });
+    CollectionManager.fetchCollection(null, () => {});
+    expect(
+      global.db
+        .objects('Series')
+        .map(s => s.ID_SERIE)
+        .sort(),
+    ).toEqual([100, 300]);
 
     // The last page of the first sync arrives late: it must not change anything
     firstSyncPages[0](page([serie(200)]));
-    expect(global.db.objects('Series').map(s => s.ID_SERIE).sort()).toEqual([100, 300]);
+    expect(
+      global.db
+        .objects('Series')
+        .map(s => s.ID_SERIE)
+        .sort(),
+    ).toEqual([100, 300]);
     expect(firstSteps).toEqual([0]);
     expect(Helpers.saveTimestamp).toHaveBeenCalledTimes(1);
   });
@@ -182,10 +264,10 @@ describe('collection synchronization', () => {
     const calls = mockServer({
       series: [page([serie(100)])],
       albums: [page([album(1, 10, 100)])],
-      wishes: [],   // the wishlist never answers
+      wishes: [], // the wishlist never answers
     });
 
-    CollectionManager.fetchCollection(null, () => { });
+    CollectionManager.fetchCollection(null, () => {});
 
     expect(calls).toEqual(['Userserie', 'Useralbum', 'Wishlist']);
     expect(Helpers.saveTimestamp).not.toHaveBeenCalled();
@@ -195,86 +277,114 @@ describe('collection synchronization', () => {
 describe('collection lookups', () => {
   it('does not find an album without edition that is not in the collection', () => {
     addLocal('Albums', [album(1, 10, 100)]);
-    const other = { ID_TOME: 2, ID_SERIE: 100, TITRE_TOME: 'Album 2' };
+    const other = {ID_TOME: 2, ID_SERIE: 100, TITRE_TOME: 'Album 2'};
 
     expect(CollectionManager.getAlbumInCollection(other)).toBeNull();
     expect(CollectionManager.isAlbumInCollection(other)).toBe(false);
-    expect(CollectionManager.isAlbumInCollection({ ID_TOME: 1, ID_SERIE: 100 })).toBe(true);
+    expect(
+      CollectionManager.isAlbumInCollection({ID_TOME: 1, ID_SERIE: 100}),
+    ).toBe(true);
   });
 });
 
 describe('album updates', () => {
-  const serverAnswers = (error) => {
-    APIManager.updateAlbumInCollection.mockImplementation((id_tome, callback) => {
-      callback({ error });
-      return Promise.resolve();
-    });
+  const serverAnswers = error => {
+    APIManager.updateAlbumInCollection.mockImplementation(
+      (id_tome, callback) => {
+        callback({error});
+        return Promise.resolve();
+      },
+    );
   };
   const sentParams = () => APIManager.updateAlbumInCollection.mock.calls[0][2];
 
   it('restores the previous memo when the server update fails', () => {
-    addLocal('Albums', [album(1, 10, 100, { comment: 'mon mémo' })]);
+    addLocal('Albums', [album(1, 10, 100, {comment: 'mon mémo'})]);
     serverAnswers('Erreur serveur');
-    const screenAlbum = album(1, 10, 100, { comment: 'mon mémo' });
+    const screenAlbum = album(1, 10, 100, {comment: 'mon mémo'});
 
     CollectionManager.setAlbumComment(screenAlbum, 'nouveau mémo');
 
-    expect(global.db.objectForPrimaryKey('Albums', uid(screenAlbum)).comment).toBe('mon mémo');
+    expect(
+      global.db.objectForPrimaryKey('Albums', uid(screenAlbum)).comment,
+    ).toBe('mon mémo');
     expect(screenAlbum.comment).toBe('mon mémo');
   });
 
   it('keeps the new memo when the server update succeeds', () => {
-    addLocal('Albums', [album(1, 10, 100, { comment: 'mon mémo' })]);
+    addLocal('Albums', [album(1, 10, 100, {comment: 'mon mémo'})]);
     serverAnswers('');
 
     CollectionManager.setAlbumComment(album(1, 10, 100), 'nouveau mémo');
 
-    expect(global.db.objectForPrimaryKey('Albums', uid(album(1, 10))).comment).toBe('nouveau mémo');
+    expect(
+      global.db.objectForPrimaryKey('Albums', uid(album(1, 10))).comment,
+    ).toBe('nouveau mémo');
   });
 
   it('sends the up-to-date flags when the album given is a stale copy', () => {
     // The album was marked as lent and read (e.g. with the album markers)
     // after the album screen made its own copy
-    addLocal('Albums', [album(1, 10, 100, { FLG_PRET: 'O', FLG_LU: 'O' })]);
+    addLocal('Albums', [album(1, 10, 100, {FLG_PRET: 'O', FLG_LU: 'O'})]);
     serverAnswers('');
-    const staleScreenAlbum = album(1, 10, 100, { FLG_PRET: 'N', FLG_LU: 'N' });
+    const staleScreenAlbum = album(1, 10, 100, {FLG_PRET: 'N', FLG_LU: 'N'});
 
     CollectionManager.setAlbumBorrower(staleScreenAlbum, 'Paul');
 
-    expect(sentParams()).toMatchObject({ id_edition: 10, flg_pret: 'O', flg_lu: 'O', nom_pret: 'Paul' });
+    expect(sentParams()).toMatchObject({
+      id_edition: 10,
+      flg_pret: 'O',
+      flg_lu: 'O',
+      nom_pret: 'Paul',
+    });
   });
 
   it('sends the up-to-date flags when changing a flag from a stale copy', () => {
-    addLocal('Albums', [album(1, 10, 100, { FLG_LU: 'O' })]);
+    addLocal('Albums', [album(1, 10, 100, {FLG_LU: 'O'})]);
     serverAnswers('');
-    const staleScreenAlbum = album(1, 10, 100, { FLG_LU: 'N' });
+    const staleScreenAlbum = album(1, 10, 100, {FLG_LU: 'N'});
 
     CollectionManager.setAlbumLendFlag(staleScreenAlbum, true);
 
-    expect(sentParams()).toMatchObject({ flg_pret: 'O', flg_lu: 'O' });
+    expect(sentParams()).toMatchObject({flg_pret: 'O', flg_lu: 'O'});
   });
 
   it('resets the personal attributes of an album that is no longer owned', () => {
-    const screenAlbum = album(1, 10, 100, { FLG_LU: 'O', NOM_PRET: 'Paul', comment: 'mémo' });
+    const screenAlbum = album(1, 10, 100, {
+      FLG_LU: 'O',
+      NOM_PRET: 'Paul',
+      comment: 'mémo',
+    });
 
     expect(CollectionManager.resetAlbumFlags(screenAlbum)).toBe(true);
-    expect(screenAlbum).toMatchObject({ FLG_LU: 'N', NOM_PRET: '', comment: '', FLG_ACHAT: 'N' });
+    expect(screenAlbum).toMatchObject({
+      FLG_LU: 'N',
+      NOM_PRET: '',
+      comment: '',
+      FLG_ACHAT: 'N',
+    });
   });
 
   it('does not throw when the flags of an album cannot be reset', () => {
-    global.db.inWrite = true;   // make the next write transaction fail
+    global.db.inWrite = true; // make the next write transaction fail
 
-    expect(() => CollectionManager.resetAlbumFlags(album(1, 10, 100))).not.toThrow();
+    expect(() =>
+      CollectionManager.resetAlbumFlags(album(1, 10, 100)),
+    ).not.toThrow();
     expect(CollectionManager.resetAlbumFlags(album(1, 10, 100))).toBe(false);
   });
 
   it('reports an error instead of crashing on an unexpected failure', () => {
     addLocal('Albums', [album(1, 10, 100)]);
-    global.db.inWrite = true;   // make the next write transaction fail
+    global.db.inWrite = true; // make the next write transaction fail
     const callback = jest.fn();
 
-    expect(() => CollectionManager.setAlbumComment(album(1, 10, 100), 'mémo', callback)).not.toThrow();
-    expect(() => CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, callback)).not.toThrow();
+    expect(() =>
+      CollectionManager.setAlbumComment(album(1, 10, 100), 'mémo', callback),
+    ).not.toThrow();
+    expect(() =>
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, callback),
+    ).not.toThrow();
     expect(callback).toHaveBeenCalledTimes(2);
     expect(callback.mock.calls[0][0].error).toBeTruthy();
   });
@@ -282,13 +392,16 @@ describe('album updates', () => {
 
 describe('serie counter', () => {
   beforeEach(() => {
-    const ok = (id, callback) => { callback({ error: '' }); return Promise.resolve(); };
+    const ok = (id, callback) => {
+      callback({error: ''});
+      return Promise.resolve();
+    };
     APIManager.updateAlbumInCollection.mockImplementation(ok);
     APIManager.deleteAlbumInCollection.mockImplementation(ok);
   });
 
   it('counts the albums actually owned when an album is added', () => {
-    addLocal('Series', [serie(100, { NB_USER_ALBUM: null })]);
+    addLocal('Series', [serie(100, {NB_USER_ALBUM: null})]);
     addLocal('Albums', [album(1, 10, 100)]);
 
     CollectionManager.addAlbumToCollection(album(2, 20, 100));
@@ -297,7 +410,7 @@ describe('serie counter', () => {
   });
 
   it('keeps the serie while albums are owned, whatever its counter', () => {
-    addLocal('Series', [serie(100, { NB_USER_ALBUM: 1 })]);   // wrong counter
+    addLocal('Series', [serie(100, {NB_USER_ALBUM: 1})]); // wrong counter
     addLocal('Albums', [album(1, 10, 100), album(2, 20, 100)]);
 
     CollectionManager.removeAlbumFromCollection(album(1, 10, 100));
@@ -306,7 +419,7 @@ describe('serie counter', () => {
   });
 
   it('removes the serie once its last album is removed, whatever its counter', () => {
-    addLocal('Series', [serie(100, { NB_USER_ALBUM: null })]);
+    addLocal('Series', [serie(100, {NB_USER_ALBUM: null})]);
     addLocal('Albums', [album(1, 10, 100)]);
 
     CollectionManager.removeAlbumFromCollection(album(1, 10, 100));
@@ -315,44 +428,120 @@ describe('serie counter', () => {
   });
 });
 
+describe('adding twice before the server answers', () => {
+  it('adds an album scanned twice once, without error', () => {
+    // Both requests are sent before the first answer (e.g. a double scan)
+    const answers = [];
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      answers.push(callback);
+      return Promise.resolve();
+    });
+    addLocal('Series', [serie(100)]);
+    const callback = jest.fn();
+    CollectionManager.addAlbumToCollection(album(1, 10, 100), callback);
+    CollectionManager.addAlbumToCollection(album(1, 10, 100), callback);
+
+    answers.forEach(answer => answer({error: ''}));
+
+    expect(callback.mock.calls.map(call => call[0].error)).toEqual(['', '']);
+    expect(Helpers.showToast).not.toHaveBeenCalledWith(
+      true,
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(global.db.objects('Albums').length).toBe(1);
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(1);
+  });
+
+  it('creates the serie once when two of its albums are added', () => {
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      callback({error: ''});
+      return Promise.resolve();
+    });
+    // The serie is fetched for each album, and both answers arrive afterwards
+    const series = [];
+    APIManager.fetchSerie.mockImplementation((id, callback) => {
+      series.push(callback);
+      return Promise.resolve();
+    });
+    CollectionManager.addAlbumToCollection(album(1, 10, 100));
+    CollectionManager.addAlbumToCollection(album(2, 20, 100));
+
+    series[0]({error: '', items: [serie(100)]});
+    // The second answer must update the serie, not fail on its existing key
+    series[1]({error: '', items: [serie(100, {NOM_SERIE: 'Nom corrigé'})]});
+
+    expect(global.db.objects('Series').length).toBe(1);
+    expect(global.db.objectForPrimaryKey('Series', 100).NOM_SERIE).toBe(
+      'Nom corrigé',
+    );
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(2);
+  });
+});
+
 describe('adding a whole serie', () => {
   beforeEach(() => {
     APIManager.addSerieInCollection.mockImplementation((id_serie, callback) => {
-      callback({ error: '' });
+      callback({error: ''});
       return Promise.resolve();
     });
   });
 
   it('adds all the albums, even if one is already owned, and creates the serie', () => {
     // Album 1 is already owned (with its own flags), album 2 is in the wishlist
-    addLocal('Albums', [album(1, 10, 100, { FLG_LU: 'O', DATE_AJOUT: '2020-01-01 10:00:00' })]);
-    addLocal('Wishes', [album(2, 20, 100, { FLG_ACHAT: 'O' })]);
-    const serieAlbums = [album(1, 10, 100), album(2, 20, 100), album(3, 30, 100)];
+    addLocal('Albums', [
+      album(1, 10, 100, {FLG_LU: 'O', DATE_AJOUT: '2020-01-01 10:00:00'}),
+    ]);
+    addLocal('Wishes', [album(2, 20, 100, {FLG_ACHAT: 'O'})]);
+    const serieAlbums = [
+      album(1, 10, 100),
+      album(2, 20, 100),
+      album(3, 30, 100),
+    ];
     const callback = jest.fn();
 
-    CollectionManager.addSerieToCollection(serie(100, { NB_ALBUM: 3 }), serieAlbums, callback);
+    CollectionManager.addSerieToCollection(
+      serie(100, {NB_ALBUM: 3}),
+      serieAlbums,
+      callback,
+    );
 
-    expect(callback).toHaveBeenCalledWith({ error: '' });
-    expect(global.db.objects('Albums').map(a => a.ID_TOME).sort()).toEqual([1, 2, 3]);
+    expect(callback).toHaveBeenCalledWith({error: ''});
+    expect(
+      global.db
+        .objects('Albums')
+        .map(a => a.ID_TOME)
+        .sort(),
+    ).toEqual([1, 2, 3]);
     // The owned album keeps its flags and its date
     const album1 = global.db.objectForPrimaryKey('Albums', uid(album(1, 10)));
     expect(album1.FLG_LU).toBe('O');
     expect(album1.DATE_AJOUT).toBe('2020-01-01 10:00:00');
-    expect(global.db.objectForPrimaryKey('Albums', uid(album(3, 30))).DATE_AJOUT).toBe('2026-11-30 12:00:00');
+    expect(
+      global.db.objectForPrimaryKey('Albums', uid(album(3, 30))).DATE_AJOUT,
+    ).toBe('2026-11-30 12:00:00');
     // The album is removed from the wishlist
     expect(global.db.objects('Wishes').length).toBe(0);
     // The serie is added with the right number of albums
     const colSerie = global.db.objectForPrimaryKey('Series', 100);
     expect(colSerie).not.toBeNull();
     expect(colSerie.NB_USER_ALBUM).toBe(3);
-    expect(Helpers.showToast).not.toHaveBeenCalledWith(true, expect.anything(), expect.anything());
+    expect(Helpers.showToast).not.toHaveBeenCalledWith(
+      true,
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   it('updates the number of albums of a serie already in the collection', () => {
-    addLocal('Series', [serie(100, { NB_USER_ALBUM: 1 })]);
+    addLocal('Series', [serie(100, {NB_USER_ALBUM: 1})]);
     addLocal('Albums', [album(1, 10, 100)]);
 
-    CollectionManager.addSerieToCollection(serie(100), [album(1, 10, 100), album(2, 20, 100)], jest.fn());
+    CollectionManager.addSerieToCollection(
+      serie(100),
+      [album(1, 10, 100), album(2, 20, 100)],
+      jest.fn(),
+    );
 
     expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(2);
   });

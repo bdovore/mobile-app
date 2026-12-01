@@ -27,35 +27,55 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import {Pressable, StyleSheet} from 'react-native';
 
-import { Icon } from './Icon';
-import { getMenuTheme } from '../styles/MenuTheme';
-
+import {Icon} from './Icon';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 // Bouton-icône dans une pastille. 'active' le teinte en rouge (ex. filtre ou tri appliqué),
 // 'round' le rend circulaire (boutons de la barre de titre).
-export function IconButton({ icon, onPress, active = false, round = false, size = 36, iconSize = 20, accessibilityLabel, style }) {
+export function IconButton({
+  icon,
+  onPress,
+  active = false,
+  round = false,
+  size = 36,
+  iconSize = 20,
+  accessibilityLabel,
+  style,
+}) {
   const theme = getMenuTheme();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={6}
-      accessibilityRole='button'
+      accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.button, {
-        width: size,
-        height: size,
-        borderRadius: round ? size / 2 : 12,
-        backgroundColor: active ? theme.activeChip : theme.chip,
-      }, pressed && { opacity: 0.6 }, style]}>
-      <Icon name={icon} size={iconSize} color={active ? theme.accent : theme.text} />
-    </Pressable>);
+      style={({pressed}) => [
+        styles.button,
+        {
+          width: size,
+          height: size,
+          borderRadius: round ? size / 2 : 12,
+          backgroundColor: active ? theme.activeChip : theme.chip,
+        },
+        pressed && {opacity: 0.6},
+        style,
+      ]}>
+      <Icon
+        name={icon}
+        size={iconSize}
+        color={active ? theme.accent : theme.text}
+      />
+    </Pressable>
+  );
 }
 
 // Bouton de la barre de titre (navigation).
-export function HeaderButton({ style, ...props }) {
-  return <IconButton round size={36} style={[styles.header, style]} {...props} />;
+export function HeaderButton({style, ...props}) {
+  return (
+    <IconButton round size={36} style={[styles.header, style]} {...props} />
+  );
 }
 
 const styles = StyleSheet.create({
