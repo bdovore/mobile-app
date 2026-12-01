@@ -180,8 +180,11 @@ const headerCommonOptions = {
   headerTruncatedBackTitle: '',
   headerShadowVisible: false,
   headerTitleStyle: { fontWeight: '700' },
-  // Le titre se réduit pour laisser toute leur place aux boutons de droite
+  // Le titre se réduit pour laisser toute leur place aux boutons : sur iOS,
+  // les deux côtés doivent garder leur largeur, sinon le libellé du bouton
+  // retour déborde sur le titre centré.
   headerTitleContainerStyle: { flexShrink: 1 },
+  headerLeftContainerStyle: { flexBasis: 'auto' },
   headerRightContainerStyle: { flexBasis: 'auto' },
 };
 
