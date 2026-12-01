@@ -34,28 +34,12 @@ import { MarkerButton } from './MarkerButton';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
-
-const pBits = {
-  'addingall': 1,
-  'excluding': 2,
-};
+import { useProcessingFlags } from '../hooks/useProcessingFlags';
 
 export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode = false, refreshCallback = () => { } }) {
 
-  const [processingState, setProcessingState] = useState(0);
+  const [isProcessing, setProcessingBit] = useProcessingFlags();
   const [serie] = useState(item);
-
-  const setProcessingBit = (flag, value) => {
-    if (value) {
-      setProcessingState(processingState => processingState | pBits[flag]);
-    } else {
-      setProcessingState(processingState => processingState & ~pBits[flag]);
-    }
-  }
-
-  const isProcessing = (flag) => {
-    return processingState & pBits[flag];
-  }
 
   const addEverything = () => {
     if (!Helpers.checkConnection()) { return; }
@@ -136,7 +120,7 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
       <GridMarkerPill>
         <GridMarkerButton icon='cancel' label='Ignorer'
           color={isSerieExcluded ? GridColors.excluded : GridColors.off}
-          processing={!!isProcessing('excluding')}
+          processing={isProcessing('excluding')}
           onPress={onExcludeIt} />
       </GridMarkerPill>);
   }
@@ -146,11 +130,11 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
 
       {nbOfUserAlbums == 0 && serieAlbums && serieAlbums.length > 0 ?
         <MarkerButton icon='check' checkedIcon='check-bold' text={'J\'ai tout !'}
-          checked={isSerieComplete} processing={!!isProcessing('addingall')} onPress={onHaveAll} /> : null}
+          checked={isSerieComplete} processing={isProcessing('addingall')} onPress={onHaveAll} /> : null}
 
       {nbOfUserAlbums > 0 && showExclude ?
         <MarkerButton icon='cancel' text='Ignorer' tone='accent' iconStyle={{ fontWeight: 'bold' }}
-          checked={isSerieExcluded} processing={!!isProcessing('excluding')} onPress={onExcludeIt} /> : null}
+          checked={isSerieExcluded} processing={isProcessing('excluding')} onPress={onExcludeIt} /> : null}
 
     </View>);
 }

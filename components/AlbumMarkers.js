@@ -33,44 +33,21 @@ import { CommonStyles } from '../styles/CommonStyles';
 import * as APIManager from '../api/APIManager'
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import { useProcessingFlags } from '../hooks/useProcessingFlags';
 import { Icon } from '../components/Icon';
 import { MarkerButton } from './MarkerButton';
 import { GridColors, GridMarkerButton, GridMarkerPill, GridMoreButton, gridPillWidth } from './GridMarkers';
 
 
-const pBits = {
-  'own': 1,
-  'wish': 2,
-  'read': 4,
-  'loan': 8,
-  'num': 16,
-  'gift': 32,
-  'dedicace': 64,
-  'head': 128,
-  'excluded': 256,
-};
-
 export function AlbumMarkers({ item, style, reduceMode = true, retractableButtons = true, showExclude, showOwn = true, showExpandButton = true, gridMode = false, availableWidth, onMorePress, refreshCallback = () => { }, expandCallback = (expanded) => { } }) {
 
   const [album, setAlbum] = useState(item);
   const [initAlbum, setInitAlbum] = useState({});
-  const [processingState, setProcessingState] = useState(0);
+  const [isProcessing, setProcessingBit] = useProcessingFlags();
   const [showAllMarks, setShowAllMarks] = useState(false);
   const [showMore, setShowMore] = useState(false);
 
   const isAlbumInCollection = CollectionManager.isAlbumInCollection(album);
-
-  const setProcessingBit = (flag, value) => {
-    if (value) {
-      setProcessingState(processingState => processingState | pBits[flag]);
-    } else {
-      setProcessingState(processingState => processingState & ~pBits[flag]);
-    }
-  }
-
-  const isProcessing = (flag) => {
-    return processingState & pBits[flag];
-  }
 
   const refresh = () => {
     if (!item) { return; }
@@ -228,7 +205,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
       text={text}
       checked={!!isCheckedCb()}
       tone={enabledColor === CommonStyles.markWishIconEnabled ? 'accent' : 'success'}
-      processing={!!isProcessing(name)}
+      processing={isProcessing(name)}
       onPress={onPressCb}
       iconStyle={iconStyle} />);
 
@@ -270,7 +247,7 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
         {shownMarkers.map(m =>
           <GridMarkerButton key={m.name} icon={m.icon} label={m.label}
             color={m.checked ? m.color : GridColors.off}
-            processing={!!isProcessing(m.name)}
+            processing={isProcessing(m.name)}
             onPress={compact ? undefined : m.onPress} />)}
         {onMorePress ? <GridMoreButton onPress={onMorePress} /> : null}
       </GridMarkerPill>);
