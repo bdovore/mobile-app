@@ -1,7 +1,11 @@
 import CollectionManager from '../api/CollectionManager';
+import * as Helpers from '../api/Helpers';
 
 jest.mock('../api/APIManager', () => ({}));
-jest.mock('../api/Helpers', () => ({}));
+jest.mock('../api/Helpers', () => ({
+  saveTimestamp: jest.fn(),
+  setAndSaveGlobal: jest.fn(),
+}));
 jest.mock('realm', () => ({
   open: jest.fn(() => Promise.resolve({close: jest.fn()})),
 }));
@@ -12,7 +16,10 @@ beforeEach(() => {
   jest.spyOn(CollectionManager, 'fetchAlbums').mockImplementation(() => {});
   jest.spyOn(CollectionManager, 'fetchWishlist').mockImplementation(() => {});
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
 
 it('un refus de session sur les séries termine le téléchargement sans lancer les albums', () => {
   const callback = jest.fn();
@@ -27,6 +34,7 @@ it('un refus de session sur les séries termine le téléchargement sans lancer 
   });
   expect(callback).toHaveBeenCalledTimes(1);
   expect(CollectionManager.fetchAlbums).not.toHaveBeenCalled();
+  expect(Helpers.saveTimestamp).not.toHaveBeenCalled();
 });
 it('un refus sur les albums empêche le lancement des envies', () => {
   const callback = jest.fn();
@@ -49,4 +57,6 @@ it('une synchronisation valide enchaîne toujours les trois étapes', () => {
   CollectionManager.fetchAlbums.mock.calls[0][1](result);
   CollectionManager.fetchWishlist.mock.calls[0][1](result);
   expect(callback.mock.calls.map(call => call[1])).toEqual([0, 1, 2]);
+  expect(Helpers.saveTimestamp).toHaveBeenCalledTimes(1);
+  expect(Helpers.setAndSaveGlobal).toHaveBeenCalledWith('collectionFetched', true);
 });

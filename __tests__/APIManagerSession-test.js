@@ -1,5 +1,5 @@
 jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
-jest.mock('../api/Helpers', () => ({}));
+jest.mock('../api/Helpers', () => ({showToast: jest.fn()}));
 jest.mock('../api/SettingsManager', () => ({
   getConnectionStatus: callback => callback(),
 }));
@@ -63,18 +63,25 @@ it('un refus 401 rend la main et dirige vers la connexion', async () => {
   );
 });
 it('une page suivante en échec termine aussi le chargement', async () => {
+  jest.useFakeTimers();
   fetch.mockResolvedValueOnce({
     status: 200,
     ok: true,
     json: async () => ({data: [], nbserie: 1500}),
   });
-  fetch.mockRejectedValueOnce(new Error('Téléchargement interrompu.'));
+  // The page is retried 3 times before giving up
+  fetch.mockRejectedValue(new Error('Téléchargement interrompu.'));
   const callback = jest.fn();
   api.fetchCollectionData('Userserie', null, callback);
-  await tick();
-  await tick();
-  await tick();
+  for (let i = 0; i < 4; i++) {
+    await jest.runAllTimersAsync();
+  }
+  jest.useRealTimers();
+  expect(fetch).toHaveBeenCalledTimes(1 + 4);
   expect(callback).toHaveBeenLastCalledWith(
-    expect.objectContaining({done: true, error: 'Téléchargement interrompu.'}),
+    expect.objectContaining({
+      done: true,
+      error: 'Erreur lors du téléchargement de la page 2/2.',
+    }),
   );
 });

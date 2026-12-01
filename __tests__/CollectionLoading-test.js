@@ -9,6 +9,8 @@ jest.mock('../api/CollectionManager', () => ({
   getAlbums: jest.fn(() => []),
   getSeries: jest.fn(() => []),
   isCollectionEmpty: jest.fn(() => true),
+  numberOfSeries: jest.fn(() => 0),
+  numberOfAlbums: jest.fn(() => 0),
   fetchCollection: jest.fn(),
 }));
 jest.mock('../api/APIManager', () => ({
@@ -17,6 +19,7 @@ jest.mock('../api/APIManager', () => ({
 jest.mock('../api/Helpers', () => ({
   sliceSortByDate: jest.fn(() => []),
   safeScrollToOffset: jest.fn(),
+  pluralWord: jest.fn(() => ''),
 }));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {progressBarStyle: {color: 'red'}, iconStyle: {color: 'black'}},

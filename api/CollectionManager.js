@@ -326,16 +326,24 @@ class CCollectionManager {
       (cb) => this.fetchWishlist(navigation, cb),
     ];
 
+    // Once a step has failed, late results (e.g. from a request that was still
+    // pending) are ignored: the sync has already been reported as aborted.
+    let aborted = false;
     const runStep = (index) => {
       steps[index]((result) => {
+        if (aborted) {
+          return;
+        }
         if (callback) callback(result, index);
         if (!result.done) {
           return;
         }
         if (result.error) {
+          aborted = true;
           console.debug('Collection sync aborted: ' + result.error);
           return;
         }
+
         if (index + 1 < steps.length) {
           runStep(index + 1);
         } else {

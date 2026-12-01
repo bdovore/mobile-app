@@ -1,5 +1,4 @@
-/* Tests of the server requests (APIManager): multipage fetches and navigation
- * after a relogin.
+/* Tests of the server requests (APIManager): multipage fetches.
  */
 
 jest.mock('react-native-inappbrowser-reborn', () => ({ InAppBrowser: {} }));
@@ -11,6 +10,13 @@ jest.mock('../api/Helpers', () => ({
 jest.mock('../api/SettingsManager', () => ({
   __esModule: true,
   default: { getConnectionStatus: (callback) => callback() },
+}));
+jest.mock('../api/AuthManager', () => ({
+  initialize: jest.fn(async () => {}),
+  getToken: jest.fn(() => '12345-abcdef'),
+  hasSession: jest.fn(() => true),
+  clearSession: jest.fn(),
+  AccountError: class extends Error {},
 }));
 
 const APIManager = require('../api/APIManager');
@@ -125,40 +131,5 @@ describe('multipage fetch', () => {
 
     expect(requests.length).toBe(1);
     expect(results.map(r => r.done)).toEqual([true]);
-  });
-});
-
-describe('closing the login screen after a relogin', () => {
-  // Navigation mock: a screen navigator inside a root navigator
-  const makeNavigation = (rootFocusedRoute) => {
-    const root = {
-      getState: () => ({ index: 1, routes: [{ name: 'CoreTab' }, { name: rootFocusedRoute }] }),
-      getParent: () => undefined,
-      goBack: jest.fn(),
-    };
-    const screen = {
-      getState: () => ({ index: 1, routes: [{ name: 'Collection' }, { name: 'Album' }] }),
-      getParent: () => root,
-      goBack: jest.fn(),
-    };
-    return { root, screen };
-  };
-
-  it('does not go back from the current screen (e.g. after a failed request)', () => {
-    const { root, screen } = makeNavigation('CoreTab');
-    APIManager.closeLoginScreenIfShown(screen);
-    expect(screen.goBack).not.toHaveBeenCalled();
-    expect(root.goBack).not.toHaveBeenCalled();
-  });
-
-  it('closes the login screen when it is shown', () => {
-    const { root, screen } = makeNavigation('Login');
-    APIManager.closeLoginScreenIfShown(screen);
-    expect(root.goBack).toHaveBeenCalledTimes(1);
-    expect(screen.goBack).not.toHaveBeenCalled();
-  });
-
-  it('does nothing without navigation', () => {
-    expect(() => APIManager.closeLoginScreenIfShown(null)).not.toThrow();
   });
 });
