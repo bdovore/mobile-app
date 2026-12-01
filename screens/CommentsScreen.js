@@ -27,14 +27,15 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Dimensions, FlatList, Text, TouchableOpacity, View, ScrollView } from 'react-native';
+import { Alert, Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { CommonStyles, bdovorgray } from '../styles/CommonStyles';
+import { CommonStyles } from '../styles/CommonStyles';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from '../components/CoverImage';
 import { Icon } from '../components/Icon';
-import { RatingStars } from '../components/RatingStars';
 // import { ScrollView } from 'react-native-gesture-handler';
 import CollectionManager from '../api/CollectionManager';
+import SettingsManager from '../api/SettingsManager';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import { LoadingIndicator } from '../components/LoadingIndicator';
@@ -49,14 +50,25 @@ function CommentsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(false);
   const flatList = useRef();
 
-  const navigationPos = Dimensions.get('window').height / 2.5;
   const windowWidth = Dimensions.get('window').width;
+
+  // Token used for the last successful download: when coming back to the screen
+  // (e.g. from an album), the reviews are only downloaded again if the account
+  // changed, so that the current review stays displayed.
+  const fetchedToken = useRef(null);
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
-    const willFocusSubscription = navigation.addListener('focus', () => {
-      fetchData();
-    });
+    const fetchIfNeeded = () => {
+      if (fetchedToken.current !== (global.token ?? '')) {
+        fetchData();
+      }
+    };
+    const willFocusSubscription = navigation.addListener('focus', fetchIfNeeded);
+    // The screen is rebuilt when the theme changes: no focus event in that case
+    if (navigation.isFocused?.()) {
+      fetchIfNeeded();
+    }
     return () => {
       willFocusSubscription();
       if (timeout) clearTimeout(timeout);
@@ -72,7 +84,7 @@ function CommentsScreen({ route, navigation }) {
       setErrortext('');
       fetchComments();
     } else if (!timeout && comments.length == 0) {
-      if (verbose) {
+      if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch comments again in 2sec.');
       }
       timeout = setTimeout(fetchData, 2000);
@@ -87,6 +99,9 @@ function CommentsScreen({ route, navigation }) {
 
   const onCommentsFetched = async (result) => {
     console.debug(result.items.length + ' comments fetched')
+    if (!result.error) {
+      fetchedToken.current = global.token ?? '';
+    }
     setComments(result.items);
     setLoading(false);
     setErrortext(result.error);
@@ -139,49 +154,79 @@ function CommentsScreen({ route, navigation }) {
   const getCommentDate = (item) => {
     if (!item.DTE_POST) { return ''; }
     const date = item.DTE_POST.split(' ');
-    return 'le ' + Helpers.convertDate(date[0]) + ' à ' + date[1].substring(0, 5);
+    return Helpers.convertDate(date[0]) + (date[1] ? ' à ' + date[1].substring(0, 5) : '');
   }
 
-  const renderComment = useCallback(({ item, index }) => {
+  const theme = getMenuTheme();
+  const canShowCoverBackground = global.isConnected && !(global.imageOnWifi && !SettingsManager.isWifiConnected());
+
+  const renderComment = ({ item, index }) => {
+    const isMine = !!global.login && item.username == global.login;
     return (
-      <View key={index} style={{ width: windowWidth }}>
-    <ScrollView key={index} style={{ flex: 1, marginTop: 10, marginBottom: 10 }}>
-      <View>
-        {index > 0 ?
-          <TouchableOpacity activeOpacity={1} onPress={() => onBrowseToComment(index - 1)} style={{ zIndex: 2, flexDirection: 'row', position: 'absolute', top: navigationPos, left: 0 }} >
-            <Icon name='MaterialIcons/chevron-left' size={25}
-              color={'lightgrey'}
-              style={[{ paddingVertical: 8, borderWidth: 0, width: 25 }]} />
-            <View style={{ width: 15 }} />
-          </TouchableOpacity>
-          : null}
-        {index < (comments.length - 1) ?
-          <TouchableOpacity activeOpacity={1} onPress={() => onBrowseToComment(index + 1)} style={{ zIndex: 2, flexDirection: 'row', position: 'absolute', top: navigationPos, right: 0 }}>
-            <View style={{ width: 15 }} />
-            <Icon name='MaterialIcons/chevron-right' size={25}
-              color={'lightgrey'}
-              style={[{ paddingVertical: 8, borderWidth: 0, width: 25 }]} />
-          </TouchableOpacity>
-          : null}
-      </View>
-      <View style={{ flexDirection: 'column', alignItems: 'center' }}>
-        <TouchableOpacity style={{ flexDirection: 'column', alignContent: 'center', alignItems: 'center' }} onPress={() => onAlbumPress(item)} title={item.TITRE_TOME}>
-          <CoverImage item={item} category={1} style={CommonStyles.fullAlbumImageStyle} />
-          <Text numberOfLines={1} textBreakStrategy='balanced' style={[CommonStyles.defaultText, CommonStyles.bold, { marginTop: 10 }]}>{Helpers.getAlbumName(item)}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={{ flexDirection: 'column', alignContent: 'center', alignItems: 'center' }} onPress={() => onSeriePress(item)} title={item.TITRE_TOME}>
-          {item.TITRE_TOME != item.NOM_SERIE ?
-            <Text numberOfLines={1} textBreakStrategy='balanced' style={[CommonStyles.linkText, { marginTop: 5 }]}>{item.NOM_SERIE}</Text> : null}
-        </TouchableOpacity>
-        <RatingStars note={item.NOTE} style={{ marginLeft: -2, marginVertical: 5 }} showRate />
-        <Text style={[CommonStyles.defaultText, { color: bdovorgray, marginVertical: 5 }]}>{item.username} {getCommentDate(item)}</Text>
-        <TouchableOpacity activeOpacity={1}>
-          <Text style={[CommonStyles.defaultText, { width: windowWidth - 40, marginHorizontal: 20 }]}>{item.COMMENT}</Text>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
-    </View>);
-  });
+      <View style={{ width: windowWidth }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
+
+          {/* Album: cover over a blurred copy of itself, title and serie */}
+          <View style={styles.hero}>
+            {canShowCoverBackground ?
+              <Image source={{ uri: APIManager.getAlbumCoverURL(item) }} blurRadius={25} style={StyleSheet.absoluteFill} /> : null}
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.screen, opacity: canShowCoverBackground ? 0.72 : 1 }]} />
+
+            <View style={styles.coverRow}>
+              <NavButton icon='chevron-left' visible={index > 0} onPress={() => onBrowseToComment(index - 1)} />
+              <TouchableOpacity onPress={() => onAlbumPress(item)} style={styles.cover}>
+                <CoverImage item={item} category={1} style={styles.coverImage} />
+              </TouchableOpacity>
+              <NavButton icon='chevron-right' visible={index < comments.length - 1} onPress={() => onBrowseToComment(index + 1)} />
+            </View>
+
+            <TouchableOpacity onPress={() => onAlbumPress(item)}>
+              <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>{Helpers.getAlbumName(item)}</Text>
+            </TouchableOpacity>
+            {item.TITRE_TOME != item.NOM_SERIE ?
+              <TouchableOpacity onPress={() => onSeriePress(item)} style={styles.serie}>
+                <Text style={[styles.serieText, { color: theme.accent }]} numberOfLines={1}>{item.NOM_SERIE}</Text>
+                <Icon name='chevron-right' size={18} color={theme.accent} />
+              </TouchableOpacity> : null}
+            <Text style={[styles.counter, { color: theme.muted }]}>Critique {index + 1} / {comments.length}</Text>
+          </View>
+
+          {/* Review card */}
+          <View style={[styles.card, { backgroundColor: theme.chip }, isMine && { borderColor: theme.accent, borderWidth: 1 }]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.avatar, { backgroundColor: isMine ? theme.accent : theme.activeChip }]}>
+                <Text style={[styles.avatarText, { color: isMine ? 'white' : theme.accent }]}>
+                  {(item.username ?? '?').trim().charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.author}>
+                <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>
+                  {item.username}{isMine ? <Text style={{ color: theme.accent }}>  · Votre avis</Text> : null}
+                </Text>
+                <Text style={[styles.date, { color: theme.muted }]}>{getCommentDate(item)}</Text>
+              </View>
+              {item.NOTE > 0 ?
+                <View style={[styles.ratingPill, { backgroundColor: theme.screen }]}>
+                  <Icon name='star' size={15} color={CommonStyles.ratingStarColor.color} />
+                  <Text style={[styles.ratingText, { color: theme.text }]}>{(item.NOTE / 2).toFixed(1)}</Text>
+                </View> : null}
+            </View>
+            <View style={styles.quote}>
+              <Icon name='format-quote-open' size={22} color={theme.accent} />
+              <Text style={[styles.commentText, { color: theme.text }]}>{item.COMMENT}</Text>
+            </View>
+          </View>
+
+        </ScrollView>
+      </View>);
+  };
+
+  // Round button to browse to the previous/next review (keeps its place when hidden)
+  const NavButton = ({ icon, visible, onPress }) => (
+    <TouchableOpacity onPress={onPress} disabled={!visible} hitSlop={10}
+      style={[styles.navButton, { backgroundColor: theme.chip, opacity: visible ? 1 : 0 }]}>
+      <Icon name={icon} size={26} color={theme.text} />
+    </TouchableOpacity>);
 
   const keyExtractor = useCallback((item, index) =>
     Helpers.isValid(item) ? item.DTE_POST : index);
@@ -207,16 +252,125 @@ function CommentsScreen({ route, navigation }) {
             initialNumToRender={2}
             maxToRenderPerBatch={4}
             windowSize={5}
-            showsHorizontalScrollIndicator={true}
+            showsHorizontalScrollIndicator={false}
             legacyImplementation={false}
             data={comments}
             renderItem={renderComment}
             keyExtractor={keyExtractor}
-            ItemSeparatorComponent={Helpers.renderVerticalSeparator}
+            pagingEnabled
             getItemLayout={getItemLayout}
           />)}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  page: {
+    paddingBottom: 20,
+  },
+  hero: {
+    alignItems: 'center',
+    paddingTop: 16,
+    paddingBottom: 14,
+    paddingHorizontal: 12,
+    overflow: 'hidden',
+  },
+  coverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+  },
+  cover: {
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  coverImage: {
+    width: 160,
+    height: 217,
+    resizeMode: 'contain',
+  },
+  navButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  serie: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  serieText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  counter: {
+    fontSize: 12,
+    marginTop: 8,
+  },
+  card: {
+    borderRadius: 16,
+    marginHorizontal: 12,
+    marginTop: 4,
+    padding: 14,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  author: {
+    flex: 1,
+    marginHorizontal: 10,
+  },
+  username: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  date: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  ratingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  ratingText: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  quote: {
+    flexDirection: 'row',
+    marginTop: 12,
+  },
+  commentText: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 22,
+    marginLeft: 4,
+  },
+});
 
 export default CommentsScreen;
