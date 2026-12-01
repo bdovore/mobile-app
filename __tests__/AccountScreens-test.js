@@ -118,19 +118,47 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
+const closeButton = () =>
+  tree.root
+    .findAllByType(TouchableOpacity)
+    .find(node => node.props.accessibilityLabel === 'Fermer');
 it.each([
-  ['la connexion', false],
-  ['le profil', true],
-])('ferme %s avec la croix', async (_screen, hasSession) => {
+  ['la connexion en mode hors ligne', false, true],
+  ['le profil', true, false],
+])('ferme %s avec la croix', async (_screen, hasSession, forceOffline) => {
   Auth.hasSession.mockReturnValue(hasSession);
+  global.forceOffline = forceOffline;
   await act(async () => {
     tree = renderer.create(<LoginScreen navigation={navigation} />);
   });
-  const close = tree.root
-    .findAllByType(TouchableOpacity)
-    .find(node => node.props.accessibilityLabel === 'Fermer');
-  await act(async () => close.props.onPress());
+  await act(async () => closeButton().props.onPress());
   expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  global.forceOffline = false;
+});
+it('ne propose pas de fermer la connexion sans session ni mode hors ligne', async () => {
+  // Fermer afficherait la collection locale avant de revenir ici
+  Auth.hasSession.mockReturnValue(false);
+  global.forceOffline = false;
+  await act(async () => {
+    tree = renderer.create(<LoginScreen navigation={navigation} />);
+  });
+  expect(closeButton()).toBeUndefined();
+});
+it('remplace la connexion par l’écran principal quand rien n’est en dessous', async () => {
+  // Démarrage sans session : la connexion est le seul écran
+  Auth.hasSession.mockReturnValue(false);
+  global.forceOffline = true;
+  navigation.canGoBack = jest.fn(() => false);
+  navigation.reset = jest.fn();
+  await act(async () => {
+    tree = renderer.create(<LoginScreen navigation={navigation} />);
+  });
+  await act(async () => closeButton().props.onPress());
+  expect(navigation.reset).toHaveBeenCalledWith({
+    index: 0,
+    routes: [{name: 'CoreTab'}],
+  });
+  global.forceOffline = false;
 });
 it('inscription et confirmation sont entièrement natives', async () => {
   await act(async () => {

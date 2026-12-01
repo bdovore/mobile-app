@@ -31,7 +31,6 @@ import 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import SplashScreen from "react-native-splash-screen";
 import Toast from 'react-native-toast-message';
 
 import { DefaultTheme, DarkTheme } from '@react-navigation/native';
@@ -45,11 +44,10 @@ declare global {
 
 const App = () => {
 
-  useEffect(() => {
-    SplashScreen.hide();
-  }, []);
+  // Note: the splash screen is hidden by MainTab, once the session is loaded
 
-  global.isDarkMode = useColorScheme() === 'dark';
+  global.isDarkMode
+ = useColorScheme() === 'dark';
   console.debug('Set dark mode to ' + global.isDarkMode);
   rebuildSheet();
 

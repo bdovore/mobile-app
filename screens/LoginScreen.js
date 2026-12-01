@@ -78,10 +78,13 @@ function LoginScreen({navigation}) {
       active = false;
     };
   }, []);
+  // At startup without session, the login screen is the only screen: replace
+  // it by the main screen instead of stacking the main screen above it.
   const close = () =>
     navigation.canGoBack()
       ? navigation.goBack()
-      : navigation.navigate('CoreTab');
+      : navigation.reset({index: 0, routes: [{name: 'CoreTab'}]});
+
   const changeMode = useCallback((next, nextMessage = '') => {
     setLoginNeedsPseudo(false);
     setAccountPseudo('');
@@ -233,6 +236,10 @@ function LoginScreen({navigation}) {
     forgotLogin: 'Pseudo oublié',
     reset: 'Nouveau mot de passe',
   };
+  // Without session nor offline mode, the main screen would immediately send
+  // back to this screen (after showing the local collection): it cannot be
+  // closed, the user has to log in or choose the offline mode.
+  const canClose = AuthManager.hasSession() || global.forceOffline;
   return (
     <AccountPage
       title={titles[mode]}
@@ -241,7 +248,8 @@ function LoginScreen({navigation}) {
       message={message}
       error={error}
       busy={busy || !ready}
-      onClose={close}>
+      onClose={canClose ? close : undefined}>
+
       {['login', 'register', 'forgot'].includes(mode) ? (
         <AccountField
           label={mode === 'login' ? 'Pseudo ou e-mail' : 'Pseudo'}

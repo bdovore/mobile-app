@@ -26,17 +26,20 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, Share, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import SplashScreen from 'react-native-splash-screen';
 
 import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
 import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
+import * as AuthManager from '../api/AuthManager';
+import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
 import AlbumScreenBase from '../screens/AlbumScreen';
 import AuteurScreenBase from '../screens/AuteurScreen';
@@ -716,9 +719,40 @@ const tabStyles = StyleSheet.create({
 
 const RootStack = createStackNavigator();
 
+// Screen to show at startup: the login screen when there is no session (and
+// the offline mode was not chosen), so that the local collection of a
+// disconnected account is never shown before it.
+export function getInitialRouteName() {
+  return (AuthManager.hasSession() || global.forceOffline) ? 'CoreTab' : 'Login';
+}
+
 function MainTab() {
+  const [initialRouteName, setInitialRouteName] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    SettingsManager.whenLoaded().then(() => {
+      if (active) {
+        setInitialRouteName(getInitialRouteName());
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (initialRouteName) {
+      SplashScreen.hide();
+    }
+  }, [initialRouteName]);
+
+  // The splash screen stays visible while the session is loaded
+  if (!initialRouteName) {
+    return null;
+  }
+
   return (
-    <RootStack.Navigator screenOptions={{ presentation: "modal", headerShown: false }} >
+    <RootStack.Navigator initialRouteName={initialRouteName} screenOptions={{ presentation: "modal", headerShown: false }} >
+
       <RootStack.Screen name="CoreTab" component={CoreTab} />
       <RootStack.Screen name="Login" component={LoginScreen} />
       <RootStack.Screen name="Image" component={ImageScreen} />

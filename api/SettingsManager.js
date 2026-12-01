@@ -111,6 +111,8 @@ class CSettingsManager {
   }
 
   constructor() {
+    // Resolved once the saved settings and the session are loaded
+    this.loaded = new Promise(resolve => { this.resolveLoaded = resolve; });
     this.initialize();
     console.debug("Settings Manager initialized");
   }
@@ -159,10 +161,18 @@ class CSettingsManager {
       this.notifyGridMode();
       await AuthManager.initialize();
       global.settingsLoaded = true;
+      this.resolveLoaded();
     }).catch(() => {
       global.settingsLoaded = true;
+      this.resolveLoaded();
     });
   }
+
+  // Wait for the saved settings and the session to be loaded
+  whenLoaded() {
+    return this.loaded;
+  }
+
 
   connectionCallback(state) {
     //console.log(state);

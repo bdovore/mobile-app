@@ -176,6 +176,7 @@ export function AccountPage({
           ) : null}
         </View>
       </ScrollView>
+      {onClose ? (
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Fermer"
@@ -196,6 +197,8 @@ export function AccountPage({
         ]}>
         <Ionicons name="close" size={22} color={showLogo ? '#333' : c.text} />
       </TouchableOpacity>
+      ) : null}
+
     </KeyboardAvoidingView>
   );
 }
