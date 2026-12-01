@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as AuthManager from '../api/AuthManager';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
+import SettingsManager from '../api/SettingsManager';
 import ProfileScreen from './ProfileScreen';
 import {
   AccountButton,
@@ -144,6 +145,8 @@ function LoginScreen({navigation}) {
         accountPseudo.trim(),
       );
       global.isConnected = true;
+      // The login leaves the offline mode (see AuthManager.login)
+      SettingsManager.setForceOffline(false);
       APIManager.fetchSponsors(result => {
         if (!result.error) {
           global.sponsorsList = JSON.stringify(result.items);
@@ -206,10 +209,9 @@ function LoginScreen({navigation}) {
       if (!global.collectionOwnerLogin || !global.collectionFetched) {
         throw new Error('Aucune collection enregistrée sur cet appareil.');
       }
-      global.forceOffline = true;
-      global.isConnected = false;
-      await AsyncStorage.setItem('forceOffline', '1');
+      await SettingsManager.setForceOffline(true);
       close();
+
     });
   if (connected && AuthManager.hasSession()) {
     return (

@@ -248,7 +248,12 @@ export async function login(username, password, onAccountChange, pseudo = '') {
     }
     await onAccountChange();
     global.localTimestamp = null;
-    await AsyncStorage.multiRemove(['localTimestamp', 'collectionFetched']);
+    global.lastSyncDate = null;
+    await AsyncStorage.multiRemove([
+      'localTimestamp',
+      'lastSyncDate',
+      'collectionFetched',
+    ]);
     global.collectionFetched = false;
   }
   if (started !== generation) {

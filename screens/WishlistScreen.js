@@ -36,6 +36,7 @@ import { PresentationToggle } from '../components/PresentationToggle';
 import { IconButton } from '../components/IconButton';
 import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
@@ -118,6 +119,8 @@ function WishlistScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
+      <OfflineBanner navigation={navigation} />
+
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
           style={{ flex: 1 }}

@@ -143,9 +143,12 @@ export function getUserid() {
   return global.currentUser?.public_id ?? (global.collectionOwnerId ? global.collectionOwnerId * 1209 + 951 : null);
 }
 
+// Called once the local collection is in sync with the server
 export function saveTimestamp() {
   setAndSaveGlobal('localTimestamp', global.serverTimestamp);
+  setAndSaveGlobal('lastSyncDate', new Date().toISOString());
 }
+
 
 export function sortByDate(data, field = 'DATE_AJOUT') {
   data.sort(function (item1, item2) {

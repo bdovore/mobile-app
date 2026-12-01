@@ -41,6 +41,7 @@ import { IconButton } from '../components/IconButton';
 import { OptionSheet } from '../components/MenuSheet';
 import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { Icon } from '../components/Icon';
 import { SerieItem } from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
@@ -375,6 +376,8 @@ function CollectionScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
+      <OfflineBanner navigation={navigation} />
+
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
           style={{ flex: 1 }}

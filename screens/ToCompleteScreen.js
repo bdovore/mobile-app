@@ -36,6 +36,7 @@ import { PresentationToggle } from '../components/PresentationToggle';
 import { IconButton } from '../components/IconButton';
 import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
@@ -239,6 +240,8 @@ function ToCompleteScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle} onLayout={onLayout}>
+      <OfflineBanner navigation={navigation} />
+
       <View style={CommonStyles.toolbarStyle}>
         <SegmentedControl
           style={{ flex: 1 }}

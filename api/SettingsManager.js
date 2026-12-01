@@ -44,6 +44,7 @@ let globs = [
   ['albumGridSize',          'medium'],
   ['hideSponsoredLinks',     false],
   ['imageOnWifi',            false],
+  ['lastSyncDate',           null],
   ['localTimestamp',         null],
   ['login',                  null],
   ['openCollection',         false],
@@ -68,6 +69,42 @@ class CSettingsManager {
   gridModeListeners = new Set();
 
   gridSizeListeners = new Set();
+
+  connectivityListeners = new Set();
+
+  // Connection state shown to the user: offline mode chosen by the user, or
+  // no internet connection.
+  getConnectivity() {
+    return {
+      forceOffline: !!global.forceOffline,
+      isConnected: !global.forceOffline && !!global.isConnected,
+      lastSyncDate: global.lastSyncDate ?? null,
+    };
+  }
+
+  subscribeToConnectivity(listener) {
+    this.connectivityListeners.add(listener);
+    listener(this.getConnectivity());
+    return () => this.connectivityListeners.delete(listener);
+  }
+
+  notifyConnectivity() {
+    const connectivity = this.getConnectivity();
+    this.connectivityListeners.forEach(listener => listener(connectivity));
+  }
+
+  // Enable or disable the offline mode chosen by the user
+  async setForceOffline(value) {
+    global.forceOffline = !!value;
+    if (global.forceOffline) {
+      global.isConnected = false;
+      this.notifyConnectivity();
+    } else {
+      // Get back the real connection state
+      this.getConnectionStatus();
+    }
+    await AsyncStorage.setItem('forceOffline', global.forceOffline ? '1' : '0');
+  }
 
   getAlbumGridMode() {
     return global.albumGridMode === true || global.albumGridMode === '1';
@@ -159,6 +196,12 @@ class CSettingsManager {
       });
       this.notifyGridSize();
       this.notifyGridMode();
+      if (global.forceOffline) {
+        // The connection state may have been set before the offline mode was
+        // loaded
+        global.isConnected = false;
+      }
+      this.notifyConnectivity();
       await AuthManager.initialize();
       global.settingsLoaded = true;
       this.resolveLoaded();
@@ -174,7 +217,8 @@ class CSettingsManager {
   }
 
 
-  connectionCallback(state) {
+  // Arrow function: also used as NetInfo listener
+  connectionCallback = (state) => {
     //console.log(state);
     //console.debug('Connection type ' + state.type + (state.isConnected ? ' enabled' : ' disabled'));
     if (!global.forceOffline) {
@@ -185,7 +229,9 @@ class CSettingsManager {
         Helpers.showToast(false, 'Connexion ' + state.type + (state.isConnected ? ' activée' : ' désactivée'));
       }
     }
+    this.notifyConnectivity();
   }
+
 
   getConnectionStatus(callback = () => {}) {
     NetInfo.fetch().then(state => {

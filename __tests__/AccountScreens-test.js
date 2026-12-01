@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Auth from '../api/AuthManager';
+import SettingsManager from '../api/SettingsManager';
 import LoginScreen from '../screens/LoginScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import {AccountButton} from '../components/AccountForm';
@@ -30,6 +31,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   multiRemove: jest.fn(),
 }));
 jest.mock('@react-native-community/netinfo', () => ({fetch: jest.fn()}));
+jest.mock('../api/SettingsManager', () => ({
+  __esModule: true,
+  default: {
+    setForceOffline: jest.fn(async value => {
+      global.forceOffline = value;
+    }),
+  },
+}));
 jest.mock('../api/AuthManager', () => ({
   initialize: jest.fn(),
   hasSession: jest.fn(),
@@ -241,6 +250,28 @@ it('connexion impossible hors ligne sans fabriquer de faux jeton', async () => {
   expect(Auth.login).not.toHaveBeenCalled();
 });
 
+it('consulte hors ligne la collection enregistrée', async () => {
+  global.collectionOwnerLogin = 'tom';
+  global.collectionFetched = true;
+  await act(async () => {
+    tree = renderer.create(<LoginScreen navigation={navigation} />);
+  });
+  await press('Consulter hors ligne : tom');
+  expect(SettingsManager.setForceOffline).toHaveBeenCalledWith(true);
+  expect(navigation.goBack).toHaveBeenCalledTimes(1);
+});
+it('quitte le mode hors ligne après une connexion', async () => {
+  global.forceOffline = true;
+  NetInfo.fetch.mockResolvedValue({isConnected: true});
+  Auth.login.mockResolvedValueOnce({});
+  await act(async () => {
+    tree = renderer.create(<LoginScreen navigation={navigation} />);
+  });
+  await type('Pseudo ou e-mail', 'tom');
+  await type('Mot de passe', 'secret');
+  await press('Se connecter');
+  expect(SettingsManager.setForceOffline).toHaveBeenCalledWith(false);
+});
 it('demande le pseudo lorsque le backend ne peut identifier le compte par e-mail', async () => {
   Auth.login.mockRejectedValueOnce(
     Object.assign(new Error('Précisez votre pseudo.'), {

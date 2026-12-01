@@ -8,9 +8,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as AuthManager from '../api/AuthManager';
+import SettingsManager from '../api/SettingsManager';
+
 import {bdovoreBaseURL} from '../api/Config';
 import {
   AccountAvatar,
@@ -190,8 +191,8 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
     }
   };
   const toggleOffline = async () => {
-    global.forceOffline = !global.forceOffline;
-    await AsyncStorage.setItem('forceOffline', global.forceOffline ? '1' : '0');
+    await SettingsManager.setForceOffline(!global.forceOffline);
+
     await profileRefresh.current;
     await refresh();
   };
