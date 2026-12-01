@@ -43,6 +43,7 @@ import {Icon} from '../components/Icon';
 import {OfflineMessage} from '../components/OfflineMessage';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
@@ -89,16 +90,19 @@ function DashboardScreen({route, navigation}) {
   const [errortext, setErrortext] = useState('');
   const [data, setData] = useState(null);
 
+  // Stable, calls the current fetchData (the effects below are created once)
+  const fetchLatest = useLatestCallback(() => fetchData());
+
   useEffect(() => {
-    fetchData();
+    fetchLatest();
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
-      fetchData();
+      fetchLatest();
     });
     return () => {
       willFocusSubscription();
     };
-  }, []);
+  }, [navigation, fetchLatest]);
 
   const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
@@ -106,10 +110,10 @@ function DashboardScreen({route, navigation}) {
   // Fetch the data as soon as the connection is back
   useEffect(() => {
     if (isConnected && !wasConnected.current) {
-      fetchData();
+      fetchLatest();
     }
     wasConnected.current = isConnected;
-  }, [isConnected]);
+  }, [isConnected, fetchLatest]);
 
   const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {

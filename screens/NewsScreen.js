@@ -41,6 +41,7 @@ import {SegmentedControl} from '../components/SegmentedControl';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import {OfflineMessage} from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
 import {AlbumItem} from '../components/AlbumItem';
@@ -102,6 +103,12 @@ function NewsScreen({route, navigation}) {
     setCollectionGenre(route.params.collectionGenre);
   }
 
+  // Stable, and always use the current genre: the effects and listeners
+  // below are created once
+  const fetchNewsLatest = useLatestCallback(() => fetchNewsData());
+  const fetchUserNewsLatest = useLatestCallback(() => fetchUserNewsData());
+  const refreshLatest = useLatestCallback(() => refreshDataIfNeeded());
+
   useEffect(() => {
     navigation.setOptions({
       title:
@@ -112,12 +119,8 @@ function NewsScreen({route, navigation}) {
     });
 
     // Fetch the tendency news for current collection genre
-    fetchNewsData();
-  }, [collectionGenre]);
-
-  const toggle = () => {
-    setToggleElement(Date.now());
-  };
+    fetchNewsLatest();
+  }, [collectionGenre, navigation, fetchNewsLatest]);
 
   const refreshDataIfNeeded = () => {
     if (
@@ -142,22 +145,22 @@ function NewsScreen({route, navigation}) {
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
-      refreshDataIfNeeded();
-      toggle();
+      refreshLatest();
+      setToggleElement(Date.now());
     });
     return () => {
       willFocusSubscription();
     };
-  }, []);
+  }, [navigation, refreshLatest]);
 
   // Fetch the news as soon as the connection is back
   useEffect(() => {
     if (isConnected && !wasConnected.current) {
-      fetchUserNewsData();
-      fetchNewsData();
+      fetchUserNewsLatest();
+      fetchNewsLatest();
     }
     wasConnected.current = isConnected;
-  }, [isConnected]);
+  }, [isConnected, fetchUserNewsLatest, fetchNewsLatest]);
 
   const retryUserNewsLater = useRetryLater(() => fetchUserNewsData());
   const fetchUserNewsData = async () => {
@@ -279,15 +282,19 @@ function NewsScreen({route, navigation}) {
     Helpers.safeScrollToOffset(flatList, {offset, animated: false});
   };
 
-  const onScrollEvent = useCallback(event => {
-    if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
-      const curPos = event.nativeEvent.contentOffset.y;
-      setScrollPos(pos => {
-        pos.splice(newsMode, 1, curPos);
-        return pos;
-      });
-    }
-  });
+  const onScrollEvent = useCallback(
+    event => {
+      if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
+        const curPos = event.nativeEvent.contentOffset.y;
+        // Updated in place: scrolling must not render the screen again
+        setScrollPos(pos => {
+          pos.splice(newsMode, 1, curPos);
+          return pos;
+        });
+      }
+    },
+    [newsMode],
+  );
 
   const onSearchChanged = searchText => {
     setKeywords(searchText);

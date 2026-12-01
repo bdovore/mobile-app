@@ -44,6 +44,7 @@ import {OfflineMessage} from '../components/OfflineMessage';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import {AlbumItem} from '../components/AlbumItem';
 import {
   bdovored,
@@ -60,7 +61,6 @@ import SettingsManager from '../api/SettingsManager';
 
 let loadedAlbums = 0;
 let loadedSeries = 0;
-let collectionGenre = 0;
 let albums = [];
 let series = [];
 
@@ -99,7 +99,7 @@ function ToCompleteScreen({route, navigation}) {
   const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
-  collectionGenre = route.params.collectionGenre;
+  const collectionGenre = route.params.collectionGenre;
 
   const refreshDataIfNeeded = (force = false) => {
     if (CollectionManager.isCollectionEmpty()) {
@@ -131,6 +131,15 @@ function ToCompleteScreen({route, navigation}) {
     applySeriesFilters();
   };
 
+  // Stable, and always use the current state: the effects and listeners
+  // below are created once
+  const applyFiltersLatest = useLatestCallback(() => {
+    applyAlbumsFilters();
+    applySeriesFilters();
+  });
+  const refreshLatest = useLatestCallback(() => refreshDataIfNeeded());
+  const fetchLatest = useLatestCallback(() => fetchData());
+
   useEffect(() => {
     navigation.setOptions({
       title:
@@ -140,9 +149,8 @@ function ToCompleteScreen({route, navigation}) {
           : ''),
     });
 
-    applyAlbumsFilters();
-    applySeriesFilters();
-  }, [collectionGenre]);
+    applyFiltersLatest();
+  }, [collectionGenre, navigation, applyFiltersLatest]);
 
   const applyAlbumsFilters = () => {
     const genre = CollectionManager.CollectionGenres[collectionGenre][0];
@@ -174,21 +182,22 @@ function ToCompleteScreen({route, navigation}) {
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
-    const willFocusSubscription = navigation.addListener('focus', () => {
-      refreshDataIfNeeded();
-    });
+    const willFocusSubscription = navigation.addListener(
+      'focus',
+      refreshLatest,
+    );
     return () => {
       willFocusSubscription();
     };
-  }, []);
+  }, [navigation, refreshLatest]);
 
   // Fetch the missing albums as soon as the connection is back
   useEffect(() => {
     if (isConnected && !wasConnected.current) {
-      fetchData();
+      fetchLatest();
     }
     wasConnected.current = isConnected;
-  }, [isConnected]);
+  }, [isConnected, fetchLatest]);
 
   const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {

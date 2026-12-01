@@ -28,7 +28,6 @@
 
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
-  Dimensions,
   FlatList,
   Image,
   ScrollView,
@@ -36,6 +35,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import {CommonStyles} from '../styles/CommonStyles';
@@ -46,6 +46,7 @@ import {Icon} from '../components/Icon';
 import {OfflineMessage} from '../components/OfflineMessage';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import * as APIManager from '../api/APIManager';
@@ -58,18 +59,22 @@ function CommentsScreen({route, navigation}) {
   const [loading, setLoading] = useState(false);
   const flatList = useRef();
 
-  const windowWidth = Dimensions.get('window').width;
+  // Follows the rotations and the split view: one review per screen width
+  const {width: windowWidth} = useWindowDimensions();
 
   // Token used for the last successful download: when coming back to the screen
   // (e.g. from an album), the reviews are only downloaded again if the account
   // changed, so that the current review stays displayed.
   const fetchedToken = useRef(null);
 
+  // Stable, calls the current fetchData (the effects below are created once)
+  const fetchLatest = useLatestCallback(() => fetchData());
+
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
     const fetchIfNeeded = () => {
       if (fetchedToken.current !== (global.token ?? '')) {
-        fetchData();
+        fetchLatest();
       }
     };
     const willFocusSubscription = navigation.addListener(
@@ -83,7 +88,7 @@ function CommentsScreen({route, navigation}) {
     return () => {
       willFocusSubscription();
     };
-  }, []);
+  }, [navigation, fetchLatest]);
 
   const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
@@ -91,10 +96,10 @@ function CommentsScreen({route, navigation}) {
   // Fetch the data as soon as the connection is back
   useEffect(() => {
     if (isConnected && !wasConnected.current) {
-      fetchData();
+      fetchLatest();
     }
     wasConnected.current = isConnected;
-  }, [isConnected]);
+  }, [isConnected, fetchLatest]);
 
   const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {
@@ -146,7 +151,7 @@ function CommentsScreen({route, navigation}) {
   };
 
   const onBrowseToComment = index => {
-    let offset = index * Dimensions.get('window').width;
+    let offset = index * windowWidth;
     Helpers.safeScrollToOffset(flatList, {offset, animated: true});
   };
 
@@ -156,7 +161,7 @@ function CommentsScreen({route, navigation}) {
       offset: windowWidth * index,
       index,
     }),
-    [],
+    [windowWidth],
   );
 
   const theme = getMenuTheme();
@@ -254,8 +259,9 @@ function CommentsScreen({route, navigation}) {
     </TouchableOpacity>
   );
 
-  const keyExtractor = useCallback((item, index) =>
-    Helpers.isValid(item) ? item.DTE_POST : index,
+  const keyExtractor = useCallback(
+    (item, index) => (Helpers.isValid(item) ? item.DTE_POST : index),
+    [],
   );
 
   return (

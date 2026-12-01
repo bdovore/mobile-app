@@ -41,6 +41,7 @@ import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import {useProcessingFlags} from '../hooks/useProcessingFlags';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import {Icon} from '../components/Icon';
 import {MarkerButton} from './MarkerButton';
 import {
@@ -73,7 +74,8 @@ export function AlbumMarkers({
 
   const isAlbumInCollection = CollectionManager.isAlbumInCollection(album);
 
-  const refresh = () => {
+  // Stable, and uses the current props (the effect below runs once per album)
+  const refresh = useLatestCallback(() => {
     if (!item) {
       return;
     }
@@ -94,12 +96,12 @@ export function AlbumMarkers({
     }
 
     setAlbum(Helpers.toDict(alb));
-  };
+  });
 
   useEffect(() => {
     setInitAlbum(item);
     refresh();
-  }, [item]);
+  }, [item, refresh]);
 
   const onGotIt = async () => {
     if (!Helpers.checkConnection()) {

@@ -56,6 +56,7 @@ import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
@@ -140,13 +141,18 @@ function AlbumScreen({route, navigation}) {
     return savingBits & sBits[flag];
   };
 
-  useEffect(() => {
+  // Stable, calls the current functions (the effect below runs once per album)
+  const loadAlbum = useLatestCallback(() => {
     setIsAlbumInCollection(CollectionManager.isAlbumInCollection(album));
     getAlbumEditions();
     getAlbumIsExclude();
 
     onRefresh();
-  }, [album]);
+  });
+
+  useEffect(() => {
+    loadAlbum();
+  }, [album, loadAlbum]);
 
   const getAlbumEditions = () => {
     if (!editionsLoaded && global.isConnected) {
@@ -213,10 +219,6 @@ function AlbumScreen({route, navigation}) {
     setShowEditionsChooser(false);
     setEditionIndex(index);
     setAlbum(Helpers.toDict(albumEditionsData[index]));
-  };
-
-  const onSimilPress = item => {
-    navigation.push('Album', {item});
   };
 
   const onShowSerieScreen = () => {
@@ -369,7 +371,7 @@ function AlbumScreen({route, navigation}) {
     ({item, index}) => (
       <TouchableOpacity
         key={index}
-        onPress={() => onSimilPress(item)}
+        onPress={() => navigation.push('Album', {item})}
         title={item.TITRE_TOME}>
         <View style={{flexDirection: 'column', width: 110}}>
           <CoverImage item={item} category={1} />
@@ -382,7 +384,7 @@ function AlbumScreen({route, navigation}) {
         </View>
       </TouchableOpacity>
     ),
-    [],
+    [navigation],
   );
 
   const renderAuthorRows = () => {

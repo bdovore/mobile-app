@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useEffect, useState, useRef} from 'react';
+import React, {useCallback, useEffect, useState, useRef} from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -77,24 +77,17 @@ function BarcodeScanner({route, navigation}) {
 
   const device = useCameraDevice('back');
 
-  const getCameraPermissionStatus = async () => {
-    return await Promise.resolve(Camera.getCameraPermissionStatus());
-  };
-
-  const requestCameraPermission = async () => {
-    return await Promise.resolve(Camera.requestCameraPermission());
-  };
-
-  const syncCameraPermission = async (requestIfNeeded = false) => {
-    let status = await getCameraPermissionStatus();
+  // Stable: only uses the camera API and state setters
+  const syncCameraPermission = useCallback(async (requestIfNeeded = false) => {
+    let status = await Promise.resolve(Camera.getCameraPermissionStatus());
     if (status !== 'granted' && requestIfNeeded) {
-      status = await requestCameraPermission();
+      status = await Promise.resolve(Camera.requestCameraPermission());
       setPermissionRefused(status !== 'granted');
     }
     const granted = status === 'granted';
     setHasPermission(granted);
     return granted;
-  };
+  }, []);
 
   // ──────────────────────────────────────────────
   // FIX 2 - Permission : re-check à chaque focus
@@ -113,7 +106,7 @@ function BarcodeScanner({route, navigation}) {
     };
 
     checkPermission();
-  }, [isFocused]);
+  }, [isFocused, syncCameraPermission]);
 
   // ──────────────────────────────────────────────
   // FIX 2 bis - Re-check permission au retour foreground
@@ -126,7 +119,7 @@ function BarcodeScanner({route, navigation}) {
       }
     });
     return () => subscription.remove();
-  }, [isFocused]);
+  }, [isFocused, syncCameraPermission]);
 
   // ──────────────────────────────────────────────
   // FIX 1 - Activation caméra avec délai
@@ -151,7 +144,7 @@ function BarcodeScanner({route, navigation}) {
       isScanning.current = false;
     });
     return sub;
-  }, []);
+  }, [navigation]);
 
   const searchAndAddAlbumWithEAN = ean => {
     if (lastEan === ean) {

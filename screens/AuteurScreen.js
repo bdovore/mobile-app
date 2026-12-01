@@ -45,6 +45,7 @@ import {
   sectionItems,
   useAlbumPresentation,
 } from '../hooks/useAlbumPresentation';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {SectionHeader, SectionHeaderButton} from '../components/SectionHeader';
@@ -84,10 +85,14 @@ function AuteurScreen({route, navigation}) {
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
-  const toggle = () => {
+  // Stable, and refreshes the data from the current state: used by the focus
+  // listener and the memoized list rows
+  const toggle = useLatestCallback(() => {
     setToggleElement(Date.now());
     refreshData();
-  };
+  });
+  const refreshLatest = useLatestCallback(() => refreshDataIfNeeded());
+  const scrollToTopLatest = useLatestCallback(() => scrollToTop());
 
   const setAuthorPresentationMode = mode => {
     if (mode == 'series') {
@@ -146,20 +151,16 @@ function AuteurScreen({route, navigation}) {
   };
 
   useEffect(() => {
-    refreshDataIfNeeded();
+    refreshLatest();
     // Make sure data is refreshed when login/token changed
-    const willFocusSubscription = navigation.addListener('focus', () => {
-      toggleRef.current();
-    });
+    const willFocusSubscription = navigation.addListener('focus', toggle);
     return willFocusSubscription;
-  }, []);
+  }, [navigation, refreshLatest, toggle]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      scrollToTop();
-    }, 0);
+    const timer = setTimeout(scrollToTopLatest, 0);
     return () => clearTimeout(timer);
-  }, [displayMode, descendingDateSort]);
+  }, [displayMode, descendingDateSort, scrollToTopLatest]);
 
   const refreshDataIfNeeded = async () => {
     if (nbAlbums < 0) {
@@ -285,12 +286,8 @@ function AuteurScreen({route, navigation}) {
           refreshCallback={toggle}
         />
       ),
+    [navigation, toggle],
   );
-
-  // Latest toggle, so that memoized render callbacks never call a stale closure
-  // (toggle refreshes the data from the current state)
-  const toggleRef = useRef(toggle);
-  toggleRef.current = toggle;
 
   const renderGridAlbum = useCallback(
     ({item: row}) => (
@@ -303,16 +300,18 @@ function AuteurScreen({route, navigation}) {
             item={Helpers.toDict(album)}
             width={itemWidth}
             showEditionDate={true}
-            refreshCallback={() => toggleRef.current()}
+            refreshCallback={toggle}
           />
         )}
       />
     ),
-    [itemWidth, navigation],
+    [itemWidth, navigation, toggle],
   );
 
-  const keyExtractor = useCallback((item, index) =>
-    String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
+  const keyExtractor = useCallback(
+    (item, index) =>
+      String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
+    [],
   );
 
   const gridKeyExtractor = useCallback(

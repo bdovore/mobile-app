@@ -50,6 +50,7 @@ import {
   chunkSections,
   useAlbumPresentation,
 } from '../hooks/useAlbumPresentation';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
@@ -83,15 +84,12 @@ function SerieScreen({route, navigation}) {
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
-  const toggle = () => {
+  // Stable: used by the memoized list rows
+  const toggle = useCallback(() => {
     setToggleElement(Date.now());
-  };
+  }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      toggle();
-    }, []),
-  );
+  useFocusEffect(toggle);
 
   const refreshDataIfNeeded = (force = false) => {
     if (force) {
@@ -102,9 +100,12 @@ function SerieScreen({route, navigation}) {
     }
   };
 
+  // Stable, calls the current fetch (the effect below is created once per serie)
+  const refreshLatest = useLatestCallback(() => refreshDataIfNeeded(true));
+
   useEffect(() => {
-    refreshDataIfNeeded(true);
-  }, [serie]);
+    refreshLatest();
+  }, [serie, refreshLatest]);
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
@@ -117,7 +118,7 @@ function SerieScreen({route, navigation}) {
         .catch(() => {});
     });
     return willFocusSubscription;
-  }, []);
+  }, [navigation, toggle]);
 
   const fetchData = () => {
     setSerieAlbums([]);
@@ -266,12 +267,8 @@ function SerieScreen({route, navigation}) {
           refreshCallback={toggle}
         />
       ),
-    [],
+    [navigation, toggle],
   );
-
-  // Latest toggle, so that memoized render callbacks never call a stale closure
-  const toggleRef = useRef(toggle);
-  toggleRef.current = toggle;
 
   const renderGridAlbum = useCallback(
     ({item: row}) => (
@@ -287,12 +284,12 @@ function SerieScreen({route, navigation}) {
             width={itemWidth}
             dontShowSerieScreen={true}
             showExclude={true}
-            refreshCallback={() => toggleRef.current()}
+            refreshCallback={toggle}
           />
         )}
       />
     ),
-    [itemWidth, navigation],
+    [itemWidth, navigation, toggle],
   );
 
   const keyExtractor = useCallback(
@@ -327,12 +324,14 @@ function SerieScreen({route, navigation}) {
         data: section.data.filter(
           album =>
             Helpers.isValid(album) &&
-            (global.showExcludedAlbums ||
-              !CollectionManager.isAlbumExcluded(album)),
+            (showExcludedAlbums || !CollectionManager.isAlbumExcluded(album)),
         ),
       })),
       numColumns,
     );
+    // toggleElement is not read but bumped when an album flag changes: the
+    // excluded albums are read from the database
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serieAlbums, gridMode, numColumns, showExcludedAlbums, toggleElement]);
 
   const getItemLayout = sectionListGetItemLayout({

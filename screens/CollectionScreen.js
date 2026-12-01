@@ -39,6 +39,7 @@ import {format} from 'react-string-format';
 
 import {PresentationToggle} from '../components/PresentationToggle';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {
   albumGridDetailCount,
@@ -161,7 +162,6 @@ function CollectionScreen({route, navigation}) {
   const [showSortChooser, setShowSortChooser] = useState(false);
   const [sortMode, setSortMode] = useState(defaultSortMode); // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
   const [toggleElement, setToggleElement] = useState(0);
-  const applyFiltersRef = useRef();
   const flatList = useRef();
   const collectionRequest = useRef(0);
   const stateRefKeywords = useRef();
@@ -169,9 +169,16 @@ function CollectionScreen({route, navigation}) {
 
   const collectionGenre = route.params.collectionGenre;
 
-  const toggle = () => {
+  // Stable: used by the list rows
+  const toggle = useCallback(() => {
     setToggleElement(value => value + 1);
-  };
+  }, []);
+
+  // Stable, and always use the current state: the navigation listener and the
+  // collection fetch callbacks outlive the render that created them (with a
+  // stale state, the loading guard would let two syncs run at once)
+  const refreshLatest = useLatestCallback(() => refreshDataIfNeeded());
+  const applyFiltersLatest = useLatestCallback(() => applyFilters());
 
   const refreshDataIfNeeded = (force = false) => {
     if (
@@ -206,12 +213,12 @@ function CollectionScreen({route, navigation}) {
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
     const willFocusSubscription = navigation.addListener('focus', () => {
-      refreshDataIfNeeded();
-      applyFiltersRef.current();
+      refreshLatest();
+      applyFiltersLatest();
       toggle();
     });
     return willFocusSubscription;
-  }, []);
+  }, [navigation, refreshLatest, applyFiltersLatest, toggle]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -220,14 +227,15 @@ function CollectionScreen({route, navigation}) {
           ? 'Ma collection'
           : 'Mes ' + CollectionManager.CollectionGenres[collectionGenre][0],
     });
-    applyFilters();
+    applyFiltersLatest();
     setScrollPos([40, 40]);
-    scrollToTop();
-  }, [collectionGenre]);
+    Helpers.safeScrollToOffset(flatList, {offset: 40, animated: false});
+  }, [collectionGenre, navigation, applyFiltersLatest]);
 
   useEffect(() => {
-    applyFilters();
+    applyFiltersLatest();
   }, [
+    applyFiltersLatest,
     collectionType,
     filterMode,
     serieFilterMode,
@@ -328,9 +336,6 @@ function CollectionScreen({route, navigation}) {
     }
   };
 
-  // Long-lived navigation and fetch callbacks must use the current filter state.
-  applyFiltersRef.current = applyFilters;
-
   const fetchData = () => {
     if (!loading && global.isConnected) {
       setKeywords('');
@@ -373,12 +378,12 @@ function CollectionScreen({route, navigation}) {
       case 0:
         let nbTotalSeries = result.totalItems ?? result.items.length;
         setProgressRate(loadedItems / (nbTotalSeries ?? 1));
-        applyFiltersRef.current();
+        applyFiltersLatest();
         break;
       case 1:
         let nbTotalAlbums = result.totalItems ?? result.items.length;
         setProgressRate(loadedItems / (nbTotalAlbums ?? 1));
-        applyFiltersRef.current();
+        applyFiltersLatest();
         break;
       case 2:
         break;
@@ -437,10 +442,6 @@ function CollectionScreen({route, navigation}) {
     setKeywords(searchText);
   };
 
-  const scrollToTop = (offset = 40) => {
-    Helpers.safeScrollToOffset(flatList, {offset, animated: false});
-  };
-
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -468,7 +469,7 @@ function CollectionScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType],
+    [collectionType, navigation, toggle],
   );
 
   const renderGridItem = useCallback(
@@ -493,7 +494,7 @@ function CollectionScreen({route, navigation}) {
         />
       );
     },
-    [collectionType, navigation, itemWidth],
+    [collectionType, navigation, itemWidth, toggle],
   );
 
   const gridDetails =

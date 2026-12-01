@@ -45,6 +45,7 @@ import {RatingStars} from '../components/RatingStars';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 
 function MakeComment(album, comment, rate) {
   return {
@@ -74,7 +75,9 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
   const tome =
     (album.NUM_TOME > 0 ? 'T' + album.NUM_TOME + ' - ' : '') + album.TITRE_TOME;
 
-  useEffect(() => {
+  // Fills the form with the current rating of the user, each time the panel
+  // is shown (stable, uses the current album and comments)
+  const initForm = useLatestCallback(() => {
     let comment = '';
     let rate = 5;
     let hasExisting = false;
@@ -98,7 +101,11 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
     setRate(rate / 2);
     setHasExistingRating(hasExisting);
     setErrortext('');
-  }, [isVisible]);
+  });
+
+  useEffect(() => {
+    initForm();
+  }, [isVisible, initForm]);
 
   const onSaveComment = () => {
     setLoading('save');
