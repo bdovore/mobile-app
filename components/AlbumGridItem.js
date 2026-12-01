@@ -40,18 +40,9 @@ import {
   getCoverWidth,
 } from './CoverGridItem';
 import {GridColors} from './GridMarkers';
+import {getAlbumEditionDate, getAlbumNote, getAlbumStatusFlags, openAlbum} from './AlbumInfo';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
-
-// États d'un album de la collection, avec les icônes des marqueurs
-const AlbumStatusFlags = [
-  {field: 'FLG_LU', icon: 'book'},
-  {field: 'FLG_PRET', icon: 'handshake'},
-  {field: 'FLG_NUM', icon: 'devices'},
-  {field: 'FLG_CADEAU', icon: 'gift'},
-  {field: 'FLG_DEDICACE', icon: 'Custom/dedicace'},
-  {field: 'FLG_TETE', icon: 'FontAwesome/diamond'},
-];
 
 export function AlbumGridItem({
   navigation,
@@ -71,26 +62,22 @@ export function AlbumGridItem({
   const [markersVersion, setMarkersVersion] = useState(0);
   const sheetChanged = useRef(false);
 
-  const editionDate = item.DATE_PARUTION_EDITION ?? item.DTE_PARUTION;
   // Les albums à paraître ont leur date en rouge, comme en mode liste
-  const isUpcoming =
-    !!editionDate && editionDate > Helpers.getNowDateString().substring(0, 10);
+  const {date: editionDate, upcoming: isUpcoming} = getAlbumEditionDate(item);
 
-  // Note sur 10 affichée sur 5 ; la note de l'utilisateur prime et apparaît en rouge
-  const note = parseFloat(item.USER_NOTE || item.MOYENNE_NOTE_TOME) || 0;
+  // La note de l'utilisateur prime et apparaît en rouge
+  const {note, isUserNote} = getAlbumNote(item);
   const ratingBadge =
     note > 0 ? (
       <CoverGridBadge
         icon="star"
-        iconColor={item.USER_NOTE ? GridColors.wish : '#ffb020'}
+        iconColor={isUserNote ? GridColors.wish : '#ffb020'}
         color="white"
         text={(note / 2).toFixed(1)}
       />
     ) : null;
   // États de l'album dans la collection, à la place des marqueurs (max 3 icônes)
-  const statusFlags = showMarkers
-    ? []
-    : AlbumStatusFlags.filter(flag => item[flag.field] == 'O');
+  const statusFlags = showMarkers ? [] : getAlbumStatusFlags(item);
   const statusBadge =
     statusFlags.length > 0 ? (
       <CoverGridBadge>
@@ -109,8 +96,7 @@ export function AlbumGridItem({
       </CoverGridBadge>
     ) : null;
 
-  const onPress = () =>
-    navigation.push('Album', {item: Helpers.toDict(item), dontShowSerieScreen});
+  const onPress = () => openAlbum(navigation, item, dontShowSerieScreen);
 
   const openSheet = () => {
     setSheetMounted(true);

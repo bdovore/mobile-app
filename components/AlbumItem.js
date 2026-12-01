@@ -34,35 +34,20 @@ import { CommonStyles, AlbumImageHeight, AlbumImageWidth } from '../styles/Commo
 import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from './CoverImage';
 import { Icon } from './Icon';
+import { getAlbumEditionDate, getAlbumNote, getAlbumStatusFlags, openAlbum } from './AlbumInfo';
 import * as Helpers from '../api/Helpers';
 
 
-// États d'un album de la collection, avec les icônes des marqueurs
-const AlbumStatusFlags = [
-  { field: 'FLG_LU', icon: 'book', label: 'Lu' },
-  { field: 'FLG_PRET', icon: 'handshake', label: 'Prêté' },
-  { field: 'FLG_NUM', icon: 'devices', label: 'Édition numérique' },
-  { field: 'FLG_CADEAU', icon: 'gift', label: 'Cadeau' },
-  { field: 'FLG_DEDICACE', icon: 'Custom/dedicace', label: 'Dédicacé' },
-  { field: 'FLG_TETE', icon: 'FontAwesome/diamond', label: 'Édition originale' },
-];
-
 export function AlbumItem({ navigation, item, index, collectionMode, dontShowSerieScreen, showEditionDate = false, showExclude, showOwn = true, refreshCallback }) {
 
-  const onPressAlbum = () => {
-    navigation.push('Album', { item: Helpers.toDict(item), dontShowSerieScreen });
-  }
+  const onPressAlbum = () => openAlbum(navigation, item, dontShowSerieScreen);
 
   const theme = getMenuTheme();
-  // Notes sur 10 : affichées sur 5, la note de l'utilisateur prime sur la moyenne
-  const note = parseFloat(item.USER_NOTE || item.MOYENNE_NOTE_TOME) || 0;
-  const isUserNote = !!item.USER_NOTE;
+  const { note, isUserNote } = getAlbumNote(item);
 
   const renderDate = () => {
-    const albumDate = item.DATE_PARUTION_EDITION ?? item.DTE_PARUTION;
+    const { date: albumDate, upcoming } = getAlbumEditionDate(item);
     if (!albumDate) { return null; }
-    const now = Helpers.getNowDateString().substring(0, 10);
-    const upcoming = albumDate > now;
     if (!upcoming && !showEditionDate) { return null; }
     return (
       <View style={[styles.pill, { backgroundColor: upcoming ? theme.activeBg : theme.chip }]}>
@@ -74,7 +59,7 @@ export function AlbumItem({ navigation, item, index, collectionMode, dontShowSer
   }
 
   // États de l'album dans la collection (affichés à la place des marqueurs)
-  const statusFlags = collectionMode ? AlbumStatusFlags.filter(flag => item[flag.field] == 'O') : [];
+  const statusFlags = collectionMode ? getAlbumStatusFlags(item) : [];
   const serieName = (dontShowSerieScreen || !item.NOM_SERIE) ? null : item.NOM_SERIE;
 
   return (
