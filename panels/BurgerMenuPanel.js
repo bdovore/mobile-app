@@ -32,7 +32,7 @@ import Modal from 'react-native-modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 
-import { getMenuTheme } from '../styles/MenuTheme';
+import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
 import { Icon } from '../components/Icon';
 import AboutPanel from './AboutPanel';
 import SettingsPanel from './SettingsPanel';
@@ -106,7 +106,7 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
       hideModalContentWhileAnimating={true}
       style={styles.modal}
     >
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginBottom: TAB_BAR_HEIGHT + insets.bottom + 8 }]}>
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginBottom: TabBarHeight + insets.bottom + 8 }]}>
 
         {/* En-tête compte */}
         <Pressable
@@ -153,9 +153,6 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
 
     </Modal>);
 }
-
-// Hauteur par défaut de la barre d'onglets (react-navigation bottom-tabs)
-const TAB_BAR_HEIGHT = 49;
 
 const styles = StyleSheet.create({
   modal: {

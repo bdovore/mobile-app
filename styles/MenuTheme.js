@@ -51,3 +51,6 @@ export function getMenuTheme() {
     successBg: dark ? 'rgba(95,208,104,0.16)' : 'rgba(46,139,62,0.12)',
   };
 }
+
+// Hauteur du bandeau de navigation principal (hors zone de sécurité du bas)
+export const TabBarHeight = 60;

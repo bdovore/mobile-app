@@ -27,7 +27,8 @@
  */
 
 import React, { useState } from 'react';
-import { Alert, Platform, Share, TouchableOpacity, Text, View, useColorScheme } from 'react-native';
+import { Alert, Platform, Share, StyleSheet, TouchableOpacity, Text, View, useColorScheme } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
@@ -35,6 +36,7 @@ import { TouchableWithoutFeedback } from 'react-native-gesture-handler';
 
 import { bdovored, bdovorlightred, CommonStyles } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
+import { getMenuTheme, TabBarHeight } from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import AlbumScreenBase from '../screens/AlbumScreen';
@@ -547,7 +549,7 @@ function CoreTab() {
     //console.log("route: " + routeName);
     switch (routeName) {
       case 'Critiques':
-      case 'Stats':
+      case 'CollectionStat':
         return true;
       default:
         break;
@@ -562,11 +564,15 @@ function CoreTab() {
     setShowBurgerMenuPanel(true);
   }
 
-  const getIcon = (icon, params) => {
-    return (
-      <Icon name={icon} color={params.color} size={params.size} />
-    );
-  };
+  const theme = getMenuTheme();
+  const insets = useSafeAreaInsets();
+
+  // Tab icon: outlined when inactive, filled on a tinted pill when active
+  const getIcon = (icon, params, activeIcon = icon, active = params.focused) => (
+    <View style={[tabStyles.iconPill, active && { backgroundColor: theme.activeBg }]}>
+      <Icon name={active ? activeIcon : icon} color={active ? theme.accent : theme.muted} size={22} />
+    </View>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -575,13 +581,20 @@ function CoreTab() {
       screenOptions={{
         gestureEnabled: false,
         headerShown: false,
-        tabBarActiveTintColor: global.isDarkMode ? bdovorlightred : bdovored,
-        tabBarStyle: [
-          {
-            display: "flex"
-          },
-          null
-        ]
+        tabBarActiveTintColor: theme.accent,
+        tabBarInactiveTintColor: theme.muted,
+        tabBarLabel: ({ focused, color, children }) =>
+          <Text numberOfLines={1} style={[tabStyles.label, { color, fontWeight: focused ? '600' : '500' }]}>{children}</Text>,
+        tabBarItemStyle: tabStyles.item,
+        tabBarStyle: {
+          display: 'flex',
+          height: TabBarHeight + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 6,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.separator,
+          elevation: 0,
+        },
       }}
       animationEnabled={true}
     >
@@ -591,7 +604,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('Ionicons/home-outline', p);
+              return getIcon('Ionicons/home-outline', p, 'Ionicons/home');
             }
           }}
         />
@@ -601,7 +614,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('Ionicons/heart-outline', p);
+              return getIcon('Ionicons/heart-outline', p, 'Ionicons/heart');
             }
           }}
         />
@@ -610,8 +623,9 @@ function CoreTab() {
           component={ToCompleteScreens}
           options={{
             headerShown: false,
+            title: 'À compléter',
             tabBarIcon: (p) => {
-              return getIcon('SimpleLineIcons/puzzle', p);
+              return getIcon('puzzle-outline', p, 'puzzle');
             }
           }}
         />
@@ -621,7 +635,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('Ionicons/megaphone-outline', p);//'fiber-new'
+              return getIcon('Ionicons/megaphone-outline', p, 'Ionicons/megaphone');
             }
           }}
         />
@@ -631,7 +645,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: (p) => {
-              return getIcon('MaterialIcons/search', p);
+              return getIcon('Ionicons/search-outline', p, 'Ionicons/search');
             }
           }}
         />
@@ -644,19 +658,13 @@ function CoreTab() {
           options={{
             tabBarButton: props => <TouchableOpacity {...props}
               onLongPress={onToggleBurgerMenuPanel}
-              onPress={onToggleBurgerMenuPanel}
-              style={{
-                color: isMoreItemEnabled() ? (global.isDarkMode ? bdovorlightred : bdovored) : 'gray', width: 40
-              }} />,
-            tabBarLabel: props => <Text style={{
-              fontSize: 10,
-              textAlign: 'center',
-              backgroundColor: 'transparent',
-              color: isMoreItemEnabled() ? (global.isDarkMode ? bdovorlightred : bdovored) : 'gray'
-            }}>Plus</Text>,
+              onPress={onToggleBurgerMenuPanel} />,
+            tabBarLabel: () => <Text style={[tabStyles.label, {
+              color: isMoreItemEnabled() ? theme.accent : theme.muted,
+              fontWeight: isMoreItemEnabled() ? '600' : '500',
+            }]}>Plus</Text>,
             tabBarIcon: (p) => {
-              if (isMoreItemEnabled()) p.color = global.isDarkMode ? bdovorlightred : bdovored;
-              return getIcon('MaterialIcons/more-vert', p);
+              return getIcon('dots-horizontal-circle-outline', p, 'dots-horizontal-circle', isMoreItemEnabled());
             }
           }}
         />
@@ -692,6 +700,24 @@ function CoreTab() {
     </View>
   );
 }
+
+const tabStyles = StyleSheet.create({
+  item: {
+    paddingVertical: 0,
+  },
+  iconPill: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+});
 
 const RootStack = createStackNavigator();
 
