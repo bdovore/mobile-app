@@ -445,43 +445,6 @@ export let CommonStyles = EStyleSheet.create({
     width: 40,
   },
 
-   // Burger menu
-  burgerModalStyle: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    marginBottom: 0,
-    backgroundColor: 'transparent'
-  },
-
-  burgerItemStyle: {
-    flexDirection: 'row',
-    flex: 1,
-    marginVertical: 5,
-    paddingHorizontal: 15,
-    marginHorizontal: 0,
-    justifyContent: 'space-between',
-    backgroundColor: '$bg',
-  },
-
-  burgerTitleStyle: {
-    marginLeft: 15,
-    color: 'grey',
-    textAlignVertical: 'center'
-  },
-
-  burgerScrollViewStyle: {
-    backgroundColor: '$bg',
-    position: 'absolute',
-    paddingVertical: 15,
-    bottom: 55,
-    right: -15,
-    flex: 1,
-    flexDirection: 'column-reverse',
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'gray',
-    borderRadius: 5
-  },
-
   //***************
   // Search styles
   searchContainerStyle: {

@@ -26,16 +26,16 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React,  { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Modal from 'react-native-modal';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 
-import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
+import { bdovored, bdovorlightred } from '../styles/CommonStyles';
 import { Icon } from '../components/Icon';
 import AboutPanel from './AboutPanel';
 import SettingsPanel from './SettingsPanel';
-import * as Helpers from '../api/Helpers';
 
 
 function BurgerMenuPanel({ isVisible, visibleSetter }) {
@@ -44,79 +44,213 @@ function BurgerMenuPanel({ isVisible, visibleSetter }) {
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const route = useRoute();
   const routeName = getFocusedRouteNameFromRoute(route) ?? '';
 
-  const onAboutPress = () => {
-    setShowAboutPanel(true);
-  }
+  const dark = !!global.isDarkMode;
+  const accent = dark ? bdovorlightred : bdovored;
+  const theme = {
+    card: dark ? '#242424' : '#ffffff',
+    border: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+    text: dark ? '#f2f2f2' : '#1c1c1c',
+    muted: dark ? '#9a9a9a' : '#7a7a7a',
+    chip: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.045)',
+    pressed: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+    activeBg: dark ? 'rgba(233,1,1,0.14)' : 'rgba(153,0,0,0.08)',
+    activeChip: dark ? 'rgba(233,1,1,0.22)' : 'rgba(153,0,0,0.14)',
+  };
 
-  const onSettingsPress = () => {
-    setShowSettingsPanel(true);
-  }
+  const isLogged = typeof global.login == 'string' && global.login.trim().length > 0;
 
-  const Item = ({icon, title, callback}) =>
-    <TouchableOpacity style={CommonStyles.burgerItemStyle}
-      onPress={callback}>
-      <Icon name={icon} size={25} color={routeName == title ? (global.isDarkMode ? bdovorlightred : bdovored) : 'grey'} />
-      <Text style={[CommonStyles.defaultText, CommonStyles.smallerText, CommonStyles.burgerTitleStyle, { color: routeName == title ? (global.isDarkMode ? bdovorlightred : bdovored) : 'grey'}]}>{title}</Text>
-      <View style={{ flex: 1 }}></View>
-    </TouchableOpacity>;
+  const close = () => visibleSetter(false);
 
   const navigate = (screen) => {
     navigation.navigate(screen);
-    visibleSetter(false);
+    close();
   }
+
+  const Item = ({ icon, title, subtitle, screen, callback }) => {
+    const active = !!screen && routeName == screen;
+    return (
+      <Pressable
+        onPress={callback ?? (() => navigate(screen))}
+        android_ripple={{ color: theme.pressed }}
+        style={({ pressed }) => [
+          styles.item,
+          active && { backgroundColor: theme.activeBg },
+          pressed && !active && { backgroundColor: theme.pressed },
+        ]}>
+        <View style={[styles.iconChip, { backgroundColor: active ? theme.activeChip : theme.chip }]}>
+          <Icon name={icon} size={20} color={active ? accent : theme.text} />
+        </View>
+        <View style={styles.itemTextContainer}>
+          <Text style={[styles.itemTitle, { color: active ? accent : theme.text }]} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={[styles.itemSubtitle, { color: theme.muted }]} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+        <Icon name='chevron-right' size={18} color={active ? accent : theme.muted} />
+      </Pressable>);
+  };
+
+  const Section = ({ title, children }) =>
+    <View style={styles.section}>
+      <Text style={[styles.sectionTitle, { color: theme.muted }]}>{title}</Text>
+      {children}
+    </View>;
 
   return (
     <Modal
-      animationType='slide'
       coverScreen={false}
-      backdropOpacity={0}
-      transparent={true}
       isVisible={isVisible}
-      onBackdropPress={() => visibleSetter(false)}
-      onRequestClose={() => visibleSetter(false)}
-      onSwipeComplete={() => visibleSetter(false)}
-      swipeDirection={['down', 'right']}
-      useNativeDriver={false}
-      propagateSwipe={true}
-      style={CommonStyles.burgerModalStyle}
+      animationIn='fadeInUp'
+      animationOut='fadeOutDown'
+      animationInTiming={220}
+      animationOutTiming={180}
+      backdropOpacity={0.35}
+      backdropTransitionOutTiming={0}
+      onBackdropPress={close}
+      onRequestClose={close}
+      onSwipeComplete={close}
+      swipeDirection={['down']}
+      useNativeDriver={true}
+      hideModalContentWhileAnimating={true}
+      style={styles.modal}
     >
-      <ScrollView style={CommonStyles.burgerScrollViewStyle}>
-        <View style={[CommonStyles.modalViewStyle, { borderWidth: 0, marginTop: 0, marginBottom: 0 }]}>
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginBottom: TAB_BAR_HEIGHT + insets.bottom + 8 }]}>
 
-          <Item icon='account-circle-outline' title='Compte' callback={() => navigate('Login')} />
+        {/* En-tête compte */}
+        <Pressable
+          onPress={() => navigate('Login')}
+          style={({ pressed }) => [styles.accountHeader, { backgroundColor: routeName == 'Login' ? theme.activeBg : theme.chip }, pressed && { opacity: 0.7 }]}>
+          <View style={[styles.avatar, { backgroundColor: accent }]}>
+            {isLogged
+              ? <Text style={styles.avatarText}>{global.login.trim().charAt(0).toUpperCase()}</Text>
+              : <Icon name='account-outline' size={22} color='white' />}
+          </View>
+          <View style={styles.itemTextContainer}>
+            <Text style={[styles.accountName, { color: theme.text }]} numberOfLines={1}>
+              {isLogged ? global.login : 'Se connecter'}
+            </Text>
+            <Text style={[styles.itemSubtitle, { color: theme.muted }]} numberOfLines={1}>
+              {isLogged ? 'Gérer mon compte' : 'Synchronisez votre collection'}
+            </Text>
+          </View>
+          <Icon name='chevron-right' size={18} color={theme.muted} />
+        </Pressable>
 
-          {Helpers.renderSeparator({width: '100%'})}
+        <Section title='MA COLLECTION'>
+          <Item icon='chart-bar' title='Statistiques' screen='CollectionStat' />
+          <Item icon='FontAwesome/comments-o' title='Critiques' screen='Critiques' />
+          <Item icon='barcode-scan' title='Scan code-barre' screen='BarcodeScanner' />
+        </Section>
 
-          <Item icon='FontAwesome/comments-o' title='Critiques' callback={() => navigate('Critiques')} />
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
-          {/*<Item icon='chart-line' title='Stats' callback={() => navigate('Stats')} />*/}
+        <Section title='APPLICATION'>
+          <Item icon='cog-outline' title='Paramètres' callback={() => setShowSettingsPanel(true)} />
+          <Item icon='information-outline' title='À propos' callback={() => setShowAboutPanel(true)} />
+        </Section>
 
-          <Item icon='barcode-scan' title='Scan code-barre' callback={() => navigate('BarcodeScanner')} />
+      </View>
 
-          {Helpers.renderSeparator({ width: '100%' })}
-          <Item icon='chart-bar' title='Statistiques' callback={() => navigate('CollectionStat')} />
+      <SettingsPanel navigation={navigation}
+        isVisible={showSettingsPanel}
+        visibleSetter={(visible) => { if (!visible) { close(); } setShowSettingsPanel(visible); }} />
 
-          {Helpers.renderSeparator({ width: '100%' })}
+      <AboutPanel navigation={navigation}
+        isVisible={showAboutPanel}
+        visibleSetter={(visible) => { if (!visible) { close(); } setShowAboutPanel(visible); }} />
 
-          <Item icon='cog-outline' title='Paramètres' callback={onSettingsPress} />
-
-          <Item icon='information-outline' title='A propos...' callback={onAboutPress} />
-
-        </View>
-
-        <SettingsPanel navigation={navigation}
-          isVisible={showSettingsPanel}
-          visibleSetter={(visible) => { if (!visible) { visibleSetter(false); } setShowSettingsPanel(visible); }} />
-
-        <AboutPanel navigation={navigation}
-          isVisible={showAboutPanel}
-          visibleSetter={(visible) => { if (!visible) { visibleSetter(false); } setShowAboutPanel(visible); }} />
-
-      </ScrollView>
     </Modal>);
 }
+
+// Hauteur par défaut de la barre d'onglets (react-navigation bottom-tabs)
+const TAB_BAR_HEIGHT = 49;
+
+const styles = StyleSheet.create({
+  modal: {
+    margin: 0,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+  },
+  card: {
+    width: 290,
+    maxWidth: '92%',
+    marginRight: 10,
+    padding: 8,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 16,
+  },
+  accountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 4,
+  },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  accountName: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  section: {
+    paddingTop: 8,
+  },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    marginLeft: 12,
+    marginBottom: 4,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  iconChip: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemTextContainer: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  itemSubtitle: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
+    marginTop: 8,
+  },
+});
 
 export default BurgerMenuPanel;
