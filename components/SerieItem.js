@@ -27,10 +27,12 @@
  */
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { CommonStyles, AlbumImageWidth } from '../styles/CommonStyles';
+import { AlbumImageHeight, AlbumImageWidth } from '../styles/CommonStyles';
 import { CoverImage } from './CoverImage';
+import { Icon } from './Icon';
+import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverGridItem, CoverGridDetail } from './CoverGridItem';
 import { serieGridDetailCount } from './GridLayout';
 import { RatingStars } from './RatingStars';
@@ -81,39 +83,126 @@ export function SerieItem({ navigation, item, index, collectionMode, showExclude
     );
   }
 
+  const theme = getMenuTheme();
+  const nbAlbums = item.NB_ALBUM > 0 ? item.NB_ALBUM : 0;
+  const progress = nbAlbums > 0 ? Math.min(1, nbUserAlbums / nbAlbums) : 0;
+  const isComplete = nbAlbums > 0 && nbUserAlbums >= nbAlbums;
+  // Avec la note, le titre tient sur une ligne pour que la ligne garde la hauteur de la couverture
+  const showRating = !collectionMode && !!item.NOTE_SERIE;
+
   return (
     <TouchableOpacity key={index} onPress={() => onPressSerie(navigation, item)}>
       <View style={{ flexDirection: 'row' }}>
         <View style={{ width: AlbumImageWidth, alignItems: 'center'}}>
           <CoverImage item={item} category={0} />
         </View>
-        <View style={CommonStyles.itemTextContent} >
-          <Text style={[CommonStyles.largerText, CommonStyles.itemTitleText]} numberOfLines={1} textBreakStrategy='balanced'>
+        <View style={[styles.content, { height: AlbumImageHeight - 16 }]}>
+          <Text style={[styles.title, { color: theme.text }]} numberOfLines={showRating ? 1 : 2} textBreakStrategy='balanced'>
             {item.NOM_SERIE}
           </Text>
 
-          {(!collectionMode && item.NOTE_SERIE) ? <RatingStars note={item.NOTE_SERIE} /> : null}
+          {showRating ? <RatingStars note={item.NOTE_SERIE} style={styles.rating} /> : null}
 
-          {(item.LIB_FLG_FINI_SERIE) ?
-            <Text style={[CommonStyles.largerText, CommonStyles.itemText, { marginTop: 10 }]}>
-              {item.LIB_FLG_FINI_SERIE}{item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' - ' + item.NB_TOME + ' tomes' : ''}
-            </Text> : null}
+          <View style={styles.tags}>
+            {item.LIB_FLG_FINI_SERIE ?
+              <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
+                {item.LIB_FLG_FINI_SERIE}{item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + item.NB_TOME + ' tomes' : ''}
+              </Text> : null}
+            {item.nb_album ?
+              <Text style={[styles.tag, styles.tagStrong, { backgroundColor: theme.activeBg, color: theme.accent }]}>
+                {Helpers.pluralWord(item.nb_album, 'album') + ' ' + Helpers.pluralize(item.nb_album, 'manquant')}
+              </Text> : null}
+          </View>
 
-          {(nbUserAlbums > 0 && item.NB_ALBUM > 0) ? (
-            <Text style={[CommonStyles.itemTextWidth, CommonStyles.itemText, { marginTop: 15 }]}>
-              {Helpers.pluralWord(nbUserAlbums, 'album')} sur {item.NB_ALBUM} dans la base {'\n'}
-            </Text>) : null}
-
-          {(item.nb_album) ?
-            <Text style={[CommonStyles.largerText, CommonStyles.itemText, { marginTop: 10 }]}>
-              {Helpers.pluralWord(item.nb_album, 'album') + ' ' + Helpers.pluralize(item.nb_album, 'manquant')}
-            </Text> : null}
+          {(nbUserAlbums > 0 && nbAlbums > 0) ?
+            <View style={[styles.progress, showExclude && styles.progressWithMarker]}>
+              <View style={styles.progressLabel}>
+                <Icon name='bookshelf' size={14} color={isComplete ? theme.success : theme.muted} />
+                <Text style={[styles.progressText, { color: theme.muted }]}>
+                  <Text style={[styles.progressCount, { color: isComplete ? theme.success : theme.text }]}>{nbUserAlbums} / {nbAlbums}</Text>
+                  {' '}{Helpers.pluralize(nbAlbums, 'album')} dans la base
+                </Text>
+              </View>
+              <View style={[styles.progressTrack, { backgroundColor: theme.chip }]}>
+                <View style={[styles.progressFill, { width: `${Math.max(progress * 100, 3)}%`, backgroundColor: theme.success }]} />
+              </View>
+            </View> : null}
 
           {showExclude ?
-            <SerieMarkers item={item} style={CommonStyles.markersViewStyle} reduceMode={true} showExclude={showExclude} />
+            <SerieMarkers item={item} style={styles.markers} reduceMode={true} showExclude={showExclude} />
             : null}
         </View>
       </View>
     </TouchableOpacity >
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    flex: 1,
+    overflow: 'hidden',
+    marginLeft: 12,
+    marginRight: 10,
+    marginVertical: 8,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  rating: {
+    marginTop: 4,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 8,
+  },
+  tag: {
+    fontSize: 12,
+    fontWeight: '500',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  tagStrong: {
+    fontWeight: '700',
+  },
+  progress: {
+    marginTop: 10,
+    marginRight: 16,
+  },
+  progressWithMarker: {
+    marginRight: 64, // laisse la place au marqueur Ignorer
+  },
+  progressLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  progressText: {
+    fontSize: 12,
+    marginLeft: 5,
+    flexShrink: 1,
+  },
+  progressCount: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  progressTrack: {
+    height: 5,
+    borderRadius: 3,
+    marginTop: 5,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  markers: {
+    position: 'absolute',
+    bottom: -8,
+    right: -6,
+  },
+});
