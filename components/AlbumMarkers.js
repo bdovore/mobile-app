@@ -312,16 +312,19 @@ export function AlbumMarkers({ item, style, reduceMode = true, retractableButton
     const exclude = !CollectionManager.isAlbumExcluded(album);
     setProcessingBit('excluded', true);
     const callback = (result) => {
-      if (!result.error) {
-        global.db.write(() => {
-          initAlbum.IS_EXCLU = exclude ? 1 : 0;
-          album.IS_EXCLU = exclude ? 1 : 0;
-        });
-        CollectionManager.setAlbumExcludedFlag(album, exclude);
-        setIsExcluded(exclude);
-        refreshCallback();
-        setProcessingBit('excluded', false);
+      // The button stops spinning whatever the result
+      setProcessingBit('excluded', false);
+      if (result.error) {
+        Helpers.showToast(true, "Impossible de modifier l'album.", result.error);
+        return;
       }
+      global.db.write(() => {
+        initAlbum.IS_EXCLU = exclude ? 1 : 0;
+        album.IS_EXCLU = exclude ? 1 : 0;
+      });
+      CollectionManager.setAlbumExcludedFlag(album, exclude);
+      setIsExcluded(exclude);
+      refreshCallback();
     };
     if (exclude) {
       APIManager.excludeAlbum(album, callback);

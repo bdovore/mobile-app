@@ -116,21 +116,24 @@ export function SerieMarkers({ item, serieAlbums, style, showExclude, gridMode =
     const exclude = !(serie.IS_EXCLU == 1);
     setProcessingBit('excluding', true);
     const callback = (result) => {
-      if (!result.error) {
-        global.db.write(() => {
-          serie.IS_EXCLU = exclude ? 1 : 0;
-        });
-        setIsExcluded(exclude == 1);
-        refreshCallback();
-        setProcessingBit('excluding', false);
+      // The button stops spinning whatever the result, and the serie is only
+      // marked as excluded once the server has accepted it
+      setProcessingBit('excluding', false);
+      if (result.error) {
+        Helpers.showToast(true, 'Impossible de modifier la série.', result.error);
+        return;
       }
+      global.db.write(() => {
+        serie.IS_EXCLU = exclude ? 1 : 0;
+      });
+      CollectionManager.setSerieExcludeFlag(serie, exclude);
+      setIsExcluded(exclude == 1);
+      refreshCallback();
     };
     if (exclude) {
       APIManager.excludeSerie(serie, callback);
-      CollectionManager.setSerieExcludeFlag(serie, true);
     } else {
       APIManager.includeSerie(serie, callback);
-      CollectionManager.setSerieExcludeFlag(serie, false);
     }
   }
 
