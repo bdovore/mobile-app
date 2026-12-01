@@ -150,11 +150,22 @@ export function saveTimestamp() {
 }
 
 
+// Returns the timestamp of a 'YYYY-MM-DD[ HH:MM:SS]' date field, or NaN if missing/invalid
+function getDateFieldTime(item, field) {
+  const value = item ? item[field] : null;
+  if (!value || typeof value !== 'string') return NaN;
+  return new Date(value.length > 10 ? value.replaceAt(10, 'T') : value).getTime();
+}
+
+// Sorts by descending date; items without a valid date are put at the end
 export function sortByDate(data, field = 'DATE_AJOUT') {
   data.sort(function (item1, item2) {
-    if (!item1 || !item1[field]) return item2;
-    if (!item2 || !item2[field]) return item1;
-    return new Date(item2[field].replaceAt(10, 'T')) - new Date(item1[field].replaceAt(10, 'T'));
+    const time1 = getDateFieldTime(item1, field);
+    const time2 = getDateFieldTime(item2, field);
+    const valid1 = !isNaN(time1);
+    const valid2 = !isNaN(time2);
+    if (!valid1 || !valid2) return (valid1 ? 0 : 1) - (valid2 ? 0 : 1);
+    return time2 - time1;
   });
   return data;
 }

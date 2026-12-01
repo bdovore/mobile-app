@@ -54,13 +54,27 @@ const defaultSortMode = 1;
 const sortModes = {
   0: 'Tri par série',
   1: 'Tri par date d\'ajout',
-  2: 'Tri par note'
+  2: 'Tri par note',
+  3: 'Tri par date d\'achat',
+}
+
+// Order of the sort modes in the sort chooser
+const sortModesOrder = [0, 2, 1, 3];
+
+const sortAlbums = (albums, mode) => {
+  switch (parseInt(mode)) {
+    case 1: return Helpers.sliceSortByDate(albums);
+    case 2: return Helpers.sliceSortByUserRating(albums);
+    case 3: return Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
+    default: return null;
+  }
 }
 
 const sortIcons = {
   0: 'sort-alphabetical-ascending',
   1: 'calendar-clock',
   2: 'star-outline',
+  3: 'cart-outline',
 }
 
 const serieFilterModes = {
@@ -119,7 +133,7 @@ function CollectionScreen({ route, navigation }) {
   const [showFilterChooser, setShowFilterChooser] = useState(false);
   const [showSerieFilterChooser, setShowSerieFilterChooser] = useState(false);
   const [showSortChooser, setShowSortChooser] = useState(false);
-  const [sortMode, setSortMode] = useState(defaultSortMode);  // 0: Default, 1: Sort by date
+  const [sortMode, setSortMode] = useState(defaultSortMode);  // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
   const [toggleElement, setToggleElement] = useState(0);
   const applyFiltersRef = useRef();
   const flatList = useRef();
@@ -222,10 +236,10 @@ function CollectionScreen({ route, navigation }) {
 
   const applyFilters = () => {
     if (stateRefKeywords.current == '' && collectionGenre == 0 && filterMode == 0) {
-      setFilteredAlbums(sortMode == 1 ? Helpers.sliceSortByDate(CollectionManager.getAlbums()) : (sortMode == 2 ? Helpers.sliceSortByUserRating(CollectionManager.getAlbums()) : null));
+      setFilteredAlbums(sortAlbums(CollectionManager.getAlbums(), sortMode));
     } else {
       const filteredAlbums = filterCollection(CollectionManager.getAlbums(collectionGenre), 1);
-      setFilteredAlbums(sortMode == 1 ? Helpers.sliceSortByDate(filteredAlbums) : (sortMode == 2 ? Helpers.sliceSortByUserRating(filteredAlbums) : filteredAlbums));
+      setFilteredAlbums(sortAlbums(filteredAlbums, sortMode) ?? filteredAlbums);
     }
 
     if (stateRefKeywords.current == '' && collectionGenre == 0 && serieFilterMode == 0) {
@@ -498,7 +512,7 @@ function CollectionScreen({ route, navigation }) {
         isVisible={showSortChooser}
         visibleSetter={setShowSortChooser}
         title='Trier'
-        options={Object.entries(sortModes).map(([mode, title]) => ({ key: mode, label: title, icon: sortIcons[mode] }))}
+        options={sortModesOrder.map((mode) => ({ key: String(mode), label: sortModes[mode], icon: sortIcons[mode] }))}
         selectedKey={sortMode}
         onSelect={(mode) => { setSortMode(mode); setShowSortChooser(false); }} />
     </View>

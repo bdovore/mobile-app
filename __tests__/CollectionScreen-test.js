@@ -54,7 +54,7 @@ jest.mock('../api/Helpers', () => ({
     global[name] = value;
   },
   lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
-  sliceSortByDate: items => [...items].reverse(),
+  sliceSortByDate: jest.fn(items => [...items].reverse()),
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
@@ -178,6 +178,17 @@ it('preserves search and album sort on focus', () => {
   expect(data()).toEqual([albums[0]]);
   act(() => screen.root.findByType(SearchField).props.onChangeText(''));
   expect(data()).toEqual(albums);
+});
+
+it('sorts albums by purchase date and keeps it on focus', () => {
+  const Helpers = require('../api/Helpers');
+  showAlbums();
+  Helpers.sliceSortByDate.mockClear();
+  selectFilter(2, 3);
+  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(albums, 'DATE_ACHAT');
+  expect(data()).toEqual([albums[1], albums[0]]);
+  act(() => focus());
+  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(albums, 'DATE_ACHAT');
 });
 
 it('reapplies filters when a row requests a refresh', () => {

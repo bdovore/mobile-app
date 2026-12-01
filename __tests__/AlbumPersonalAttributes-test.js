@@ -333,3 +333,28 @@ const TEST_PASSWD = 'reacttest';
     }
   });
 });
+
+describe('sort by purchase date', () => {
+  it('sorts by descending date and puts albums without date last', () => {
+    const albums = [
+      {ID: 1, DATE_ACHAT: '2021-03-10'},
+      {ID: 2, DATE_ACHAT: ''},
+      {ID: 3, DATE_ACHAT: '2023-06-01 00:00:00'},
+      {ID: 4},
+      {ID: 5, DATE_ACHAT: '2022-01-15'},
+    ];
+    const sorted = Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
+    expect(sorted.slice(0, 3).map(a => a.ID)).toEqual([3, 5, 1]);
+    expect(sorted.slice(3).map(a => a.ID).sort()).toEqual([2, 4]);
+    // The original array is left untouched
+    expect(albums.map(a => a.ID)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('still sorts by added date by default', () => {
+    const albums = [
+      {ID: 1, DATE_AJOUT: '2020-01-01 10:00:00'},
+      {ID: 2, DATE_AJOUT: '2020-01-01 12:00:00'},
+    ];
+    expect(Helpers.sliceSortByDate(albums).map(a => a.ID)).toEqual([2, 1]);
+  });
+});
