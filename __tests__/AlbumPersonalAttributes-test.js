@@ -54,8 +54,8 @@ describe('authors by role', () => {
       copseudo: 'Indéterminé', ID_COLOR: 3, coapseudo: '<N/A>',
     };
     expect(Helpers.getAlbumAuthorsByRole(album)).toEqual([
-      {label: 'Scénario', authors: [{name: 'Pécau, Jean-Pierre', id: 1}]},
-      {label: 'Dessin', authors: [{name: 'Gibelin, Christophe', id: 2}]},
+      {label: 'Scénario', roles: ['scenario'], authors: [{name: 'Pécau, Jean-Pierre', id: 1}]},
+      {label: 'Dessin', roles: ['dessin'], authors: [{name: 'Gibelin, Christophe', id: 2}]},
       // 'Indéterminé' colorist: no 'Couleurs' row
     ]);
     expect(Helpers.isPlaceholderAuthor('Indéterminé')).toBe(true);
@@ -69,10 +69,10 @@ describe('authors by role', () => {
       copseudo: '<n&b>', ID_COLOR: 0,
     };
     expect(Helpers.getAlbumAuthorsByRole(album)).toEqual([
-      {label: 'Scénario & dessin', authors: [{name: 'Hergé', id: 1}]},
+      {label: 'Scénario & dessin', roles: ['scenario', 'dessin'], authors: [{name: 'Hergé', id: 1}]},
     ]);
     expect(Helpers.getAlbumAuthorsByRole({...album, copseudo: 'Hergé', ID_COLOR: 1})).toEqual([
-      {label: 'Scénario, dessin & couleurs', authors: [{name: 'Hergé', id: 1}]},
+      {label: 'Scénario, dessin & couleurs', roles: ['scenario', 'dessin', 'couleurs'], authors: [{name: 'Hergé', id: 1}]},
     ]);
   });
 });

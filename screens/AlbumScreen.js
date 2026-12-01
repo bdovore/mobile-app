@@ -54,14 +54,37 @@ const sBits = {
   'price' : 16,
 };
 
-// One line of the "Infos Album" section: grey label on the left, value on the right
-function InfoRow({ label, children, last = false }) {
+// Icons of the author role badges of the "Infos Album" section
+const AUTHOR_ROLE_ICONS = {
+  'scenario': 'notebook-edit-outline',
+  'dessin': 'draw',
+  'couleurs': 'palette-outline',
+};
+
+// Rounded badge with the icon(s) and the name of an author role
+function RoleBadge({ label, roles }) {
   return (
-    <View style={[CommonStyles.albumInfoRow, last ? { borderBottomWidth: 0 } : null]}>
-      <Text style={CommonStyles.albumInfoLabel}>{label}</Text>
-      <View style={{ flex: 1 }}>
-        {typeof children == 'string' ? <Text style={CommonStyles.albumInfoValue}>{children}</Text> : children}
-      </View>
+    <View style={CommonStyles.albumRoleBadge}>
+      {roles.map(role => <Icon key={role} name={AUTHOR_ROLE_ICONS[role]} size={13} color={CommonStyles.albumRoleBadgeText.color} />)}
+      <Text style={CommonStyles.albumRoleBadgeText}>{label}</Text>
+    </View>);
+}
+
+// Centered "label value" line of the "Infos Album" section
+function InfoLine({ label, children }) {
+  return (
+    <Text style={CommonStyles.albumInfoLine}>
+      <Text style={CommonStyles.albumInfoLineLabel}>{label} </Text>
+      {children}
+    </Text>);
+}
+
+// Small centered line with an icon, for secondary informations
+function InfoMeta({ icon, children }) {
+  return (
+    <View style={CommonStyles.albumInfoMeta}>
+      <Icon name={icon} size={14} color={CommonStyles.albumInfoFooterText.color} />
+      <Text style={[CommonStyles.albumInfoFooterText, { marginLeft: 4, flexShrink: 1 }]}>{children}</Text>
     </View>);
 }
 
@@ -329,19 +352,19 @@ function AlbumScreen({ route, navigation }) {
     </TouchableOpacity>), []);
 
   const renderAuthorRows = () => {
-    return Helpers.getAlbumAuthorsByRole(album).map(({ label, authors }) => (
-      <InfoRow key={label} label={label}>
-        <Text style={CommonStyles.albumInfoValue}>
+    return Helpers.getAlbumAuthorsByRole(album).map(({ label, roles, authors }) => (
+      <View key={label} style={CommonStyles.albumAuthorRow}>
+        <RoleBadge label={label} roles={roles} />
+        <Text style={CommonStyles.albumAuthorName}>
           {authors.map((auteur, index) => (
             <Text key={index}>
               {index > 0 ? ', ' : ''}
               {Helpers.isPlaceholderAuthor(auteur.name) ?
                 <Text style={CommonStyles.albumInfoMutedText}>{auteur.name}</Text> :
-                <Text onPress={() => onPressAuteur(auteur)}
-                  style={global.isConnected ? CommonStyles.linkText : null}>{Helpers.reverseAuteurName(auteur.name)}</Text>}
+                <Text onPress={() => onPressAuteur(auteur)}>{Helpers.reverseAuteurName(auteur.name)}</Text>}
             </Text>))}
         </Text>
-      </InfoRow>));
+      </View>));
   }
 
   const onShowAlbumImage = () => {
@@ -581,41 +604,47 @@ function AlbumScreen({ route, navigation }) {
         </CollapsableSection>
 
         <CollapsableSection sectionName='Infos Album'>
-          {/* Header: serie and tome */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-            <Text style={[CommonStyles.largerText, CommonStyles.defaultText, { flex: 1, fontWeight: 'bold' }, dontShowSerieScreen ? null : CommonStyles.linkText]}
+          {/* Header: serie, tome and genre */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Text style={[CommonStyles.largerText, CommonStyles.defaultText, { fontWeight: 'bold', textAlign: 'center' }, dontShowSerieScreen ? null : CommonStyles.linkText]}
               onPress={dontShowSerieScreen ? () => { } : onShowSerieScreen}>{album.NOM_SERIE}</Text>
-            {album.NUM_TOME > 0 ? <Text style={[CommonStyles.albumInfoTag, { marginLeft: 8 }]}>{getTomeLabel()}</Text> : null}
+            {album.NUM_TOME > 0 ? <Text style={[CommonStyles.albumInfoTag, { marginLeft: 8, alignSelf: 'center' }]}>{getTomeLabel()}</Text> : null}
           </View>
+          <Text style={CommonStyles.albumInfoGenre}>{album.NOM_GENRE + (Helpers.isAlbumBW(album) ? ' · N&B' : '')}</Text>
 
+          {/* Authors, with a badge per role */}
           {renderAuthorRows()}
-          <InfoRow label='Genre'>{album.NOM_GENRE + (Helpers.isAlbumBW(album) ? ' · N&B' : '')}</InfoRow>
-          <InfoRow label={'Édition' + Helpers.plural(albumEditionsData.length)}>
+
+          {/* Edition */}
+          <View style={{ marginTop: 6 }}>
+            <InfoLine label={'Édition' + Helpers.plural(albumEditionsData.length)}>
+              {album.NOM_EDITION}
+              {Helpers.getDateParutionAlbum(album) != '' ? ' - ' + Helpers.getDateParutionAlbum(album) : ''}
+            </InfoLine>
             {albumEditionsData.length > 1 ?
-              <TouchableOpacity onPress={onShowEditionsChooser} title='Éditions'
-                style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-                <Text style={CommonStyles.albumInfoValue}>{album.NOM_EDITION}</Text>
+              <TouchableOpacity onPress={onShowEditionsChooser} title='Éditions' style={{ alignSelf: 'center' }}>
                 <Text style={[CommonStyles.linkText, { fontSize: 13 }]}>
                   {albumEditionsData.length} éditions <Icon name={showEditionsChooser ? 'menu-up' : 'menu-down'} size={14} color={CommonStyles.linkText.color} />
                 </Text>
-              </TouchableOpacity> :
-              <Text style={CommonStyles.albumInfoValue}>{album.NOM_EDITION}</Text>}
-          </InfoRow>
-          {album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>' ? <InfoRow label='Collection'>{album.NOM_COLLECTION}</InfoRow> : null}
-          {Helpers.getDateParutionAlbum(album) != '' ? <InfoRow label='Parution'>{Helpers.getDateParutionAlbum(album)}</InfoRow> : null}
-          {album.COMMENT_EDITION ? <InfoRow label='Infos édition'>{album.COMMENT_EDITION}</InfoRow> : null}
-          {parseFloat(album.PRIX_BDNET) > 0 ? <InfoRow label='Prix constaté'>{Helpers.priceToString(album.PRIX_BDNET) + ' €'}</InfoRow> : null}
-          {album.DATE_AJOUT ? <InfoRow label='Ajouté le' last>{Helpers.dateToString(album.DATE_AJOUT)}</InfoRow> : null}
+              </TouchableOpacity> : null}
+            {album.NOM_COLLECTION && album.NOM_COLLECTION != '<N/A>' ?
+              <InfoLine label='Collection'><Text style={{ color: CommonStyles.linkText.color }}>{album.NOM_COLLECTION}</Text></InfoLine> : null}
+          </View>
+
+          {/* Secondary informations */}
+          <View style={{ marginTop: 6 }}>
+            {album.COMMENT_EDITION ? <InfoMeta icon='information-outline'>{album.COMMENT_EDITION}</InfoMeta> : null}
+            {parseFloat(album.PRIX_BDNET) > 0 ? <InfoMeta icon='tag-outline'>Prix constaté : {Helpers.priceToString(album.PRIX_BDNET)} €</InfoMeta> : null}
+            {album.DATE_AJOUT ? <InfoMeta icon='calendar-plus'>Ajouté le {Helpers.dateToString(album.DATE_AJOUT)}</InfoMeta> : null}
+          </View>
 
           {/* Footer: identifiers and contribution actions */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 8 }}>
-            <View style={{ flex: 1 }}>
-              {album.EAN_EDITION ? <Text selectable style={CommonStyles.albumInfoFooterText}>EAN {album.EAN_EDITION}</Text> :
-                album.ISBN_EDITION ? <Text selectable style={CommonStyles.albumInfoFooterText}>ISBN {album.ISBN_EDITION}</Text> : null}
-              {global.showBDovoreIds ? <Text selectable style={CommonStyles.albumInfoFooterText}>ID album {album.ID_TOME} · série {album.ID_SERIE} · édition {album.ID_EDITION}</Text> : null}
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 2 }}>
+          <Text selectable style={[CommonStyles.albumInfoFooterText, { textAlign: 'center', marginTop: 8 }]}>
+            {[album.EAN_EDITION ? 'EAN : ' + album.EAN_EDITION : album.ISBN_EDITION ? 'ISBN : ' + album.ISBN_EDITION : null,
+              global.showBDovoreIds ? 'ID-BDovore : ' + album.ID_TOME + ' · série ' + album.ID_SERIE + ' · édition ' + album.ID_EDITION : null]
+              .filter(Boolean).join('  |  ')}
+          </Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', marginTop: 2 }}>
             <TouchableOpacity onPress={onSubmitChanges} title='Proposer une correction' style={CommonStyles.albumInfoAction}>
               <Icon name='comment-edit-outline' size={18} color={CommonStyles.linkText.color} />
               <Text style={[CommonStyles.linkText, { marginLeft: 4, fontSize: 13 }]}>Corriger</Text>

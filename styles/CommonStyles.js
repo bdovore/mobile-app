@@ -62,6 +62,8 @@ export function rebuildSheet() {
     $sectioncolor: global.isDarkMode ? bdovorlightred : bdovored, //global.isDarkMode ? '#333' : '#ddd',
     $red: global.isDarkMode ? bdovorlightred : bdovored,
     $buttongroupcolor: global.isDarkMode ? '#333' : '#eee',
+    $rolebadgecolor: global.isDarkMode ? '#3a2626' : '#f7eded',
+    $rolebadgeborder: global.isDarkMode ? '#5a3a3a' : '#e3cccc',
     $buttongroupselectcolor: global.isDarkMode ? '#777' : 'white',
     $bw: global.isDarkMode ? StyleSheet.hairlineWidth * 2 : 0,
   });
@@ -208,22 +210,56 @@ export let CommonStyles = EStyleSheet.create({
     borderRadius: 5,
     paddingLeft: 5,
   },
-  albumInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    paddingVertical: 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '$buttongroupcolor',
-  },
-  albumInfoLabel: {
-    width: '7.5rem',
-    paddingRight: 8,
+  albumInfoGenre: {
+    textAlign: 'center',
+    fontStyle: 'italic',
     color: '$mutedcolor',
-    fontSize: '0.8rem',
+    marginTop: 2,
+    marginBottom: 6,
   },
-  albumInfoValue: {
-    flex: 1,
+  albumAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    marginVertical: 3,
+  },
+  albumRoleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '$rolebadgeborder',
+    backgroundColor: '$rolebadgecolor',
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+    marginRight: 8,
+  },
+  albumRoleBadgeText: {
+    color: '$red',
+    fontSize: '0.75rem',
+    fontWeight: 'bold',
+    marginLeft: 4,
+  },
+  albumAuthorName: {
     color: '$textcolor',
+    fontSize: '0.9rem',
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  albumInfoLine: {
+    textAlign: 'center',
+    color: '$textcolor',
+    marginVertical: 1,
+  },
+  albumInfoLineLabel: {
+    fontWeight: 'bold',
+  },
+  albumInfoMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 1,
   },
   albumInfoMutedText: {
     color: '$mutedcolor',

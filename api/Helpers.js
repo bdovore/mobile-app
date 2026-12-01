@@ -368,12 +368,12 @@ export function getAuthors(albums) {
 // Returns [{ label, authors: [{ name, id }] }]
 export function getAlbumAuthorsByRole(album) {
   const roles = [
-    ['Scénario', [['scpseudo', 'ID_SCENAR'], ['scapseudo', 'ID_SCENAR_ALT']]],
-    ['Dessin', [['depseudo', 'ID_DESSIN'], ['deapseudo', 'ID_DESSIN_ALT']]],
-    ['Couleurs', [['copseudo', 'ID_COLOR'], ['coapseudo', 'ID_COLOR_ALT']]],
+    ['scenario', 'Scénario', [['scpseudo', 'ID_SCENAR'], ['scapseudo', 'ID_SCENAR_ALT']]],
+    ['dessin', 'Dessin', [['depseudo', 'ID_DESSIN'], ['deapseudo', 'ID_DESSIN_ALT']]],
+    ['couleurs', 'Couleurs', [['copseudo', 'ID_COLOR'], ['coapseudo', 'ID_COLOR_ALT']]],
   ];
   const groups = [];
-  roles.forEach(([label, fields]) => {
+  roles.forEach(([role, label, fields]) => {
     const authors = fields
       .map(([name, id]) => ({ name: album[name], id: album[id] }))
       .filter(a => a.name && !a.name.match(/<.*>/) && a.name != 'Aucun' && !a.name.startsWith('Indéterminé'))
@@ -383,14 +383,15 @@ export function getAlbumAuthorsByRole(album) {
     const group = groups.find(g => g.key == key);
     if (group) {
       group.labels.push(label.toLowerCase());
+      group.roles.push(role);
     } else {
-      groups.push({ key, labels: [label], authors });
+      groups.push({ key, labels: [label], roles: [role], authors });
     }
   });
   // 'Scénario', 'Scénario & dessin', 'Scénario, dessin & couleurs'
   const joinLabels = (labels) => labels.length > 1 ?
     labels.slice(0, -1).join(', ') + ' & ' + labels[labels.length - 1] : labels[0];
-  return groups.map(({ labels, authors }) => ({ label: joinLabels(labels), authors }));
+  return groups.map(({ labels, roles, authors }) => ({ label: joinLabels(labels), roles, authors }));
 }
 
 // Placeholder author names that must not be displayed as links
