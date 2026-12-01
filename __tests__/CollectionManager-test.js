@@ -315,6 +315,51 @@ describe('serie counter', () => {
   });
 });
 
+describe('adding twice before the server answers', () => {
+  it('adds an album scanned twice once, without error', () => {
+    // Both requests are sent before the first answer (e.g. a double scan)
+    const answers = [];
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      answers.push(callback);
+      return Promise.resolve();
+    });
+    addLocal('Series', [serie(100)]);
+    const callback = jest.fn();
+    CollectionManager.addAlbumToCollection(album(1, 10, 100), callback);
+    CollectionManager.addAlbumToCollection(album(1, 10, 100), callback);
+
+    answers.forEach(answer => answer({ error: '' }));
+
+    expect(callback.mock.calls.map(call => call[0].error)).toEqual(['', '']);
+    expect(Helpers.showToast).not.toHaveBeenCalledWith(true, expect.anything(), expect.anything());
+    expect(global.db.objects('Albums').length).toBe(1);
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(1);
+  });
+
+  it('creates the serie once when two of its albums are added', () => {
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      callback({ error: '' });
+      return Promise.resolve();
+    });
+    // The serie is fetched for each album, and both answers arrive afterwards
+    const series = [];
+    APIManager.fetchSerie.mockImplementation((id, callback) => {
+      series.push(callback);
+      return Promise.resolve();
+    });
+    CollectionManager.addAlbumToCollection(album(1, 10, 100));
+    CollectionManager.addAlbumToCollection(album(2, 20, 100));
+
+    series[0]({ error: '', items: [serie(100)] });
+    // The second answer must update the serie, not fail on its existing key
+    series[1]({ error: '', items: [serie(100, { NOM_SERIE: 'Nom corrigé' })] });
+
+    expect(global.db.objects('Series').length).toBe(1);
+    expect(global.db.objectForPrimaryKey('Series', 100).NOM_SERIE).toBe('Nom corrigé');
+    expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(2);
+  });
+});
+
 describe('adding a whole serie', () => {
   beforeEach(() => {
     APIManager.addSerieInCollection.mockImplementation((id_serie, callback) => {

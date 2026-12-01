@@ -388,6 +388,12 @@ export function parsePrice(text) {
 }
 
 export function showToast(isError, text1, text2 = '', visibilityTime = 1000, position = 'bottom') {
+  // The toast only displays a string (an Error object would be dropped)
+  if (text2 instanceof Error) {
+    text2 = text2.message;
+  } else if (text2 != null && typeof text2 !== 'string') {
+    text2 = String(text2);
+  }
   Toast.show({
     visibilityTime,
     autoHide: true,

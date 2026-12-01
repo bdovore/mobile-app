@@ -557,7 +557,7 @@ class CCollectionManager {
           try {
             global.db.write(() => {
               serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(serie.ID_SERIE);
-              global.db.create('Series', createEntry(SerieSchema, serie));
+              global.db.create('Series', createEntry(SerieSchema, serie), 'modified');
               console.debug('serie ' + serie.ID_SERIE + ' added to collection');
             });
             cb();
@@ -592,7 +592,7 @@ class CCollectionManager {
 
           // Add the album in local collection
           global.db.write(() => {
-            global.db.create('Albums', createEntry(AlbumSchema, album));
+            global.db.create('Albums', createEntry(AlbumSchema, album), 'modified');
           })
 
           console.debug('album ' + album.ID_TOME + ' added to collection and removed from wishlist');
@@ -613,7 +613,7 @@ class CCollectionManager {
                 try {
                   global.db.write(() => {
                     serie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
-                    global.db.create('Series', createEntry(SerieSchema, serie));
+                    global.db.create('Series', createEntry(SerieSchema, serie), 'modified');
                     console.debug('serie ' + album.ID_SERIE + ' added to collection');
                   });
                 } catch (error) {
@@ -713,7 +713,7 @@ class CCollectionManager {
           global.db.write(() => {
             album.DATE_AJOUT = Helpers.getNowDateString();
             album.FLG_ACHAT = 'O';
-            global.db.create('Wishes', createEntry(AlbumSchema, album));
+            global.db.create('Wishes', createEntry(AlbumSchema, album), 'modified');
           });
 
           console.debug('album ' + album.ID_TOME + ' added to the wishlist');
