@@ -26,6 +26,9 @@ jest.mock('../api/AuthManager', () => ({
   getToken: jest.fn(),
   hasSession: jest.fn(),
   clearSession: jest.fn(),
+  saveCollectionTimestamp: jest.fn(timestamp => {
+    global.serverTimestamp = timestamp;
+  }),
   AccountError: class extends Error {
     constructor(message, code) {
       super(message);

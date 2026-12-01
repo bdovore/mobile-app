@@ -568,9 +568,7 @@ export async function updateCollection(func, callback, params = {}) {
     .then(resp => resp.json())
     .then(response => {
       if (response.error == '') {
-        //console.log(response);
-        global.serverTimestamp = response.timestamp;
-        //console.log('New server timestamp: ' + response.timestamp);
+        AuthManager.saveCollectionTimestamp(response.timestamp);
         Helpers.saveTimestamp();
       }
       callback({ error: response.error });

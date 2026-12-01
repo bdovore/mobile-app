@@ -273,6 +273,21 @@ export async function login(username, password, onAccountChange, pseudo = '') {
   return result;
 }
 
+// The server collection timestamp is restored from the session at startup:
+// keep it up to date after each change of the collection, otherwise the next
+// startup compares the local timestamp with the one of the login.
+export async function saveCollectionTimestamp(timestamp) {
+  global.serverTimestamp = timestamp;
+  if (!session || session.collection_timestamp === timestamp) {
+    return;
+  }
+  try {
+    await persist({...session, collection_timestamp: timestamp});
+  } catch (error) {
+    console.debug(error);
+  }
+}
+
 export async function refreshProfile() {
   const token = getToken();
   const started = generation;
