@@ -33,9 +33,9 @@ import { Icon } from './Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
 
 // Hauteur fixe des en-têtes, utilisée par les getItemLayout des listes à sections.
-export const SectionHeaderHeight = 40;
+export const SectionHeaderHeight = 32;
 
-// En-tête de section : bandeau rouge arrondi, petite barre (couleur du fond : noire en sombre, blanche en clair), titre en gras, compteur optionnel et élément à droite.
+// En-tête de section : bandeau rouge arrondi en haut, petite barre (couleur du fond : noire en sombre, blanche en clair), titre en gras, compteur optionnel et élément à droite.
 // 'collapsed' (true/false) affiche un chevron de repli ; 'navigable' un chevron vers la droite.
 export function SectionHeader({ title, count, right, onPress, collapsed, navigable = false, style }) {
   const theme = getMenuTheme();
@@ -53,7 +53,7 @@ export function SectionHeader({ title, count, right, onPress, collapsed, navigab
           <Text style={styles.count}>{count}</Text> : null}
         <View style={styles.spacer} />
         {right}
-        {chevron ? <Icon name={chevron} size={22} color={SectionHeaderColors.muted} style={styles.chevron} /> : null}
+        {chevron ? <Icon name={chevron} size={20} color={SectionHeaderColors.muted} style={styles.chevron} /> : null}
       </Pressable>
     </View>);
 }
@@ -63,7 +63,7 @@ export function SectionHeaderButton({ icon, onPress, accessibilityLabel }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole='button' accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={18} color={SectionHeaderColors.text} />
+      <Icon name={icon} size={16} color={SectionHeaderColors.text} />
     </Pressable>);
 }
 
@@ -80,26 +80,28 @@ const styles = StyleSheet.create({
   container: {
     height: SectionHeaderHeight,
     paddingHorizontal: 4,
-    paddingVertical: 3,
+    paddingTop: 3,
   },
   header: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 10,
+    // Seul le haut est arrondi : le bandeau coiffe le contenu de la section
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     paddingLeft: 10,
     paddingRight: 8,
   },
   accent: {
     width: 4,
-    height: 18,
+    height: 14,
     borderRadius: 2,
     marginRight: 9,
   },
   title: {
     flexShrink: 1,
     color: SectionHeaderColors.text,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   count: {
@@ -120,9 +122,9 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   button: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 24,
+    height: 22,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
