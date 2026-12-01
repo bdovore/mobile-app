@@ -32,6 +32,7 @@ import { Alert, Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, Touch
 import { CommonStyles } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from '../components/CoverImage';
+import { ReviewCard } from '../components/ReviewCard';
 import { Icon } from '../components/Icon';
 // import { ScrollView } from 'react-native-gesture-handler';
 import CollectionManager from '../api/CollectionManager';
@@ -151,17 +152,10 @@ function CommentsScreen({ route, navigation }) {
     index
   }), []);
 
-  const getCommentDate = (item) => {
-    if (!item.DTE_POST) { return ''; }
-    const date = item.DTE_POST.split(' ');
-    return Helpers.convertDate(date[0]) + (date[1] ? ' à ' + date[1].substring(0, 5) : '');
-  }
-
   const theme = getMenuTheme();
   const canShowCoverBackground = global.isConnected && !(global.imageOnWifi && !SettingsManager.isWifiConnected());
 
   const renderComment = ({ item, index }) => {
-    const isMine = !!global.login && item.username == global.login;
     return (
       <View style={{ width: windowWidth }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
@@ -192,30 +186,7 @@ function CommentsScreen({ route, navigation }) {
           </View>
 
           {/* Review card */}
-          <View style={[styles.card, { backgroundColor: theme.chip }, isMine && { borderColor: theme.accent, borderWidth: 1 }]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.avatar, { backgroundColor: isMine ? theme.accent : theme.activeChip }]}>
-                <Text style={[styles.avatarText, { color: isMine ? 'white' : theme.accent }]}>
-                  {(item.username ?? '?').trim().charAt(0).toUpperCase()}
-                </Text>
-              </View>
-              <View style={styles.author}>
-                <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>
-                  {item.username}{isMine ? <Text style={{ color: theme.accent }}>  · Votre avis</Text> : null}
-                </Text>
-                <Text style={[styles.date, { color: theme.muted }]}>{getCommentDate(item)}</Text>
-              </View>
-              {item.NOTE > 0 ?
-                <View style={[styles.ratingPill, { backgroundColor: theme.screen }]}>
-                  <Icon name='star' size={15} color={CommonStyles.ratingStarColor.color} />
-                  <Text style={[styles.ratingText, { color: theme.text }]}>{(item.NOTE / 2).toFixed(1)}</Text>
-                </View> : null}
-            </View>
-            <View style={styles.quote}>
-              <Icon name='format-quote-open' size={22} color={theme.accent} />
-              <Text style={[styles.commentText, { color: theme.text }]}>{item.COMMENT}</Text>
-            </View>
-          </View>
+          <ReviewCard review={item} style={styles.card} />
 
         </ScrollView>
       </View>);
@@ -317,59 +288,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   card: {
-    borderRadius: 16,
     marginHorizontal: 12,
     marginTop: 4,
-    padding: 14,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  author: {
-    flex: 1,
-    marginHorizontal: 10,
-  },
-  username: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  date: {
-    fontSize: 12,
-    marginTop: 1,
-  },
-  ratingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  ratingText: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginLeft: 4,
-  },
-  quote: {
-    flexDirection: 'row',
-    marginTop: 12,
-  },
-  commentText: {
-    flex: 1,
-    fontSize: 15,
-    lineHeight: 22,
-    marginLeft: 4,
   },
 });
 

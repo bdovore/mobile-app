@@ -29,12 +29,11 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { MenuCard, MenuSheet } from '../components/MenuSheet';
-import { RatingStars } from '../components/RatingStars';
+import { MenuSheet } from '../components/MenuSheet';
+import { ReviewCard } from '../components/ReviewCard';
 import { Icon } from '../components/Icon';
 import { windowHeight } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
-import * as Helpers from '../api/Helpers';
 
 
 function CommentsPanel({ comments, isVisible, visibleSetter }) {
@@ -43,32 +42,8 @@ function CommentsPanel({ comments, isVisible, visibleSetter }) {
 
   const ratedComments = comments.filter(comment => comment.NOTE > 0);
 
-  const getCommentDate = (item) => {
-    if (!item.DTE_POST) { return ''; }
-    return Helpers.convertDate(item.DTE_POST.split(' ')[0]);
-  }
-
-  const renderComment = (item, index) => {
-    const isMine = !!global.login && item.username == global.login;
-    return (
-      <MenuCard key={index} style={[styles.comment, isMine && { borderColor: theme.accent }]}>
-        <View style={styles.commentHeader}>
-          <View style={[styles.avatar, { backgroundColor: isMine ? theme.accent : theme.chip }]}>
-            <Text style={[styles.avatarText, { color: isMine ? 'white' : theme.text }]}>
-              {(item.username ?? '?').trim().charAt(0).toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.commentAuthor}>
-            <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>
-              {item.username}{isMine ? <Text style={{ color: theme.accent }}>  · Votre avis</Text> : null}
-            </Text>
-            <Text style={[styles.date, { color: theme.muted }]}>{getCommentDate(item)}</Text>
-          </View>
-          <RatingStars note={item.NOTE} style={styles.stars} showRate />
-        </View>
-        <Text style={[styles.commentText, { color: theme.text }]}>{item.COMMENT}</Text>
-      </MenuCard>);
-  }
+  const renderComment = (item, index) =>
+    <ReviewCard key={index} review={item} onSheet style={styles.comment} />;
 
   return (
     <MenuSheet
@@ -93,44 +68,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   comment: {
-    padding: 12,
     marginBottom: 10,
-  },
-  commentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  commentAuthor: {
-    flex: 1,
-    marginLeft: 10,
-    marginRight: 8,
-  },
-  username: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  date: {
-    fontSize: 12,
-    marginTop: 1,
-  },
-  stars: {
-    alignItems: 'center',
-  },
-  commentText: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 10,
   },
   empty: {
     alignItems: 'center',
