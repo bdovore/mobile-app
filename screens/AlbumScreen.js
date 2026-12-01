@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useState, useEffect } from 'react';
-import { ActivityIndicator, FlatList, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, FlatList, Image, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
 import { AchatSponsorIcon } from '../components/AchatSponsorIcon';
@@ -38,10 +38,10 @@ import { CommonStyles, bdovored, bdovorlightred } from '../styles/CommonStyles';
 import { CoverImage } from '../components/CoverImage';
 import { Icon } from '../components/Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
-import { RatingStars } from '../components/RatingStars';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
 import UserCommentPanel from '../panels/UserCommentPanel';
 
@@ -434,6 +434,8 @@ function AlbumScreen({ route, navigation }) {
   }
 
   const theme = getMenuTheme();
+  // The blurred cover background needs the cover to be downloadable
+  const canShowCoverBackground = global.isConnected && !(global.imageOnWifi && !SettingsManager.isWifiConnected());
 
   const getTomeLabel = () => {
     const serie = CollectionManager.getSerieInCollection(album.ID_SERIE);
@@ -465,38 +467,46 @@ function AlbumScreen({ route, navigation }) {
     <View style={CommonStyles.screenStyle}>
       <ScrollView style={{ margin: 0 }}>
 
-        <View style={{ margin: 10, alignItems: 'center' }}>
-          <TouchableOpacity onPress={onShowAlbumImage}>
+        {/* Header: cover over a blurred copy of itself, title, ratings and comment actions */}
+        <View style={styles.hero}>
+          {canShowCoverBackground ?
+            <Image source={{ uri: APIManager.getAlbumCoverURL(album) }} blurRadius={25} style={StyleSheet.absoluteFill} /> : null}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.screen, opacity: canShowCoverBackground ? 0.72 : 1 }]} />
+          <TouchableOpacity onPress={onShowAlbumImage} style={styles.heroCover}>
             <CoverImage item={album} category={1} style={CommonStyles.fullAlbumImageStyle} />
           </TouchableOpacity>
-        </View>
+          <Text style={[styles.heroTitle, { color: theme.text }]}>{tome}</Text>
 
-        <View style={{ margin: 0, alignItems: 'center' }}>
-          <Text style={[CommonStyles.bold, CommonStyles.defaultText, { fontWeight: 'bold', textAlign: 'center' }]}>{tome}</Text>
-          {album.MOYENNE_NOTE_TOME ?
-            <View style={{ marginTop: 10 }}>
-              <RatingStars note={album.MOYENNE_NOTE_TOME} nbNotes={album.NB_NOTE_TOME} showRate />
-              {getUserRating() != null ?
-                <View style={{ flexDirection: 'row', marginTop: 5 }}>
-                  <RatingStars note={getUserRating()} showRate starColor={global.isDarkMode ? bdovorlightred : bdovored}/>
-                  <Text style={[CommonStyles.defaultText, CommonStyles.evenSmallerText, { marginLeft: 5 }]}>Ma note</Text>
-                </View>
-                : null}
-            </View> : null}
-
-          {filteredComments().length > 0 || isAlbumInCollection && global.isConnected ?
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexGrow: 1, marginTop: 10 }}>
-              {filteredComments().length > 0 ?
-                <Text style={[CommonStyles.linkText, { marginHorizontal: 10 }]}
-                  onPress={onShowComments}>
-                  Lire les avis
-                </Text> : null}
-              {isAlbumInCollection && global.isConnected ?
-                <Text style={[CommonStyles.linkText, { marginHorizontal: 10 }]}
-                  onPress={() => setShowUserComment(true)}>
-                  Noter cet album
-                </Text> : null}
-            </View> : null}
+          {/* Rating, comments and own rating on a single line */}
+          <View style={styles.heroPills}>
+            {album.MOYENNE_NOTE_TOME ?
+              <View style={[styles.heroPill, { backgroundColor: theme.chip }]}>
+                <Icon name='star' size={16} color={CommonStyles.ratingStarColor.color} />
+                <Text style={[styles.heroPillValue, { color: theme.text }]}>{(parseFloat(album.MOYENNE_NOTE_TOME) / 2).toFixed(1)}</Text>
+                {album.NB_NOTE_TOME > 0 ?
+                  <Text style={[styles.heroPillCaption, { color: theme.muted }]}>({album.NB_NOTE_TOME})</Text> : null}
+              </View> : null}
+            {filteredComments().length > 0 ?
+              <TouchableOpacity onPress={onShowComments} style={[styles.heroPill, { backgroundColor: theme.chip }]}>
+                <Icon name='comment-text-multiple-outline' size={16} color={theme.text} />
+                <Text style={[styles.heroPillValue, { color: theme.text }]}>{filteredComments().length} avis</Text>
+              </TouchableOpacity> : null}
+            {isAlbumInCollection && global.isConnected ?
+              <TouchableOpacity onPress={() => setShowUserComment(true)}
+                style={[styles.heroPill, { backgroundColor: getUserRating() != null ? theme.activeBg : theme.accent }]}>
+                {getUserRating() != null ?
+                  <>
+                    <Icon name='star' size={16} color={theme.accent} />
+                    <Text style={[styles.heroPillValue, { color: theme.accent }]}>{(getUserRating() / 2).toFixed(1)}</Text>
+                    <Text style={[styles.heroPillCaption, { color: theme.accent }]}>ma note</Text>
+                    <Icon name='pencil-outline' size={14} color={theme.accent} style={{ marginLeft: 6 }} />
+                  </> :
+                  <>
+                    <Icon name='star-plus-outline' size={16} color='white' />
+                    <Text style={[styles.heroPillValue, { color: 'white' }]}>Noter</Text>
+                  </>}
+              </TouchableOpacity> : null}
+          </View>
         </View>
 
         <CollapsableSection sectionName='Collection'>
@@ -739,6 +749,46 @@ function AlbumScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  hero: {
+    alignItems: 'center',
+    paddingTop: 16,
+    paddingBottom: 14,
+    paddingHorizontal: 12,
+    overflow: 'hidden',
+  },
+  heroCover: {
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  heroTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  heroPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+  },
+  heroPillValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  heroPillCaption: {
+    fontSize: 12,
+    marginLeft: 6,
+  },
   serieRow: {
     flexDirection: 'row',
     alignItems: 'center',
