@@ -33,7 +33,7 @@ import { AlbumImageHeight, AlbumImageWidth } from '../styles/CommonStyles';
 import { CoverImage } from './CoverImage';
 import { Icon } from './Icon';
 import { getMenuTheme } from '../styles/MenuTheme';
-import { CoverGridItem, CoverGridDetail } from './CoverGridItem';
+import { CoverGridItem, CoverGridDetail, CoverGridProgress } from './CoverGridItem';
 import { serieGridDetailCount } from './GridLayout';
 import { RatingStars } from './RatingStars';
 import { SerieMarkers } from './SerieMarkers';
@@ -66,19 +66,27 @@ export function SerieItem({ navigation, item, index, collectionMode, showExclude
     // for the series to complete, nor the missing albums in the search results).
     // The most relevant lines are kept and the card is padded at its bottom, so that
     // all cards keep the same height without an empty line below the title.
+    const theme = getMenuTheme();
+    const status = item.LIB_FLG_FINI_SERIE ?
+      item.LIB_FLG_FINI_SERIE + (item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + item.NB_TOME + ' tomes' : '') : null;
     const details = [
-      item.LIB_FLG_FINI_SERIE,
-      Helpers.pluralWord(nbUserAlbums, 'album') + (item.NB_ALBUM > 0 ? ` sur ${item.NB_ALBUM}` : ''),
-      item.nb_album ? Helpers.pluralWord(item.nb_album, 'album') + ' ' + Helpers.pluralize(item.nb_album, 'manquant') : null,
+      status ? <CoverGridDetail>{status}</CoverGridDetail> : null,
+      item.NB_ALBUM > 0 ?
+        <CoverGridProgress owned={nbUserAlbums} total={item.NB_ALBUM} /> :
+        <CoverGridDetail>{Helpers.pluralWord(nbUserAlbums, 'album')}</CoverGridDetail>,
+      item.nb_album ?
+        <CoverGridDetail style={{ color: theme.accent, fontWeight: '600' }}>
+          {Helpers.pluralWord(item.nb_album, 'album') + ' ' + Helpers.pluralize(item.nb_album, 'manquant')}
+        </CoverGridDetail> : null,
     ].filter(Boolean).slice(-serieGridDetailCount());
     while (details.length < serieGridDetailCount()) {
-      details.push(' ');
+      details.push(<CoverGridDetail>{' '}</CoverGridDetail>);
     }
     return (
       <CoverGridItem item={item} width={gridWidth} category={0} title={item.NOM_SERIE}
         onPress={() => onPressSerie(navigation, item)}
         actions={showExclude ? <SerieMarkers item={item} gridMode={true} showExclude={true} /> : null}>
-        {details.map((detail, i) => <CoverGridDetail key={i}>{detail}</CoverGridDetail>)}
+        {details.map((detail, i) => React.cloneElement(detail, { key: i }))}
       </CoverGridItem>
     );
   }
