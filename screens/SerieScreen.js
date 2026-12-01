@@ -341,7 +341,7 @@ function SerieScreen({ route, navigation }) {
               {serie.ORIGINE ? <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>{serie.ORIGINE}</Text> : null}
               {serie.LIB_FLG_FINI_SERIE ?
                 <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
-                  {serie.LIB_FLG_FINI_SERIE}{serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + serie.NB_TOME + ' tomes' : ''}
+                  {serie.LIB_FLG_FINI_SERIE}{serie.NB_TOME && serie.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + Helpers.pluralWord(serie.NB_TOME, 'tome') : ''}
                 </Text> : null}
             </View>
 

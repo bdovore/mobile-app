@@ -161,11 +161,11 @@ function DashboardScreen({ route, navigation }) {
             {/* Key figures */}
             <SectionHeader title='Ma collection' icon='bookshelf' style={styles.sectionBand} />
             <View style={[styles.tiles, styles.sectionContent]}>
-              <StatTile icon='bookshelf' value={data.stat.nbeditions} caption='Albums' theme={theme}
+              <StatTile icon='bookshelf' value={data.stat.nbeditions} caption={Helpers.pluralize(data.stat.nbeditions, 'Album')} theme={theme}
                 detail={data.stat.nbintegrales > 0 ? Helpers.pluralWord(data.stat.nbintegrales, 'intégrale') : null} />
-              <StatTile icon='book-multiple-outline' value={data.stat.nbseries} caption='Séries suivies' theme={theme} />
-              <StatTile icon='package-variant-closed' value={data.stat.nbcoffrets} caption='Coffrets' theme={theme} />
-              <StatTile icon='heart-outline' value={data.stat.nbfuturs_achats} caption='Achats prévus' theme={theme} />
+              <StatTile icon='book-multiple-outline' value={data.stat.nbseries} caption={Helpers.pluralize(data.stat.nbseries, 'Série suivie')} theme={theme} />
+              <StatTile icon='package-variant-closed' value={data.stat.nbcoffrets} caption={Helpers.pluralize(data.stat.nbcoffrets, 'Coffret')} theme={theme} />
+              <StatTile icon='heart-outline' value={data.stat.nbfuturs_achats} caption={Helpers.pluralize(data.stat.nbfuturs_achats, 'Achat prévu')} theme={theme} />
             </View>
 
             {/* Magic square */}
@@ -182,8 +182,8 @@ function DashboardScreen({ route, navigation }) {
             {/* Contributions */}
             <SectionHeader title='Mes contributions' icon='hand-heart-outline' style={styles.sectionBand} />
             <View style={[styles.tiles, styles.sectionContent]}>
-              <StatTile icon='book-plus-outline' value={data.user_prop_alb} caption='Albums proposés' theme={theme} />
-              <StatTile icon='comment-edit-outline' value={data.user_prop_corr} caption='Corrections' theme={theme} />
+              <StatTile icon='book-plus-outline' value={data.user_prop_alb} caption={Helpers.pluralize(data.user_prop_alb, 'Album proposé')} theme={theme} />
+              <StatTile icon='comment-edit-outline' value={data.user_prop_corr} caption={Helpers.pluralize(data.user_prop_corr, 'Correction')} theme={theme} />
             </View>
 
           </ScrollView>

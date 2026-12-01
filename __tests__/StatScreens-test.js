@@ -23,7 +23,8 @@ jest.mock('../api/CollectionManager', () => ({ getAlbumInCollection: jest.fn() }
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
   pluralWord: (n, word) => n + ' ' + word,
-  pluralize: (n, word) => word,
+  // Same rule as the app: no plural for 0 and 1
+  pluralize: (n, word) => word.split(' ').map(w => w + (n > 1 ? 's' : '')).join(' '),
   reverseAuteurName: (name) => name,
 }));
 jest.mock('../api/APIManager', () => ({

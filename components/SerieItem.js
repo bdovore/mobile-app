@@ -64,7 +64,7 @@ export function SerieItem({ navigation, item, index, collectionMode, showExclude
     // all cards keep the same height without an empty line below the title.
     const theme = getMenuTheme();
     const status = item.LIB_FLG_FINI_SERIE ?
-      item.LIB_FLG_FINI_SERIE + (item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + item.NB_TOME + ' tomes' : '') : null;
+      item.LIB_FLG_FINI_SERIE + (item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + Helpers.pluralWord(item.NB_TOME, 'tome') : '') : null;
     const details = [
       status ? <CoverGridDetail>{status}</CoverGridDetail> : null,
       item.NB_ALBUM > 0 ?
@@ -110,7 +110,7 @@ export function SerieItem({ navigation, item, index, collectionMode, showExclude
           <View style={styles.tags}>
             {item.LIB_FLG_FINI_SERIE ?
               <Text style={[styles.tag, { backgroundColor: theme.chip, color: theme.text }]}>
-                {item.LIB_FLG_FINI_SERIE}{item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + item.NB_TOME + ' tomes' : ''}
+                {item.LIB_FLG_FINI_SERIE}{item.NB_TOME && item.LIB_FLG_FINI_SERIE != 'One Shot' ? ' · ' + Helpers.pluralWord(item.NB_TOME, 'tome') : ''}
               </Text> : null}
             {item.nb_album ?
               <Text style={[styles.tag, styles.tagStrong, { backgroundColor: theme.activeBg, color: theme.accent }]}>

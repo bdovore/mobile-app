@@ -57,7 +57,7 @@ export function RatingStars({ note, nbNotes, editable, callback, style, showRate
               {(Number.parseFloat(note)).toFixed(1)}</Text>}
           </View>
           {showRate && <Text style={[CommonStyles.defaultText, CommonStyles.center, { marginTop: 3 }]}>
-            {Helpers.noteToString(note)} {nbNotes > 0 ? ' (' + nbNotes + ' notes)' : null}</Text>}
+            {Helpers.noteToString(note)} {nbNotes > 0 ? ' (' + Helpers.pluralWord(nbNotes, 'note') + ')' : null}</Text>}
         </View> :
         <View style={{ flexDirection: 'row' }}>
           <Star score={parseInt(note)} totalScore={10} style={{ width: 100, height: 20, marginRight: 10 }} starColor={starColor} />

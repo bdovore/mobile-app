@@ -316,7 +316,7 @@ function CollectionScreen({ route, navigation }) {
       console.debug('Collection loaded in ' + millis / 1000 + ' seconds');
       cachedToken = global.token;
       if (global.verbose) {
-        Helpers.showToast(false, 'Collection téléchargée en ' + Math.round(millis / 1000.0) + ' secondes');
+        Helpers.showToast(false, 'Collection téléchargée en ' + Helpers.pluralWord(Math.round(millis / 1000.0), 'seconde'));
       }
     }
   }
