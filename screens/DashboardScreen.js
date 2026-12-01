@@ -26,15 +26,18 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 
 import { CommonStyles } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from '../components/CoverImage';
 import { Icon } from '../components/Icon';
+import { OfflineMessage } from '../components/OfflineMessage';
+import { useConnectivity } from '../hooks/useConnectivity';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
+import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { SectionHeader } from '../components/SectionHeader';
@@ -79,6 +82,17 @@ function DashboardScreen({ route, navigation }) {
       if (timeout) clearTimeout(timeout);
     };
   }, []);
+
+  const { isConnected } = useConnectivity();
+  const wasConnected = useRef(isConnected);
+
+  // Fetch the data as soon as the connection is back
+  useEffect(() => {
+    if (isConnected && !wasConnected.current) {
+      fetchData();
+    }
+    wasConnected.current = isConnected;
+  }, [isConnected]);
 
   const fetchData = () => {
     if (global.isConnected) {
@@ -128,16 +142,11 @@ function DashboardScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      {!global.isConnected ?
-        <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-          <View style={{ flex: 1 }}></View>
-          <Text style={CommonStyles.defaultText}>Informations indisponibles en mode non-connecté.{'\n'}</Text>
-          <Text style={CommonStyles.defaultText}>Rafraichissez cette page une fois connecté.</Text>
-          <TouchableOpacity style={{ flexDirection: 'column', marginTop: 20 }} onPress={fetchData}>
-            <Icon name='refresh' size={50} color={CommonStyles.markIconDisabled.color} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}></View>
-        </View>
+      {!isConnected ?
+        <OfflineMessage
+          title='Tableau de bord indisponible hors connexion'
+          navigation={navigation}
+          onRetry={() => SettingsManager.getConnectionStatus()} />
         :
         (!data ?
           (errortext ?

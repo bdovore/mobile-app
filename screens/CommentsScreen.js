@@ -34,6 +34,8 @@ import { getMenuTheme } from '../styles/MenuTheme';
 import { CoverImage } from '../components/CoverImage';
 import { ReviewCard } from '../components/ReviewCard';
 import { Icon } from '../components/Icon';
+import { OfflineMessage } from '../components/OfflineMessage';
+import { useConnectivity } from '../hooks/useConnectivity';
 // import { ScrollView } from 'react-native-gesture-handler';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
@@ -75,6 +77,17 @@ function CommentsScreen({ route, navigation }) {
       if (timeout) clearTimeout(timeout);
     };
   }, []);
+
+  const { isConnected } = useConnectivity();
+  const wasConnected = useRef(isConnected);
+
+  // Fetch the data as soon as the connection is back
+  useEffect(() => {
+    if (isConnected && !wasConnected.current) {
+      fetchData();
+    }
+    wasConnected.current = isConnected;
+  }, [isConnected]);
 
   const fetchData = () => {
     if (global.isConnected) {
@@ -204,16 +217,11 @@ function CommentsScreen({ route, navigation }) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      {!global.isConnected ?
-        <View style={[CommonStyles.screenStyle, { alignItems: 'center', height: '50%', flexDirection: 'column' }]}>
-          <View style={{ flex: 1 }}></View>
-          <Text style={CommonStyles.defaultText}>Informations indisponibles en mode non-connecté.{'\n'}</Text>
-          <Text style={CommonStyles.defaultText}>Rafraichissez cette page une fois connecté.</Text>
-          <TouchableOpacity style={{ flexDirection: 'column', marginTop: 20 }} onPress={fetchData}>
-            <Icon name='refresh' size={50} color={CommonStyles.markIconDisabled.color} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}></View>
-        </View>
+      {!isConnected ?
+        <OfflineMessage
+          title='Critiques indisponibles hors connexion'
+          navigation={navigation}
+          onRetry={() => SettingsManager.getConnectionStatus()} />
         :
         (loading ?
           <LoadingIndicator /> :
