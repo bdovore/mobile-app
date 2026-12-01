@@ -183,6 +183,9 @@ const headerCommonOptions = {
   // Le titre se réduit pour laisser toute leur place aux boutons : sur iOS,
   // les deux côtés doivent garder leur largeur, sinon le libellé du bouton
   // retour déborde sur le titre centré.
+  // il vaut mieux masquer le label sur ios sinon le titre n'est quasiment pas affiché dans la plupart des cas
+  headerBackTitleVisible: Platform.OS === 'ios' ? false : undefined,
+  
   headerTitleContainerStyle: { flexShrink: 1 },
   headerLeftContainerStyle: { flexBasis: 'auto' },
   headerRightContainerStyle: { flexBasis: 'auto' },
