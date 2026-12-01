@@ -37,6 +37,7 @@ import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useRetryLater } from '../hooks/useRetryLater';
 import { OfflineMessage } from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
 import { AlbumItem } from '../components/AlbumItem';
@@ -55,7 +56,6 @@ const newsModeMap = {
 };
 
 let cachedToken = '';
-let timeout = [null, null];
 
 function NewsScreen({ route, navigation }) {
 
@@ -117,8 +117,6 @@ function NewsScreen({ route, navigation }) {
     });
     return () => {
       willFocusSubscription();
-      if (timeout[0]) clearTimeout(timeout[0]);
-      if (timeout[1]) clearTimeout(timeout[1]);
     };
   }, []);
 
@@ -131,6 +129,7 @@ function NewsScreen({ route, navigation }) {
     wasConnected.current = isConnected;
   }, [isConnected]);
 
+  const retryUserNewsLater = useRetryLater(() => fetchUserNewsData());
   const fetchUserNewsData = async () => {
     if (global.isConnected) {
       if (global.verbose) {
@@ -141,14 +140,15 @@ function NewsScreen({ route, navigation }) {
       setScrollPos([40, 40, 40]);
       APIManager.fetchUserNews({ navigation: navigation }, onUserNewsFetched, { nb_mois: '0' })
         .then().catch((error) => { setLoading(false); console.debug(error); });
-    } else if (!timeout[0] && userNewsAlbums.length == 0) {
-      if (verbose) {
+    } else if (userNewsAlbums.length == 0) {
+      if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch user\'s news again in 2sec.');
       }
-      timeout[0] = setTimeout(fetchUserNewsData, 2000);
+      retryUserNewsLater();
     }
   }
 
+  const retryNewsLater = useRetryLater(() => fetchNewsData());
   const fetchNewsData = async () => {
     if (global.isConnected) {
       const requestId = ++newsRequest.current;
@@ -162,11 +162,11 @@ function NewsScreen({ route, navigation }) {
       setForthcomingAlbums([]);
       APIManager.fetchNews(newsModeMap[collectionGenre], { navigation: navigation }, ifCurrent(onForthcomingAlbumsFetched), { mode: 2, period: '-2' })
         .then().catch((error) => { setLoading(false); console.debug(error); });
-    } else if (!timeout[1] && trendAlbums.length == 0) {
-      if (verbose) {
+    } else if (trendAlbums.length == 0) {
+      if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch news again in 2sec.');
       }
-      timeout[1] = setTimeout(fetchNewsData, 2000);
+      retryNewsLater();
     }
   }
 

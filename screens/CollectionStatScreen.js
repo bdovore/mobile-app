@@ -33,6 +33,7 @@ import { CommonStyles } from '../styles/CommonStyles';
 import { getMenuTheme } from '../styles/MenuTheme';
 import { OfflineMessage } from '../components/OfflineMessage';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useRetryLater } from '../hooks/useRetryLater';
 import { CollapsableSection } from '../components/CollapsableSection';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -40,7 +41,6 @@ import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
 
-let timeout = null;
 
 // Number of entries displayed in the rankings
 const RankingSize = 10;
@@ -193,7 +193,6 @@ function CollectionStatScreen({ route, navigation }) {
     });
     return () => {
       willFocusSubscription();
-      if (timeout) clearTimeout(timeout);
     };
   }, []);
 
@@ -208,6 +207,7 @@ function CollectionStatScreen({ route, navigation }) {
     wasConnected.current = isConnected;
   }, [isConnected]);
 
+  const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
@@ -215,11 +215,11 @@ function CollectionStatScreen({ route, navigation }) {
       }
       setErrortext('');
       fetchInfo();
-    } else if (!timeout && (!dataGenre || dataGenre.length == 0)) {
+    } else if (!dataGenre || dataGenre.length == 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch user\'s info again in 2sec.');
       }
-      timeout = setTimeout(fetchData, 2000);
+      retryFetchLater();
     }
   }
 

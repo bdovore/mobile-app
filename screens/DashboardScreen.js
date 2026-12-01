@@ -35,6 +35,7 @@ import { CoverImage } from '../components/CoverImage';
 import { Icon } from '../components/Icon';
 import { OfflineMessage } from '../components/OfflineMessage';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useRetryLater } from '../hooks/useRetryLater';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
@@ -43,7 +44,6 @@ import { LoadingIndicator } from '../components/LoadingIndicator';
 import { SectionHeader } from '../components/SectionHeader';
 
 
-let timeout = null;
 
 // Key figure: icon in a tinted chip on the left, value in bold and caption on the right
 function StatTile({ icon, value, caption, detail, theme }) {
@@ -79,7 +79,6 @@ function DashboardScreen({ route, navigation }) {
     });
     return () => {
       willFocusSubscription();
-      if (timeout) clearTimeout(timeout);
     };
   }, []);
 
@@ -94,6 +93,7 @@ function DashboardScreen({ route, navigation }) {
     wasConnected.current = isConnected;
   }, [isConnected]);
 
+  const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
@@ -102,11 +102,11 @@ function DashboardScreen({ route, navigation }) {
       setLoading(true);
       setErrortext('');
       fetchInfo();
-    } else if (!timeout && (!data || data.length == 0)) {
+    } else if (!data || data.length == 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch user\'s info again in 2sec.');
       }
-      timeout = setTimeout(fetchData, 2000);
+      retryFetchLater();
     }
   }
 

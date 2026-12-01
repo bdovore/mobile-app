@@ -36,6 +36,7 @@ import { ReviewCard } from '../components/ReviewCard';
 import { Icon } from '../components/Icon';
 import { OfflineMessage } from '../components/OfflineMessage';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useRetryLater } from '../hooks/useRetryLater';
 // import { ScrollView } from 'react-native-gesture-handler';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
@@ -44,7 +45,6 @@ import * as Helpers from '../api/Helpers';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 
 
-let timeout = null;
 
 function CommentsScreen({ route, navigation }) {
 
@@ -74,7 +74,6 @@ function CommentsScreen({ route, navigation }) {
     }
     return () => {
       willFocusSubscription();
-      if (timeout) clearTimeout(timeout);
     };
   }, []);
 
@@ -89,6 +88,7 @@ function CommentsScreen({ route, navigation }) {
     wasConnected.current = isConnected;
   }, [isConnected]);
 
+  const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
@@ -97,11 +97,11 @@ function CommentsScreen({ route, navigation }) {
       setLoading(true);
       setErrortext('');
       fetchComments();
-    } else if (!timeout && comments.length == 0) {
+    } else if (comments.length == 0) {
       if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch comments again in 2sec.');
       }
-      timeout = setTimeout(fetchData, 2000);
+      retryFetchLater();
     }
   }
 

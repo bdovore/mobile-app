@@ -39,6 +39,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { OfflineMessage } from '../components/OfflineMessage';
 import { useAlbumPresentation } from '../hooks/useAlbumPresentation';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useRetryLater } from '../hooks/useRetryLater';
 import { AlbumItem } from '../components/AlbumItem';
 import { bdovored, bdovorlightred, AlbumItemHeight, CommonStyles } from '../styles/CommonStyles';
 
@@ -54,7 +55,6 @@ let loadedSeries = 0;
 let collectionGenre = 0;
 let albums = [];
 let series = [];
-let timeout = null;
 
 function ToCompleteScreen({ route, navigation }) {
 
@@ -126,7 +126,6 @@ function ToCompleteScreen({ route, navigation }) {
     });
     return () => {
       willFocusSubscription();
-      if (timeout) clearTimeout(timeout);
     };
   }, []);
 
@@ -138,6 +137,7 @@ function ToCompleteScreen({ route, navigation }) {
     wasConnected.current = isConnected;
   }, [isConnected]);
 
+  const retryFetchLater = useRetryLater(() => fetchData());
   const fetchData = () => {
     if (global.isConnected) {
       if (global.verbose) {
@@ -149,11 +149,11 @@ function ToCompleteScreen({ route, navigation }) {
       setErrortext('');
       setScrollPos([0, 0]);
       fetchSeries();
-    } else if (!timeout && series.length == 0 && albums.length == 0) {
-      if (verbose) {
+    } else if (series.length == 0 && albums.length == 0) {
+      if (global.verbose) {
         Helpers.showToast(false, 'Will try to fetch tocomplete again in 2sec.');
       }
-      timeout = setTimeout(fetchData, 2000);
+      retryFetchLater();
     }
   }
 
