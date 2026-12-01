@@ -36,6 +36,7 @@ import Toast from 'react-native-toast-message';
 import { DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { rebuildSheet } from './styles/CommonStyles';
 import MainTab from './routes/MainTab';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 declare global {
   var isDarkMode: boolean;
@@ -50,10 +51,12 @@ const App = () => {
   rebuildSheet();
 
   return (
-    <NavigationContainer theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
-      <MainTab />
-      <Toast />
-    </NavigationContainer>
+    <ErrorBoundary>
+      <NavigationContainer theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
+        <MainTab />
+        <Toast />
+      </NavigationContainer>
+    </ErrorBoundary>
   );
 };
 
