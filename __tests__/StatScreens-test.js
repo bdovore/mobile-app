@@ -21,6 +21,7 @@ jest.mock('../components/CollapsableSection', () => ({
 jest.mock('react-native-elements/dist/helpers', () => ({ScreenWidth: 400}));
 jest.mock('../api/CollectionManager', () => ({
   getAlbumInCollection: jest.fn(),
+  getAlbums: jest.fn(() => []),
 }));
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
@@ -42,6 +43,7 @@ jest.mock('../api/APIManager', () => ({
 }));
 
 const APIManager = require('../api/APIManager');
+const CollectionManager = require('../api/CollectionManager');
 const DashboardScreen = require('../screens/DashboardScreen').default;
 const CollectionStatScreen = require('../screens/CollectionStatScreen').default;
 const CommentsScreen = require('../screens/CommentsScreen').default;
@@ -143,6 +145,31 @@ describe('CollectionStatScreen', () => {
       tree = render(CollectionStatScreen);
     }).not.toThrow();
     expect(texts(tree)).toContain(networkError.error);
+  });
+
+  it('shows the purchases of the albums of the collection', () => {
+    answer({
+      genre: {error: '', items: []},
+      auteur: {error: '', items: []},
+      editeur: {error: '', items: []},
+      note: {error: '', items: []},
+    });
+    const today = new Date();
+    const date =
+      today.getFullYear() +
+      '-' +
+      String(today.getMonth() + 1).padStart(2, '0') +
+      '-' +
+      String(today.getDate()).padStart(2, '0');
+    CollectionManager.getAlbums.mockReturnValue([
+      {DATE_ACHAT: date, cote: '12.5'},
+      {DATE_ACHAT: date, PRIX_BDNET: '10', FLG_CADEAU: 'O'},
+    ]);
+    const tree = render(CollectionStatScreen);
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(['2', '1 achat · 1 cadeau — 22,50\u00a0€']),
+    );
+    CollectionManager.getAlbums.mockReturnValue([]);
   });
 
   it('does not crash on an empty collection', () => {

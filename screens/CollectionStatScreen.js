@@ -39,6 +39,8 @@ import {CollapsableSection} from '../components/CollapsableSection';
 import {LoadingIndicator} from '../components/LoadingIndicator';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
+import CollectionManager from '../api/CollectionManager';
+import {PurchaseChart} from '../components/PurchaseChart';
 import * as Helpers from '../api/Helpers';
 
 // Number of entries displayed in the rankings
@@ -355,6 +357,16 @@ function CollectionStatScreen({route, navigation}) {
               {errortext}
             </Text>
           ) : null}
+          {/* Computed from the albums stored on the device */}
+          <CollapsableSection
+            sectionName="Mes achats"
+            icon="cart-outline"
+            noAnimation={true}>
+            <PurchaseChart
+              albums={CollectionManager.getAlbums()}
+              theme={theme}
+            />
+          </CollapsableSection>
           {renderSection('Genres préférés', 'tag-outline', dataGenre, data => (
             <ColumnChart
               items={ranking(data)}
