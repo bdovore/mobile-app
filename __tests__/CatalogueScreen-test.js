@@ -3,10 +3,16 @@ import {act, create} from 'react-test-renderer';
 import {StyleSheet, TextInput} from 'react-native';
 import SearchScreen from '../screens/SearchScreen';
 import * as API from '../api/APIManager';
+import CollectionManager from '../api/CollectionManager';
 
 jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
 jest.mock('../components/Icon', () => ({Icon: () => null}));
-jest.mock('../api/Helpers', () => ({toDict: value => value}));
+jest.mock('../components/CoverImage', () => ({CoverImage: () => null}));
+jest.mock('../api/Helpers', () => ({
+  toDict: value => value,
+  renderSeparator: () => null,
+  pluralize: (nb, word) => word + (nb > 1 ? 's' : ''),
+}));
 jest.mock('../api/SettingsManager', () => {
   const getConnectivity = () => ({
     forceOffline: !!global.forceOffline,
@@ -22,10 +28,16 @@ jest.mock('../api/SettingsManager', () => {
     },
   };
 });
-jest.mock('../api/CollectionManager', () => ({}));
+jest.mock('../api/CollectionManager', () => ({
+  getAlbumEditionsInCollection: jest.fn(() => []),
+  getSerieInCollection: jest.fn(() => null),
+  getNbOfUserAlbumsInSerie: jest.fn(() => 0),
+}));
 jest.mock('../styles/CommonStyles', () => ({
   bdovored: '#900',
   CommonStyles: {iconStyle: {}, screenStyle: {}},
+  AlbumImageWidth: 90,
+  AlbumImageHeight: 122,
 }));
 jest.mock('../api/APIManager', () => ({
   bdovoreBaseURL: 'https://test.invalid',
@@ -77,7 +89,13 @@ it('explore une série à la demande, ouvre un tome et retrouve la série après
       {scope: 'alb', serie: 1, offset: 0},
       expect.anything(),
     );
-    await press(node => node.findAllByProps({numberOfLines: 2}).length > 0);
+    // The tome tile of the serie preview
+    await press(
+      node =>
+        node.findAll(child =>
+          [].concat(child.props.children).includes('Arctic-Nation'),
+        ).length > 0,
+    );
     expect(navigation.push).toHaveBeenCalledWith('Album', {item: {ID_TOME: 3}});
     const change = async text =>
       act(async () => tree.root.findByType(TextInput).props.onChangeText(text));
@@ -231,5 +249,79 @@ it('affiche les types seulement pendant la recherche avec Tout sélectionné par
   } finally {
     await act(async () => tree?.unmount());
     jest.useRealTimers();
+  }
+});
+
+it('présente les résultats comme la collection, avec leur état dans la collection', async () => {
+  jest.useFakeTimers();
+  global.isConnected = true;
+  API.catalogueRequest.mockReset();
+  API.catalogueRequest.mockResolvedValue({
+    groups: {
+      ser: {rows: [{id: 1, label: 'Blacksad', subtitle: 'Polar'}], more: false},
+      alb: {
+        rows: [
+          {
+            id: 3,
+            label: 'Arctic-Nation',
+            subtitle: 'Blacksad',
+            number: 2,
+            ID_SERIE: 1,
+          },
+          {
+            id: 4,
+            label: 'Âme rouge',
+            subtitle: 'Blacksad',
+            number: 3,
+            ID_SERIE: 1,
+          },
+        ],
+        more: false,
+      },
+    },
+  });
+  CollectionManager.getSerieInCollection.mockReturnValue({NB_ALBUM: 7});
+  CollectionManager.getNbOfUserAlbumsInSerie.mockReturnValue(2);
+  CollectionManager.getAlbumEditionsInCollection.mockImplementation(id =>
+    id === 3 ? [{}] : [],
+  );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(<SearchScreen navigation={{push: jest.fn()}} />);
+    });
+    await act(async () =>
+      tree.root.findByType(TextInput).props.onChangeText('Blacksad'),
+    );
+    await act(async () => jest.advanceTimersByTime(300));
+    const texts = tree.root
+      .findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.children === 'string',
+      )
+      .map(node => node.props.children);
+    expect(texts).toEqual(
+      expect.arrayContaining(['Polar', 'Dans ma collection', 'Blacksad']),
+    );
+    // One owned album only, and the progress of the serie
+    // The screen keeps a hidden list mounted: one badge per owned album row
+    const count = text => texts.filter(t => t === text).length;
+    expect(count('Dans ma collection')).toBe(count('Arctic-Nation'));
+    // Directly after the owned album, not after the other one
+    texts.forEach((text, index) => {
+      if (text === 'Âme rouge') {
+        expect(texts[index + 2]).not.toBe('Dans ma collection');
+      }
+    });
+    expect(
+      tree.root.findAllByProps({children: '2 / 7'}).length,
+    ).toBeGreaterThan(0);
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+    CollectionManager.getSerieInCollection.mockReturnValue(null);
+    CollectionManager.getNbOfUserAlbumsInSerie.mockReturnValue(0);
+    CollectionManager.getAlbumEditionsInCollection.mockReturnValue([]);
   }
 });

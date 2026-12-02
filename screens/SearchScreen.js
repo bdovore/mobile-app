@@ -47,12 +47,13 @@ import {SearchField} from '../components/SearchField';
 import {SectionHeader} from '../components/SectionHeader';
 import {SegmentedControl} from '../components/SegmentedControl';
 import * as API from '../api/APIManager';
-import {toDict} from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useCatalogue} from '../api/useCatalogue';
 import {CommonStyles} from '../styles/CommonStyles';
+import {CoverImage} from '../components/CoverImage';
+import * as Helpers from '../api/Helpers';
 import {getMenuTheme} from '../styles/MenuTheme';
 
 const names = {ser: 'Séries', alb: 'Albums', aut: 'Auteurs'};
@@ -171,6 +172,171 @@ function SeriePreview({serie, open}) {
   );
 }
 
+// State of a result in the collection stored on the device: the album is
+// owned, or the number of albums owned in the serie (with its total when the
+// serie is in the collection)
+function collectionState(kind, row) {
+  if (kind === 'alb' && row.ID_SERIE) {
+    return {
+      owned:
+        CollectionManager.getAlbumEditionsInCollection(row.id, row.ID_SERIE)
+          .length > 0,
+    };
+  }
+  if (kind === 'ser') {
+    const serie = CollectionManager.getSerieInCollection(row.id);
+    return {
+      nbUserAlbums: CollectionManager.getNbOfUserAlbumsInSerie(row.id),
+      nbAlbums: serie?.NB_ALBUM > 0 ? serie.NB_ALBUM : 0,
+    };
+  }
+  return {};
+}
+
+// Owned albums of a serie, as in the collection list
+function SerieProgress({nbUserAlbums, nbAlbums}) {
+  const theme = getMenuTheme();
+  const isComplete = nbAlbums > 0 && nbUserAlbums >= nbAlbums;
+  const color = isComplete ? theme.success : theme.text;
+  return (
+    <View style={styles.progress}>
+      <View style={styles.progressLabel}>
+        <Icon
+          name="bookshelf"
+          size={14}
+          color={isComplete ? theme.success : theme.muted}
+        />
+        <Text style={[styles.progressText, {color: theme.muted}]}>
+          <Text style={[styles.progressCount, {color}]}>
+            {nbAlbums > 0 ? nbUserAlbums + ' / ' + nbAlbums : nbUserAlbums}
+          </Text>{' '}
+          {Helpers.pluralize(nbAlbums || nbUserAlbums, 'album')} dans ma
+          collection
+        </Text>
+      </View>
+      {nbAlbums > 0 ? (
+        <View style={[styles.progressTrack, {backgroundColor: theme.chip}]}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${Math.max(
+                  Math.min(1, nbUserAlbums / nbAlbums) * 100,
+                  3,
+                )}%`,
+                backgroundColor: theme.success,
+              },
+            ]}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// Result row, presented as the items of the collection: large cover, title,
+// serie, tags, then the state of the result in the collection
+function ResultRow({kind, item, isOpen, onPress}) {
+  const theme = getMenuTheme();
+  const isSeries = kind === 'ser';
+  const chevron = (
+    <Icon
+      name={isOpen ? 'chevron-up' : isSeries ? 'chevron-down' : 'chevron-right'}
+      size={22}
+      color={isOpen ? theme.accent : theme.muted}
+      style={styles.chevron}
+    />
+  );
+  const rowStyle = ({pressed}) => [
+    styles.row,
+    (pressed || isOpen) && {backgroundColor: theme.chip},
+  ];
+
+  if (kind === 'aut') {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        style={state => [rowStyle(state), styles.authorRow]}
+        onPress={onPress}>
+        <View style={[styles.avatar, {backgroundColor: theme.activeChip}]}>
+          <Text style={[styles.avatarText, {color: theme.accent}]}>
+            {(item.label || '?').trim().charAt(0).toUpperCase()}
+          </Text>
+        </View>
+        <Text
+          style={[styles.title, styles.flex, {color: theme.text}]}
+          numberOfLines={2}>
+          {item.label || 'Sans titre'}
+        </Text>
+        {chevron}
+      </Pressable>
+    );
+  }
+
+  const {owned, nbUserAlbums, nbAlbums} = collectionState(kind, item);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={isSeries ? {expanded: isOpen} : {}}
+      style={rowStyle}
+      onPress={onPress}>
+      <CoverImage
+        item={{IMG_COUV: item.cover || 'default.png'}}
+        category={1}
+        style={styles.resultCover}
+      />
+      <View style={styles.content}>
+        <Text
+          style={[styles.title, {color: theme.text}]}
+          numberOfLines={2}
+          textBreakStrategy="balanced">
+          {item.label || 'Sans titre'}
+        </Text>
+        {!isSeries && item.subtitle ? (
+          <Text
+            style={[styles.subtitle, {color: theme.muted}]}
+            numberOfLines={1}>
+            {item.subtitle}
+          </Text>
+        ) : null}
+        <View style={styles.tags}>
+          {!isSeries && item.number > 0 ? (
+            <Text
+              style={[
+                styles.tag,
+                {backgroundColor: theme.chip, color: theme.text},
+              ]}>
+              Tome {item.number}
+            </Text>
+          ) : null}
+          {isSeries && item.subtitle ? (
+            <Text
+              style={[
+                styles.tag,
+                {backgroundColor: theme.chip, color: theme.text},
+              ]}
+              numberOfLines={1}>
+              {item.subtitle}
+            </Text>
+          ) : null}
+          {owned ? (
+            <View style={[styles.pill, {backgroundColor: theme.successBg}]}>
+              <Icon name="check" size={14} color={theme.success} />
+              <Text style={[styles.pillText, {color: theme.success}]}>
+                Dans ma collection
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        {nbUserAlbums > 0 ? (
+          <SerieProgress nbUserAlbums={nbUserAlbums} nbAlbums={nbAlbums} />
+        ) : null}
+      </View>
+      {chevron}
+    </Pressable>
+  );
+}
+
 function CatalogueList({params, open}) {
   const theme = getMenuTheme();
   const {page, busy, error, load} = useCatalogue(params);
@@ -212,19 +378,16 @@ function CatalogueList({params, open}) {
           />
         ) : null
       }
+      ItemSeparatorComponent={Helpers.renderSeparator}
       renderItem={({item, section: {kind}}) => {
         const isSeries = kind === 'ser';
         const isOpen = isSeries && expanded === item.id;
         return (
           <View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={isSeries ? {expanded: isOpen} : {}}
-              style={({pressed}) => [
-                styles.row,
-                {borderBottomColor: theme.separator},
-                (pressed || isOpen) && {backgroundColor: theme.chip},
-              ]}
+            <ResultRow
+              kind={kind}
+              item={item}
+              isOpen={isOpen}
               onPress={() => {
                 Keyboard.dismiss();
                 if (isSeries) {
@@ -232,42 +395,8 @@ function CatalogueList({params, open}) {
                 } else {
                   open(kind, item);
                 }
-              }}>
-              {kind !== 'aut' ? (
-                <Cover row={item} />
-              ) : (
-                <View
-                  style={[styles.avatar, {backgroundColor: theme.activeChip}]}>
-                  <Text style={[styles.avatarText, {color: theme.accent}]}>
-                    {(item.label || '?').trim().charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.flex}>
-                <Text style={[styles.title, {color: theme.text}]}>
-                  {item.label || 'Sans titre'}
-                </Text>
-                {!!item.subtitle && (
-                  <Text
-                    style={[styles.subtitle, {color: theme.muted}]}
-                    numberOfLines={1}>
-                    {item.subtitle}
-                    {item.number ? ' · T' + item.number : ''}
-                  </Text>
-                )}
-              </View>
-              <Icon
-                name={
-                  isOpen
-                    ? 'chevron-up'
-                    : isSeries
-                    ? 'chevron-down'
-                    : 'chevron-right'
-                }
-                size={22}
-                color={isOpen ? theme.accent : theme.muted}
-              />
-            </Pressable>
+              }}
+            />
             {isOpen && <SeriePreview serie={item} open={open} />}
           </View>
         );
@@ -367,7 +496,7 @@ export default function SearchScreen({navigation}) {
           throw new Error('Cette fiche est indisponible.');
         }
         if (kind === 'alb' && global.db) {
-          item = toDict(
+          item = Helpers.toDict(
             CollectionManager.getFirstAlbumEditionOfSerieInCollection(item),
           );
         }
@@ -461,15 +590,68 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   noticeText: {fontSize: 13, marginLeft: 6},
+  // Same layout as the items of the collection (AlbumItem, SerieItem), with
+  // a smaller cover so that more results are visible at once
   row: {
-    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingLeft: 8,
   },
+  resultCover: {
+    width: 64,
+    height: 87,
+    marginLeft: 0,
+    marginRight: 0,
+    marginVertical: 6,
+    borderRadius: 4,
+  },
+  authorRow: {
+    minHeight: 64,
+    gap: 12,
+    paddingLeft: 12,
+    paddingVertical: 8,
+  },
+  content: {
+    flex: 1,
+    overflow: 'hidden',
+    marginLeft: 12,
+    marginVertical: 6,
+  },
+  chevron: {marginHorizontal: 8},
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 6,
+  },
+  tag: {
+    fontSize: 12,
+    fontWeight: '500',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pillText: {fontSize: 12, fontWeight: '600', marginLeft: 4},
+  progress: {marginTop: 8},
+  progressLabel: {flexDirection: 'row', alignItems: 'center'},
+  progressText: {fontSize: 12, marginLeft: 5, flexShrink: 1},
+  progressCount: {fontSize: 13, fontWeight: '700'},
+  progressTrack: {
+    height: 5,
+    borderRadius: 3,
+    marginTop: 5,
+    overflow: 'hidden',
+  },
+  progressFill: {height: '100%', borderRadius: 3},
   cover: {width: 40, height: 54, borderRadius: 4},
   avatar: {
     width: 40,
@@ -479,7 +661,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {fontSize: 17, fontWeight: '700'},
-  title: {fontSize: 15, fontWeight: '600'},
+  title: {fontSize: 16, fontWeight: '600'},
   subtitle: {fontSize: 13, marginTop: 2},
   preview: {paddingVertical: 10, paddingLeft: 12},
   previewActions: {
