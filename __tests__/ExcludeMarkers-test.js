@@ -43,6 +43,7 @@ jest.mock('../api/CollectionManager', () => ({
   resetAlbumFlags: jest.fn(),
   getNbOfUserAlbumsInSerie: jest.fn(() => 2),
   isSerieComplete: jest.fn(() => false),
+  getSerieAlbumsToWish: jest.fn(() => []),
   isSerieExcluded: jest.fn(() => false),
   setAlbumExcludedFlag: jest.fn(),
   setSerieExcludeFlag: jest.fn(),

@@ -98,6 +98,45 @@ export function SerieMarkers({
     );
   };
 
+  const wishEverything = () => {
+    if (!Helpers.checkConnection()) {
+      return;
+    }
+
+    setProcessingBit('wishingall', true);
+    CollectionManager.addSerieToWishlist(serie, () => {
+      setProcessingBit('wishingall', false);
+      refreshCallback();
+    });
+  };
+
+  const onWantAll = () => {
+    if (!global.isConnected) {
+      return;
+    }
+
+    const nb = albumsToWish.length;
+    Alert.alert(
+      serie.NOM_SERIE,
+      (nb === 1
+        ? "Ajouter l'album manquant"
+        : 'Ajouter les ' + nb + ' albums manquants') +
+        ' à votre wishlist ?\n(hors intégrales, coffrets et éditions spéciales)',
+      [
+        {
+          text: 'Ajouter',
+          onPress: () => wishEverything(),
+        },
+        {
+          text: 'Annuler',
+          onPress: () => {},
+          style: 'cancel',
+        },
+      ],
+      {cancelable: true},
+    );
+  };
+
   const onExcludeIt = async () => {
     if (!global.isConnected) {
       return;
@@ -135,6 +174,7 @@ export function SerieMarkers({
   );
   const isSerieComplete = CollectionManager.isSerieComplete(serie.ID_SERIE);
   const isSerieExcluded = serie.IS_EXCLU == 1;
+  const albumsToWish = CollectionManager.getSerieAlbumsToWish(serieAlbums);
 
   if (gridMode) {
     // Icon-only marker displayed over the cover
@@ -164,6 +204,17 @@ export function SerieMarkers({
           checked={isSerieComplete}
           processing={isProcessing('addingall')}
           onPress={onHaveAll}
+        />
+      ) : null}
+
+      {albumsToWish.length > 0 || isProcessing('wishingall') ? (
+        <MarkerButton
+          icon="heart-outline"
+          checkedIcon="heart"
+          text="Je veux tout !"
+          tone="accent"
+          processing={isProcessing('wishingall')}
+          onPress={onWantAll}
         />
       ) : null}
 

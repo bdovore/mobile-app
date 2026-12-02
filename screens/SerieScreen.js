@@ -92,6 +92,17 @@ function SerieScreen({route, navigation}) {
 
   useFocusEffect(toggle);
 
+  // After a change on the whole serie (e.g. "Je veux tout"): new album objects
+  // make every album marker read again its state from the local collection
+  const refreshAlbums = useCallback(() => {
+    setSerieAlbums(sections =>
+      sections.map(section => ({
+        ...section,
+        data: section.data.map(album => ({...album})),
+      })),
+    );
+  }, []);
+
   const refreshDataIfNeeded = (force = false) => {
     if (force) {
       console.debug('refresh data serie ' + serie.ID_SERIE);
@@ -552,7 +563,7 @@ function SerieScreen({route, navigation}) {
                 reduceMode={true}
                 showExclude={true}
                 serieAlbums={getAlbums()}
-                refreshCallback={toggle}
+                refreshCallback={refreshAlbums}
               />
             </View>
           </View>

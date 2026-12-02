@@ -16,6 +16,7 @@ jest.mock('../api/APIManager', () => ({
   deleteAlbumInCollection: jest.fn(() => Promise.resolve()),
   addSerieInCollection: jest.fn(() => Promise.resolve()),
   fetchSerie: jest.fn(() => Promise.resolve()),
+  wishlistSerieInCollection: jest.fn(() => Promise.resolve()),
 }));
 
 jest.mock('../api/Helpers', () => {
@@ -546,5 +547,85 @@ describe('adding a whole serie', () => {
     );
 
     expect(global.db.objectForPrimaryKey('Series', 100).NB_USER_ALBUM).toBe(2);
+  });
+});
+
+describe('wishing a whole serie', () => {
+  beforeEach(() => {
+    global.excludeAlbums = {};
+  });
+
+  it('lists only the regular albums neither owned, wished nor excluded', () => {
+    addLocal('Albums', [album(1, 10, 100)]);
+    addLocal('Wishes', [album(2, 20, 100, {FLG_ACHAT: 'O'})]);
+    global.excludeAlbums[uid(album(3, 30))] = true;
+    const serieAlbums = [
+      album(1, 10, 100),
+      album(2, 20, 100),
+      album(3, 30, 100),
+      album(4, 40, 100),
+      album(5, 50, 100, {FLG_INT_TOME: 'O'}),
+      album(6, 60, 100, {FLG_TYPE_TOME: 1}),
+      album(7, 70, 100, {TITRE_TOME: 'Album 7 - TL'}),
+    ];
+
+    expect(
+      CollectionManager.getSerieAlbumsToWish(serieAlbums).map(a => a.ID_TOME),
+    ).toEqual([4]);
+    expect(CollectionManager.getSerieAlbumsToWish(undefined)).toEqual([]);
+  });
+
+  it('saves in the wishlist the albums added by the server', () => {
+    APIManager.wishlistSerieInCollection.mockImplementation(
+      (id_serie, callback) => {
+        // The server answers with strings, like the other album requests
+        callback({
+          error: '',
+          items: [album('3', '30', '100'), album('4', '40', '100')],
+        });
+        return Promise.resolve();
+      },
+    );
+    const callback = jest.fn();
+
+    CollectionManager.addSerieToWishlist(serie(100), callback);
+
+    expect(APIManager.wishlistSerieInCollection).toHaveBeenCalledWith(
+      100,
+      expect.any(Function),
+    );
+    expect(callback).toHaveBeenCalled();
+    const wish = global.db.objectForPrimaryKey('Wishes', uid(album(4, 40)));
+    expect(wish.FLG_ACHAT).toBe('O');
+    expect(wish.DATE_AJOUT).toBe('2026-11-30 12:00:00');
+    expect(global.db.objects('Wishes').length).toBe(2);
+    // Nothing is added to the collection itself
+    expect(global.db.objects('Albums').length).toBe(0);
+    expect(Helpers.showToast).toHaveBeenCalledWith(
+      false,
+      '2 albums ajoutés à la wishlist.',
+    );
+  });
+
+  it('changes nothing locally when the server fails', () => {
+    APIManager.wishlistSerieInCollection.mockImplementation(
+      (id_serie, callback) => {
+        callback({error: 'Erreur de connexion au serveur.'});
+        return Promise.resolve();
+      },
+    );
+    const callback = jest.fn();
+
+    CollectionManager.addSerieToWishlist(serie(100), callback);
+
+    expect(callback).toHaveBeenCalledWith({
+      error: 'Erreur de connexion au serveur.',
+    });
+    expect(global.db.objects('Wishes').length).toBe(0);
+    expect(Helpers.showToast).toHaveBeenCalledWith(
+      true,
+      expect.any(String),
+      'Erreur de connexion au serveur.',
+    );
   });
 });
