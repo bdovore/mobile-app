@@ -30,6 +30,7 @@ import React, {useRef, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 
 import {SegmentedControl} from './SegmentedControl';
+import {DiagonalLabel} from './DiagonalLabel';
 import {Granularities, purchaseHistory} from '../api/PurchaseStats';
 import * as Helpers from '../api/Helpers';
 
@@ -254,15 +255,14 @@ export function PurchaseChart({albums, theme}) {
                 <View style={[styles.xLabels, {height: LabelHeight}]}>
                   {periods.map((period, index) => (
                     <View key={period.key} style={styles.xLabelCell}>
-                      <Text
-                        numberOfLines={1}
+                      <DiagonalLabel
+                        width={80}
                         style={[
-                          styles.xLabel,
                           {color: theme.text},
                           index === selectedIndex && styles.xLabelSelected,
                         ]}>
                         {period.label}
-                      </Text>
+                      </DiagonalLabel>
                     </View>
                   ))}
                 </View>
@@ -369,16 +369,6 @@ const styles = StyleSheet.create({
   },
   xLabelCell: {
     flex: 1,
-  },
-  xLabel: {
-    position: 'absolute',
-    top: 6,
-    right: '50%',
-    width: 80,
-    textAlign: 'right',
-    fontSize: 11,
-    transformOrigin: 'top right',
-    transform: [{rotate: '-45deg'}],
   },
   xLabelSelected: {
     fontWeight: '700',
