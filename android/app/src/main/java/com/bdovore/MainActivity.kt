@@ -27,4 +27,15 @@ class MainActivity : ReactActivity() {
     supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
     super.onCreate(savedInstanceState);
   }
+
+  // Called when the JS side has nothing left to go back to (root of the first tab).
+  // React Native (0.81, targetSdk 36) disables its back callback there and never
+  // enables it again: once the app is resumed, the back button would always send
+  // it to the background instead of popping screens. Send the task to the
+  // background ourselves, as Android does by default, keeping the callback enabled.
+  override fun invokeDefaultOnBackPressed() {
+    if (!moveTaskToBack(false)) {
+      super.invokeDefaultOnBackPressed()
+    }
+  }
 }
