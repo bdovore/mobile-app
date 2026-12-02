@@ -119,9 +119,11 @@ export function MenuCard({style, children}) {
 // Ligne de menu : pastille d'icône optionnelle, titre, sous-titre optionnel et élément à droite.
 // 'icon' est un nom d'icône ou une image (require(...)).
 // 'iconActive' colore seulement l'icône (ex. réglage activé), 'selected' surligne toute la ligne.
+// 'roundIcon' place l'icône dans un disque plutôt qu'un carré arrondi.
 export function MenuRow({
   icon,
   iconActive = false,
+  roundIcon = false,
   title,
   subtitle,
   selected = false,
@@ -147,6 +149,7 @@ export function MenuRow({
         <View
           style={[
             styles.iconChip,
+            roundIcon && styles.iconChipRound,
             {backgroundColor: selected ? theme.activeChip : theme.chip},
           ]}>
           {typeof icon === 'string' ? (
@@ -190,6 +193,7 @@ export function MenuRow({
 }
 
 // Menu de choix unique : options [{ key, label, icon?, subtitle? }], l'option 'selectedKey' est cochée.
+// 'roundIcons' place les icônes dans des disques.
 export function OptionSheet({
   isVisible,
   visibleSetter,
@@ -198,6 +202,7 @@ export function OptionSheet({
   selectedKey,
   onSelect,
   modalProps,
+  roundIcons = false,
 }) {
   const theme = getMenuTheme();
 
@@ -214,6 +219,7 @@ export function OptionSheet({
             <MenuRow
               key={option.key}
               icon={option.icon}
+              roundIcon={roundIcons}
               title={option.label}
               subtitle={option.subtitle}
               selected={selected}
@@ -299,6 +305,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconChipRound: {
+    borderRadius: 17,
   },
   iconImage: {
     width: 28,

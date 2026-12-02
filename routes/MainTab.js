@@ -54,6 +54,7 @@ import AlbumScreenBase from '../screens/AlbumScreen';
 import AuteurScreenBase from '../screens/AuteurScreen';
 import BarcodeScannerBase from '../screens/BarcodeScanner';
 import CollectionPanel from '../panels/CollectionPanel';
+import {CollectionGenreHeaderTitle} from '../components/CollectionGenreBadge';
 import CollectionScreenBase from '../screens/CollectionScreen';
 import CommentsScreenBase from '../screens/CommentsScreen';
 import DashboardScreenBase from '../screens/DashboardScreen';
@@ -314,13 +315,18 @@ function useCollectionGenre(initialGenre = 0, noAllEntry = false) {
     </>
   );
 
-  return [collectionGenre, genreButton];
+  // Screen title preceded by the badge of the displayed collection genre
+  const genreTitle = props => (
+    <CollectionGenreHeaderTitle {...props} genre={collectionGenre} />
+  );
+
+  return [collectionGenre, genreButton, genreTitle];
 }
 
 function CollectionScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, genreButton] = useCollectionGenre();
+  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre();
 
   return (
     <CollectionStack.Navigator
@@ -332,6 +338,7 @@ function CollectionScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
+            headerTitle: genreTitle,
             headerRight: () => (
               <HeaderButtons>
                 <HeaderButton
@@ -379,7 +386,7 @@ function CollectionScreens({navigation}) {
 function WishlistScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, genreButton] = useCollectionGenre();
+  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre();
 
   return (
     <WishlistStack.Navigator
@@ -391,6 +398,7 @@ function WishlistScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
+            headerTitle: genreTitle,
             headerRight: () => (
               <HeaderButtons>
                 <HeaderButton
@@ -412,7 +420,7 @@ function WishlistScreens({navigation}) {
 function ToCompleteScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, genreButton] = useCollectionGenre();
+  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre();
 
   return (
     <ToCompleteStack.Navigator
@@ -424,6 +432,7 @@ function ToCompleteScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
+            headerTitle: genreTitle,
             headerRight: () => (
               <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>
             ),
@@ -439,7 +448,10 @@ function NewsScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   // The news are always about a genre: BD by default, no "all" entry
-  const [collectionGenre, genreButton] = useCollectionGenre(1, true);
+  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre(
+    1,
+    true,
+  );
 
   return (
     <NewsStack.Navigator
@@ -451,6 +463,7 @@ function NewsScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
+            headerTitle: genreTitle,
             headerRight: () => (
               <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>
             ),

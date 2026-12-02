@@ -31,13 +31,7 @@ import {CommonActions} from '@react-navigation/native';
 
 import {OptionSheet} from '../components/MenuSheet';
 import CollectionManager from '../api/CollectionManager';
-
-const CollectionIcons = {
-  0: 'bookshelf',
-  1: require('../assets/genres/bd.png'),
-  2: require('../assets/genres/manga.png'),
-  3: require('../assets/genres/comics.png'),
-};
+import {CollectionGenreImages} from '../components/CollectionGenreBadge';
 
 function CollectionPanel({
   route,
@@ -64,7 +58,7 @@ function CollectionPanel({
     .map(([mode, title]) => ({
       key: mode,
       label: title[0],
-      icon: CollectionIcons[mode],
+      icon: CollectionGenreImages[mode],
     }));
 
   return (
@@ -75,6 +69,8 @@ function CollectionPanel({
       options={options}
       selectedKey={collectionGenre}
       onSelect={onCollectionGenreChanged}
+      // Discs, like the badge of the collection in the screen titles
+      roundIcons={true}
     />
   );
 }
