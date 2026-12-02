@@ -41,6 +41,7 @@ import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import CollectionManager from '../api/CollectionManager';
 import {PurchaseChart} from '../components/PurchaseChart';
+import {DiagonalLabel} from '../components/DiagonalLabel';
 import * as Helpers from '../api/Helpers';
 
 // Number of entries displayed in the rankings
@@ -152,11 +153,9 @@ function ColumnChart({items, color, theme, formatValue = v => String(v)}) {
           <View style={[styles.xLabels, {height: ColumnLabelHeight}]}>
             {items.map((item, index) => (
               <View key={index} style={styles.xLabelCell}>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.xLabel, {color: theme.text}]}>
+                <DiagonalLabel width={110} style={{color: theme.text}}>
                   {item.label}
-                </Text>
+                </DiagonalLabel>
               </View>
             ))}
           </View>
@@ -479,16 +478,6 @@ const styles = StyleSheet.create({
   },
   xLabelCell: {
     flex: 1,
-  },
-  xLabel: {
-    position: 'absolute',
-    top: 6,
-    right: '50%',
-    width: 110,
-    textAlign: 'right',
-    fontSize: 11,
-    transformOrigin: 'top right',
-    transform: [{rotate: '-45deg'}],
   },
   caption: {
     fontSize: 12,
