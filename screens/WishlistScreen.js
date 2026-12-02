@@ -41,6 +41,7 @@ import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
@@ -143,6 +144,12 @@ function WishlistScreen({route, navigation}) {
     [getGridItemLayout, gridDetails],
   );
 
+  const listData = Helpers.filterAlbumsWithSearchKeywords(
+    filteredData,
+    keywords,
+  );
+  const coverPrefetch = useCoverPrefetch(listData, 1, gridMode);
+
   const keyExtractor = useCallback(
     (item, index) =>
       String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
@@ -233,7 +240,8 @@ function WishlistScreen({route, navigation}) {
           maxToRenderPerBatch={10}
           windowSize={10}
           {...getListTuning(gridDetails)}
-          data={Helpers.filterAlbumsWithSearchKeywords(filteredData, keywords)}
+          data={listData}
+          {...coverPrefetch}
           keyExtractor={keyExtractor}
           renderItem={gridMode ? renderGridItem : renderItem}
           ItemSeparatorComponent={

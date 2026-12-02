@@ -170,6 +170,8 @@ describe('SerieScreen', () => {
       albums.map(a => a.ID_TOME),
     );
     expect(list().props.initialNumToRender).toBeUndefined();
+    // Covers are only prefetched in grid mode
+    expect(list().props.onViewableItemsChanged).toBeUndefined();
   });
 
   it('displays albums as virtualized rows of cards in grid mode', () => {
@@ -185,6 +187,10 @@ describe('SerieScreen', () => {
     // The section header still counts albums, not rows
     const header = list().props.renderSectionHeader({section: sections()[0]});
     expect(header.props.count).toBe(albums.length);
+    // The covers following the visible ones are prefetched: the list then
+    // also gets the key of its visible section headers
+    expect(list().props.onViewableItemsChanged).toEqual(expect.any(Function));
+    expect(list().props.keyExtractor(sections()[0], null)).toBe('null');
   });
 
   it('does not leave holes in the grid for hidden excluded albums', () => {
@@ -302,6 +308,9 @@ describe('AuteurScreen', () => {
     expect(sections()[0].data[0]).toHaveLength(
       Math.min(columns(), albums.length),
     );
+    expect(list().props.onViewableItemsChanged).toEqual(expect.any(Function));
+    // Also called for the visible section headers
+    expect(list().props.keyExtractor(sections()[0], null)).toBe('null');
   });
 
   it('opens the serie from a grid section header', () => {

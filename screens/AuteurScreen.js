@@ -45,6 +45,7 @@ import {
   sectionItems,
   useAlbumPresentation,
 } from '../hooks/useAlbumPresentation';
+import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
@@ -317,9 +318,12 @@ function AuteurScreen({route, navigation}) {
     [],
   );
 
+  // Also called with a section (not a row) for the visible section headers
   const gridKeyExtractor = useCallback(
     (row, index) =>
-      row.map(album => Helpers.getAlbumUID(album)).join('-') || String(index),
+      (Array.isArray(row) &&
+        row.map(album => Helpers.getAlbumUID(album)).join('-')) ||
+      String(index),
     [],
   );
 
@@ -371,6 +375,13 @@ function AuteurScreen({route, navigation}) {
     gridMode,
     numColumns,
   ]);
+
+  // Albums of all the sections, in display order (rows in grid mode)
+  const sectionAlbums = useMemo(
+    () => sections.flatMap(section => section.data).flat(),
+    [sections],
+  );
+  const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
 
   const selectedPresentationMode =
     displayMode === 'series'
@@ -520,6 +531,7 @@ function AuteurScreen({route, navigation}) {
         disableVirtualization={!gridMode}
         {...getListTuning(albumGridDetailCount(true))}
         sections={sections}
+        {...coverPrefetch}
         keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
         renderItem={gridMode ? renderGridAlbum : renderAlbum}
         renderSectionHeader={({section}) => {

@@ -12,14 +12,18 @@ jest.mock('react-native-elements', () => {
   const Image = 'Image';
   return {Image};
 });
-jest.mock('../api/SettingsManager', () => ({
-  __esModule: true,
-  default: {isWifiConnected: jest.fn(() => true)},
-}));
+jest.mock('../api/SettingsManager', () => {
+  const manager = {isWifiConnected: jest.fn(() => true)};
+  // Same rule as the real SettingsManager
+  manager.canDownloadImages = () =>
+    global.isConnected && !(global.imageOnWifi && !manager.isWifiConnected());
+  return {__esModule: true, default: manager};
+});
 jest.mock('../api/APIManager', () => ({
-  getAlbumCoverURL: item => 'https://example.test/couv/' + item.IMG_COUV,
-  getSerieCoverURL: item => 'https://example.test/couv/' + item.IMG_COUV,
-  getAuteurCoverURL: item => 'https://example.test/auteur/' + item.IMG_AUT,
+  getCoverURL: (item, category) =>
+    category === 2
+      ? 'https://example.test/auteur/' + item.IMG_AUT
+      : 'https://example.test/couv/' + item.IMG_COUV,
 }));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {defaultText: {}, evenSmallerText: {}, albumImageStyle: {}},

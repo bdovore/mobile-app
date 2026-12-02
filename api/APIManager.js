@@ -826,6 +826,19 @@ export function getSerieCoverURL(item) {
   );
 }
 
+// Cover URL of an item: 0 for a serie, 1 for an album, 2 for an author
+export function getCoverURL(item, category) {
+  switch (parseInt(category, 10)) {
+    case 0:
+      return getSerieCoverURL(item);
+    case 2:
+      return getAuteurCoverURL(item);
+    case 1:
+    default:
+      return getAlbumCoverURL(item);
+  }
+}
+
 export function getAuteurCoverURL(item) {
   return encodeURI(
     bdovoreBaseURL +

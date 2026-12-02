@@ -50,6 +50,7 @@ import {
   chunkSections,
   useAlbumPresentation,
 } from '../hooks/useAlbumPresentation';
+import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
@@ -298,9 +299,12 @@ function SerieScreen({route, navigation}) {
     [],
   );
 
+  // Also called with a section (not a row) for the visible section headers
   const gridKeyExtractor = useCallback(
     (row, index) =>
-      row.map(album => Helpers.getAlbumUID(album)).join('-') || String(index),
+      (Array.isArray(row) &&
+        row.map(album => Helpers.getAlbumUID(album)).join('-')) ||
+      String(index),
     [],
   );
 
@@ -333,6 +337,13 @@ function SerieScreen({route, navigation}) {
     // excluded albums are read from the database
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serieAlbums, gridMode, numColumns, showExcludedAlbums, toggleElement]);
+
+  // Albums of all the sections, in display order (rows in grid mode)
+  const sectionAlbums = useMemo(
+    () => sections.flatMap(section => section.data).flat(),
+    [sections],
+  );
+  const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
 
   const getItemLayout = sectionListGetItemLayout({
     // The height of the row with rowData at the given sectionIndex and rowIndex
@@ -572,6 +583,7 @@ function SerieScreen({route, navigation}) {
           windowSize={10}
           {...getListTuning(albumGridDetailCount(false))}
           sections={sections}
+          {...coverPrefetch}
           keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
           renderItem={gridMode ? renderGridAlbum : renderAlbum}
           renderSectionHeader={({section: {title, count, index}}) => (

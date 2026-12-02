@@ -258,6 +258,13 @@ class CSettingsManager {
       });
   }
 
+  // Whether images may be downloaded (otherwise only the cached ones are shown)
+  canDownloadImages() {
+    return (
+      global.isConnected && !(global.imageOnWifi && !this.isWifiConnected())
+    );
+  }
+
   isWifiConnected() {
     return (
       !global.forceOffline &&

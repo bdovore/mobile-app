@@ -39,6 +39,7 @@ import {IconButton} from '../components/IconButton';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
@@ -336,6 +337,16 @@ function NewsScreen({route, navigation}) {
     [getGridItemLayout, gridDetails],
   );
 
+  const listData = Helpers.filterAlbumsWithSearchKeywords(
+    newsMode === 0
+      ? filteredUserNewsAlbums
+      : newsMode === 1
+      ? trendAlbums
+      : filteredForthcomingAlbums,
+    keywords,
+  );
+  const coverPrefetch = useCoverPrefetch(listData, 1, gridMode);
+
   const keyExtractor = useCallback(
     (item, index) =>
       String(Helpers.isValid(item) ? Helpers.getAlbumUID(item) : index),
@@ -389,14 +400,8 @@ function NewsScreen({route, navigation}) {
             ItemSeparatorComponent={
               gridMode ? undefined : Helpers.renderSeparator
             }
-            data={Helpers.filterAlbumsWithSearchKeywords(
-              newsMode == 0
-                ? filteredUserNewsAlbums
-                : newsMode == 1
-                ? trendAlbums
-                : filteredForthcomingAlbums,
-              keywords,
-            )}
+            data={listData}
+            {...coverPrefetch}
             keyExtractor={keyExtractor}
             renderItem={gridMode ? renderGridAlbum : renderAlbum}
             extraData={toggleElement}

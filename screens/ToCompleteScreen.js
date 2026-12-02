@@ -42,6 +42,7 @@ import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineMessage} from '../components/OfflineMessage';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
@@ -362,6 +363,12 @@ function ToCompleteScreen({route, navigation}) {
     [getGridItemLayout, gridDetails],
   );
 
+  const listData =
+    collectionType === 0
+      ? Helpers.filterSeriesWithSearchKeywords(filteredSeries, keywords)
+      : Helpers.filterAlbumsWithSearchKeywords(filteredAlbums, keywords);
+  const coverPrefetch = useCoverPrefetch(listData, collectionType, gridMode);
+
   const keyExtractor = useCallback(
     (item, index) =>
       String(
@@ -457,17 +464,8 @@ function ToCompleteScreen({route, navigation}) {
             maxToRenderPerBatch={10}
             windowSize={10}
             {...getListTuning(gridDetails)}
-            data={
-              collectionType === 0
-                ? Helpers.filterSeriesWithSearchKeywords(
-                    filteredSeries,
-                    keywords,
-                  )
-                : Helpers.filterAlbumsWithSearchKeywords(
-                    filteredAlbums,
-                    keywords,
-                  )
-            }
+            data={listData}
+            {...coverPrefetch}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             ItemSeparatorComponent={

@@ -41,6 +41,7 @@ import {
 } from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import * as APIManager from '../api/APIManager';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 export function CoverImage({item, category, style, noResize, largeMode}) {
   const [width, setWidth] = useState(AlbumImageWidth);
@@ -49,17 +50,10 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
   const [notCached, setNotCached] = useState(false);
 
   // Computed while rendering (an effect would render every cover twice)
-  const source = useMemo(() => {
-    switch (parseInt(category, 10)) {
-      case 0:
-        return APIManager.getSerieCoverURL(item);
-      case 2:
-        return APIManager.getAuteurCoverURL(item);
-      case 1:
-      default:
-        return APIManager.getAlbumCoverURL(item);
-    }
-  }, [item, category]);
+  const source = useMemo(
+    () => APIManager.getCoverURL(item, category),
+    [item, category],
+  );
 
   useEffect(() => {
     setNotCached(false);
@@ -88,9 +82,10 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
 
   // When images cannot be downloaded, the cached ones are still shown (the
   // placeholder is only shown for the images which are not in the cache).
-  const nodownload =
-    !global.isConnected ||
-    (global.imageOnWifi && !SettingsManager.isWifiConnected());
+  const nodownload = !SettingsManager.canDownloadImages();
+  // Shown while the image is loading (light grey by default, which stands out
+  // in the dark theme)
+  const placeholderStyle = {backgroundColor: getMenuTheme().chip};
 
   return nodownload && notCached ? (
     <View style={[{width, height, backgroundColor: 'lightgrey'}, style]}>
@@ -117,6 +112,7 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
           setNotCached(true);
         }
       }}
+      placeholderStyle={placeholderStyle}
       style={[
         CommonStyles.albumImageStyle,
         noResize ? {resizeMode: 'cover'} : {height, width},

@@ -39,6 +39,7 @@ import {format} from 'react-string-format';
 
 import {PresentationToggle} from '../components/PresentationToggle';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
+import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {
@@ -504,6 +505,16 @@ function CollectionScreen({route, navigation}) {
     [getGridItemLayout, gridDetails],
   );
 
+  const listData =
+    collectionType === 0
+      ? filteredSeries
+        ? filteredSeries
+        : CollectionManager.getSeries()
+      : filteredAlbums
+      ? filteredAlbums
+      : CollectionManager.getAlbums();
+  const coverPrefetch = useCoverPrefetch(listData, collectionType, gridMode);
+
   const keyExtractor = useCallback(
     (item, index) =>
       String(
@@ -650,15 +661,8 @@ function CollectionScreen({route, navigation}) {
               maxToRenderPerBatch={10}
               windowSize={10}
               {...getListTuning(gridDetails)}
-              data={
-                collectionType === 0
-                  ? filteredSeries
-                    ? filteredSeries
-                    : CollectionManager.getSeries()
-                  : filteredAlbums
-                  ? filteredAlbums
-                  : CollectionManager.getAlbums()
-              }
+              data={listData}
+              {...coverPrefetch}
               keyExtractor={keyExtractor}
               renderItem={gridMode ? renderGridItem : renderItem}
               extraData={toggleElement}
