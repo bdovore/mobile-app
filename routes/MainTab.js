@@ -615,7 +615,7 @@ function CoreTab() {
           options={{
             headerShown: false,
             tabBarIcon: p => {
-              return getIcon('Ionicons/home-outline', p, 'Ionicons/home');
+              return getIcon('Ionicons/library-outline', p, 'Ionicons/library');
             },
           }}
         />
@@ -647,9 +647,9 @@ function CoreTab() {
             headerShown: false,
             tabBarIcon: p => {
               return getIcon(
-                'Ionicons/megaphone-outline',
+                'Ionicons/newspaper-outline',
                 p,
-                'Ionicons/megaphone',
+                'Ionicons/newspaper',
               );
             },
           }}
