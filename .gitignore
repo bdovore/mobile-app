@@ -77,9 +77,7 @@ android/app/src/main/assets/index.android.bundle
 # CocoaPods
 /ios/Pods/
 .Rhistory
-package-lock.json
 yarn.lock
-ios/Podfile.lock
 ios/.xcode.env.local
 
 # Expo
