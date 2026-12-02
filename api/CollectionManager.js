@@ -899,6 +899,80 @@ class CCollectionManager {
     );
   }
 
+  // Albums of the serie that "Je veux tout" would add to the wishlist: the
+  // regular albums (no boxset, integral or special edition) neither owned nor
+  // already wished nor excluded
+  getSerieAlbumsToWish(serieAlbums) {
+    return (serieAlbums ?? []).filter(
+      album =>
+        this.getAlbumType(album) === 0 &&
+        !this.getAlbumInCollection(album) &&
+        !this.getAlbumInWishlist(album) &&
+        !this.isAlbumExcluded(album),
+    );
+  }
+
+  // Add to the wishlist all the albums of the serie that are not owned. The
+  // server picks the albums (default edition, no boxset, integral or special
+  // edition) and returns those it added, which are then saved locally.
+  addSerieToWishlist(serie, callback = null) {
+    APIManager.wishlistSerieInCollection(serie.ID_SERIE, result => {
+      const items = result.items ?? [];
+      try {
+        if (!result.error) {
+          const now = Helpers.getNowDateString();
+          global.db.write(() => {
+            items.forEach(item => {
+              if (this.getAlbumInCollection(item)) {
+                return;
+              }
+              global.db.create(
+                'Wishes',
+                createEntry(AlbumSchema, {
+                  ...item,
+                  DATE_AJOUT: now,
+                  FLG_ACHAT: 'O',
+                }),
+                'modified',
+              );
+            });
+          });
+          console.debug(
+            'série ' +
+              serie.ID_SERIE +
+              ' : ' +
+              items.length +
+              ' albums added to the wishlist',
+          );
+        }
+      } catch (error) {
+        result.error = error;
+      }
+
+      if (callback) {
+        callback(result);
+      }
+
+      if (result.error) {
+        console.debug(result.error);
+        Helpers.showToast(
+          true,
+          "Erreur inattendue lors de l'ajout à la wishlist.",
+          result.error,
+        );
+      } else if (items.length === 0) {
+        Helpers.showToast(false, 'Aucun album à ajouter à la wishlist.');
+      } else {
+        Helpers.showToast(
+          false,
+          items.length === 1
+            ? '1 album ajouté à la wishlist.'
+            : items.length + ' albums ajoutés à la wishlist.',
+        );
+      }
+    });
+  }
+
   removeAlbumFromWishlist(album, callback = null) {
     // Delete the album from the server collection
     APIManager.deleteAlbumInCollection(album.ID_EDITION, result => {

@@ -705,7 +705,12 @@ export async function updateCollection(func, callback, params = {}) {
         AuthManager.saveCollectionTimestamp(response.timestamp);
         Helpers.saveTimestamp();
       }
-      callback({error: response.error});
+      // Some functions also return the albums they changed (e.g. wishlistSerie)
+      callback(
+        response.items
+          ? {error: response.error, items: response.items}
+          : {error: response.error},
+      );
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
@@ -737,6 +742,22 @@ export async function deleteAlbumInCollection(
 
 export async function addSerieInCollection(id_serie, callback, params = {}) {
   updateCollection('addSerie', callback, {
+    ...{
+      id_serie,
+    },
+    ...params,
+  });
+}
+
+// Add to the wishlist the default edition of every album of the serie that is
+// neither owned nor already wished. The server leaves out the boxsets, the
+// integrals and the special editions, and returns the added albums in 'items'.
+export async function wishlistSerieInCollection(
+  id_serie,
+  callback,
+  params = {},
+) {
+  updateCollection('wishlistSerie', callback, {
     ...{
       id_serie,
     },
