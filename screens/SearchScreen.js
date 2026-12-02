@@ -53,6 +53,7 @@ import {useConnectivity} from '../hooks/useConnectivity';
 import {useCatalogue} from '../api/useCatalogue';
 import {CommonStyles} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
+import {CollectionGenreImages} from '../components/CollectionGenreBadge';
 import * as Helpers from '../api/Helpers';
 import {getMenuTheme} from '../styles/MenuTheme';
 
@@ -67,8 +68,53 @@ const details = {
   alb: ['Album', 'id_tome', 2],
   aut: ['Auteur', 'id_auteur', 2],
 };
+
+// Collection genres of the results (the 'rayon' of the catalogue)
+const genres = Object.entries(CollectionManager.CollectionGenres).map(
+  ([key, [label]]) => ({key, label, rayon: key === '0' ? '' : label}),
+);
 const scopes = ['all', 'ser', 'alb', 'aut'];
 const scopeLabels = ['Tout', 'Séries', 'Albums', 'Auteurs'];
+
+// Choice of the collection genre of the results: one chip per genre, with
+// its head as in the collection chooser
+function GenreBar({selected, onSelect}) {
+  const theme = getMenuTheme();
+  return (
+    <View style={styles.genreBar} accessibilityRole="radiogroup">
+      {genres.map(({key, label}) => {
+        const active = key === selected;
+        return (
+          <Pressable
+            key={key}
+            onPress={() => onSelect(key)}
+            accessibilityRole="radio"
+            accessibilityState={{selected: active}}
+            accessibilityLabel={'Collection : ' + label}
+            style={({pressed}) => [
+              styles.genreChip,
+              {backgroundColor: active ? theme.activeBg : theme.chip},
+              pressed && {opacity: 0.6},
+            ]}>
+            <Image
+              source={CollectionGenreImages[key]}
+              style={styles.genreHead}
+            />
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.genreText,
+                {color: active ? theme.accent : theme.text},
+                active && styles.genreTextActive,
+              ]}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 // Rounded pill button: neutral, or filled with the accent color ('primary')
 function Button({label, icon, onPress, primary, disabled}) {
@@ -459,6 +505,7 @@ function CatalogueList({params, open}) {
 export default function SearchScreen({navigation}) {
   const [text, setText] = useState('');
   const [scope, setScope] = useState('all');
+  const [genre, setGenre] = useState('0');
   const {isConnected: online} = useConnectivity();
   const focused = useIsFocused();
   const opening = useRef(null);
@@ -466,7 +513,11 @@ export default function SearchScreen({navigation}) {
   // Discovery requires a specific type when there is no search query.
   const browseScope = scope === 'all' ? 'ser' : scope;
   const browse = useMemo(() => ({scope: browseScope}), [browseScope]);
-  const search = useMemo(() => ({scope, q: query}), [scope, query]);
+  const rayon = genres.find(g => g.key === genre)?.rayon;
+  const search = useMemo(
+    () => (rayon ? {scope, q: query, rayon} : {scope, q: query}),
+    [scope, query, rayon],
+  );
   const refresh = () => SettingsManager.getConnectionStatus();
   useEffect(() => {
     if (focused) {
@@ -543,6 +594,7 @@ export default function SearchScreen({navigation}) {
             selectedIndex={scopes.indexOf(scope)}
             onPress={index => setScope(scopes[index])}
           />
+          <GenreBar selected={genre} onSelect={setGenre} />
         </View>
       )}
       <View style={[styles.flex, !!query && styles.hidden]}>
@@ -574,6 +626,19 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   typeBar: {paddingHorizontal: 8, paddingBottom: 6},
+  genreBar: {flexDirection: 'row', gap: 6, marginTop: 6},
+  genreChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 6,
+  },
+  genreHead: {width: 22, height: 22, marginRight: 4},
+  genreText: {fontSize: 13, fontWeight: '500', flexShrink: 1},
+  genreTextActive: {fontWeight: '700'},
   button: {
     flexDirection: 'row',
     alignSelf: 'center',

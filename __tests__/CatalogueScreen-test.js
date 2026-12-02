@@ -29,6 +29,12 @@ jest.mock('../api/SettingsManager', () => {
   };
 });
 jest.mock('../api/CollectionManager', () => ({
+  CollectionGenres: {
+    0: ['Tout'],
+    1: ['BD'],
+    2: ['Mangas'],
+    3: ['Comics'],
+  },
   getAlbumEditionsInCollection: jest.fn(() => []),
   getSerieInCollection: jest.fn(() => null),
   getNbOfUserAlbumsInSerie: jest.fn(() => 0),
@@ -323,5 +329,53 @@ it('présente les résultats comme la collection, avec leur état dans la collec
     CollectionManager.getSerieInCollection.mockReturnValue(null);
     CollectionManager.getNbOfUserAlbumsInSerie.mockReturnValue(0);
     CollectionManager.getAlbumEditionsInCollection.mockReturnValue([]);
+  }
+});
+
+it('filtre les résultats de la recherche par type de collection', async () => {
+  jest.useFakeTimers();
+  global.isConnected = true;
+  API.catalogueRequest.mockReset();
+  API.catalogueRequest.mockResolvedValue({groups: {}, genres: []});
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(<SearchScreen navigation={{push: jest.fn()}} />);
+    });
+    const genreChip = label =>
+      tree.root.find(
+        node =>
+          node.props.accessibilityRole === 'radio' &&
+          node.props.accessibilityLabel === 'Collection : ' + label &&
+          typeof node.props.onPress === 'function',
+      );
+    await act(async () =>
+      tree.root.findByType(TextInput).props.onChangeText('Dragon'),
+    );
+    expect(genreChip('Tout').props.accessibilityState.selected).toBe(true);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith(
+      'Catalogue',
+      {q: 'Dragon', scope: 'all', offset: 0},
+      expect.anything(),
+    );
+    await act(async () => genreChip('Mangas').props.onPress());
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith(
+      'Catalogue',
+      {q: 'Dragon', scope: 'all', rayon: 'Mangas', offset: 0},
+      expect.anything(),
+    );
+    expect(genreChip('Mangas').props.accessibilityState.selected).toBe(true);
+    await act(async () => genreChip('Tout').props.onPress());
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith(
+      'Catalogue',
+      {q: 'Dragon', scope: 'all', offset: 0},
+      expect.anything(),
+    );
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
   }
 });
