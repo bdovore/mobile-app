@@ -31,9 +31,7 @@ import {
   ActivityIndicator,
   Image,
   useWindowDimensions,
-  KeyboardAvoidingView,
   Platform,
-  ScrollView,
   Switch,
   StatusBar,
   StyleSheet,
@@ -44,6 +42,7 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 import {bdovored, bdovorlightred} from '../styles/CommonStyles';
 
 const logo = require('../assets/logo_v2.png');
@@ -108,12 +107,13 @@ export function AccountPage({
   const [heroSize, setHeroSize] = useState({width: 0, height: 0});
   const heroImageStyle = heroBackgroundStyle(heroSize);
   return (
-    <KeyboardAvoidingView
-      style={[styles.flex, {backgroundColor: c.bg}]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.flex, {backgroundColor: c.bg}]}>
       {showLogo ? <StatusBar barStyle="dark-content" /> : null}
-      <ScrollView
+      {/* Scrolls the focused field above the virtual keyboard, also on
+          Android 15+ where the window is no longer resized for it */}
+      <KeyboardAwareScrollView
         style={styles.flex}
+        bottomOffset={24}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.page}>
         {showLogo ? (
@@ -203,7 +203,7 @@ export function AccountPage({
             />
           ) : null}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
       {onClose ? (
         <TouchableOpacity
           accessibilityRole="button"
@@ -226,7 +226,7 @@ export function AccountPage({
           <Ionicons name="close" size={22} color={showLogo ? '#333' : c.text} />
         </TouchableOpacity>
       ) : null}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

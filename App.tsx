@@ -32,6 +32,7 @@ import React from 'react';
 import {useColorScheme} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
+import {KeyboardProvider} from 'react-native-keyboard-controller';
 
 import {DefaultTheme, DarkTheme} from '@react-navigation/native';
 import {rebuildSheet} from './styles/CommonStyles';
@@ -51,10 +52,13 @@ const App = () => {
 
   return (
     <ErrorBoundary>
-      <NavigationContainer theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
-        <MainTab />
-        <Toast />
-      </NavigationContainer>
+      <KeyboardProvider>
+        <NavigationContainer
+          theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
+          <MainTab />
+          <Toast />
+        </NavigationContainer>
+      </KeyboardProvider>
     </ErrorBoundary>
   );
 };
