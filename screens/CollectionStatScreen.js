@@ -37,7 +37,6 @@ import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {LoadingIndicator} from '../components/LoadingIndicator';
-import {SegmentedControl} from '../components/SegmentedControl';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
@@ -59,48 +58,6 @@ const chartColor = chart =>
 
 // The server values are strings (e.g. "21", "12.0")
 const toNumber = value => parseFloat(value) || 0;
-
-// Ranked horizontal bars: full name, bar proportional to the first value, value at the end
-function RankingChart({items, color, theme, formatValue = v => String(v)}) {
-  if (items.length === 0) {
-    return (
-      <Text style={[styles.empty, {color: theme.muted}]}>Aucune donnée</Text>
-    );
-  }
-  const max = Math.max(...items.map(item => item.value), 1);
-  return (
-    <View style={styles.chart}>
-      {items.map((item, index) => (
-        <View key={index} style={styles.rankRow}>
-          <Text style={[styles.rank, {color: theme.muted}]}>{index + 1}</Text>
-          <View style={styles.rankContent}>
-            <View style={styles.rankLabelRow}>
-              <Text
-                style={[styles.rankLabel, {color: theme.text}]}
-                numberOfLines={1}>
-                {item.label}
-              </Text>
-              <Text style={[styles.rankValue, {color: theme.text}]}>
-                {formatValue(item.value)}
-              </Text>
-            </View>
-            <View style={[styles.track, {backgroundColor: theme.chip}]}>
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    width: `${Math.max(2, (item.value / max) * 100)}%`,
-                    backgroundColor: color,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 // Rounded scale (1, 2 or 5 times a power of ten) giving about 4 grid lines,
 // with some room above the highest column for its value label
@@ -268,14 +225,7 @@ function CollectionStatScreen({route, navigation}) {
   const [dataEditeur, setDataEditeur] = useState(null);
   const [dataNote, setDataNote] = useState(null);
 
-  const [graphMode, setGraphMode] = useState(!!global.statGraphMode);
-
   const theme = getMenuTheme();
-
-  const onPresentationChanged = index => {
-    setGraphMode(index === 1);
-    Helpers.setAndSaveGlobal('statGraphMode', index === 1);
-  };
 
   // Stable, calls the current fetchData (the effects below are created once)
   const fetchLatest = useLatestCallback(() => fetchData());
@@ -379,7 +329,6 @@ function CollectionStatScreen({route, navigation}) {
   };
 
   const ranking = data => data.slice(0, RankingSize);
-  const Chart = graphMode ? ColumnChart : RankingChart;
   const formatScore = value =>
     Number.isInteger(value) ? String(value) : value.toFixed(1);
 
@@ -406,16 +355,8 @@ function CollectionStatScreen({route, navigation}) {
               {errortext}
             </Text>
           ) : null}
-          <View style={CommonStyles.toolbarStyle}>
-            <SegmentedControl
-              style={{flex: 1}}
-              segments={['Liste', 'Graphe']}
-              selectedIndex={graphMode ? 1 : 0}
-              onPress={onPresentationChanged}
-            />
-          </View>
           {renderSection('Genres préférés', 'tag-outline', dataGenre, data => (
-            <Chart
+            <ColumnChart
               items={ranking(data)}
               color={chartColor('genre')}
               theme={theme}
@@ -426,7 +367,7 @@ function CollectionStatScreen({route, navigation}) {
             'account-group-outline',
             dataAuteur,
             data => (
-              <Chart
+              <ColumnChart
                 items={ranking(data)}
                 color={chartColor('auteur')}
                 theme={theme}
@@ -435,7 +376,7 @@ function CollectionStatScreen({route, navigation}) {
             ),
           )}
           {renderSection('Éditeurs', 'domain', dataEditeur, data => (
-            <Chart
+            <ColumnChart
               items={ranking(data)}
               color={chartColor('editeur')}
               theme={theme}
@@ -462,43 +403,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     paddingVertical: 16,
-  },
-  rankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-  },
-  rank: {
-    width: 22,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  rankContent: {
-    flex: 1,
-  },
-  rankLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  rankLabel: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-    marginRight: 8,
-  },
-  rankValue: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  track: {
-    height: 8,
-    borderRadius: 4,
-    marginTop: 4,
-    overflow: 'hidden',
-  },
-  bar: {
-    height: '100%',
-    borderRadius: 4,
   },
   columns: {
     flexDirection: 'row',

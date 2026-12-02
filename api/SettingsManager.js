@@ -49,7 +49,6 @@ let globs = [
   ['openCollection', false],
   ['showBDovoreIds', false],
   ['showExcludedAlbums', true],
-  ['statGraphMode', false],
   ['sponsorsList', null],
 ];
 
