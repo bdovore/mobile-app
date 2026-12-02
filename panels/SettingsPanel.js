@@ -81,17 +81,6 @@ const Sections = [
       },
     ],
   },
-  {
-    title: 'Avancé',
-    items: [
-      {
-        key: 'verbose',
-        icon: 'bug-outline',
-        title: 'Informations de débogage',
-        subtitle: 'Affiche des messages techniques',
-      },
-    ],
-  },
 ];
 
 const AllKeys = Sections.flatMap(section =>
@@ -147,11 +136,10 @@ function SettingsPanel({isVisible, visibleSetter}) {
                   }
                 />
                 <View
-                  style={{
-                    height: StyleSheet.hairlineWidth,
-                    backgroundColor: theme.separator,
-                    marginLeft: 58,
-                  }}
+                  style={[
+                    styles.gridSizeSeparator,
+                    {backgroundColor: theme.separator},
+                  ]}
                 />
               </View>
             ) : null}
@@ -183,6 +171,10 @@ function SettingsPanel({isVisible, visibleSetter}) {
 }
 
 const styles = StyleSheet.create({
+  gridSizeSeparator: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 58,
+  },
   gridSize: {
     marginHorizontal: 12,
     marginBottom: 12,

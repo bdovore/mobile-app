@@ -51,7 +51,6 @@ let globs = [
   ['showExcludedAlbums', true],
   ['statGraphMode', false],
   ['sponsorsList', null],
-  ['verbose', false],
 ];
 
 // Target width (in dp) of a grid cell for each cover size setting.
@@ -180,6 +179,9 @@ class CSettingsManager {
     global.serverTimestamp = null;
     global.forceOffline = false;
     global.settingsLoaded = false;
+    // Development only: set to true to show technical messages (downloads,
+    // durations, reconnection attempts). Not saved nor shown in the settings.
+    global.verbose = false;
 
     // Set defined parameters in global array
     globs.forEach(v => (global[v[0]] = v[1]));
@@ -199,7 +201,7 @@ class CSettingsManager {
           }
           if (value !== null && value !== undefined) {
             if (value === '0' || value === '1') {
-              global[name] = value != '0'; // treat value as boolean
+              global[name] = value === '1'; // treat value as boolean
             } else {
               global[name] = value;
             }
