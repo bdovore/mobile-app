@@ -48,7 +48,6 @@ let globs = [
   ['login', null],
   ['openCollection', false],
   ['showBDovoreIds', false],
-  ['showConnectionMessages', false],
   ['showExcludedAlbums', true],
   ['statGraphMode', false],
   ['sponsorsList', null],
@@ -240,14 +239,6 @@ class CSettingsManager {
         state.isConnected != null
           ? state.isConnected
           : state.isInternetReachable;
-      if (global.showConnectionMessages) {
-        Helpers.showToast(
-          false,
-          'Connexion ' +
-            state.type +
-            (state.isConnected ? ' activée' : ' désactivée'),
-        );
-      }
     }
     this.notifyConnectivity();
   };

@@ -85,12 +85,6 @@ const Sections = [
     title: 'Avancé',
     items: [
       {
-        key: 'showConnectionMessages',
-        icon: 'lan-connect',
-        title: 'Messages de connexion',
-        subtitle: 'Signale les changements de réseau',
-      },
-      {
         key: 'verbose',
         icon: 'bug-outline',
         title: 'Informations de débogage',
