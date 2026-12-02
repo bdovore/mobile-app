@@ -49,7 +49,7 @@ export function OfflineBanner({navigation}) {
   const syncDate = formatSyncDate(lastSyncDate);
   const title = forceOffline ? 'Mode hors ligne' : 'Pas de connexion internet';
   const subtitle = syncDate
-    ? 'Collection synchronisée ' + syncDate
+    ? 'Synchronisée ' + syncDate
     : 'Collection enregistrée sur l’appareil';
 
   let action = null;
@@ -74,7 +74,7 @@ export function OfflineBanner({navigation}) {
         </Text>
         <Text
           style={[styles.subtitle, {color: theme.warning}]}
-          numberOfLines={1}>
+          numberOfLines={2}>
           {subtitle}
         </Text>
       </View>

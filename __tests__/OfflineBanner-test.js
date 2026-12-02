@@ -148,9 +148,9 @@ describe('OfflineBanner', () => {
     global.isConnected = false;
     global.lastSyncDate = new Date(2026, 10, 30, 14, 5).toISOString();
     await render();
-    expect(
-      texts().some(t => t.startsWith('Collection synchronisée le 30/11')),
-    ).toBe(true);
+    expect(texts().some(t => t.startsWith('Synchronisée le\u00a030/11'))).toBe(
+      true,
+    );
   });
 });
 
@@ -202,11 +202,11 @@ describe('formatSyncDate', () => {
   it('formats a date of the current year', () => {
     expect(
       formatSyncDate(new Date(2026, 10, 30, 14, 5).toISOString(), now),
-    ).toBe('le 30/11 à 14:05');
+    ).toBe('le\u00a030/11\u00a0à\u00a014:05');
   });
   it('adds the year of an older date', () => {
     expect(formatSyncDate(new Date(2025, 0, 2, 8, 0).toISOString(), now)).toBe(
-      'le 02/01/2025 à 08:00',
+      'le\u00a002/01/2025\u00a0à\u00a008:00',
     );
   });
   it('ignores a missing or invalid date', () => {

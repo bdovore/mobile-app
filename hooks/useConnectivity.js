@@ -37,7 +37,8 @@ export function formatSyncDate(isoDate, now = new Date()) {
     '/' +
     pad(date.getMonth() + 1) +
     (date.getFullYear() !== now.getFullYear() ? '/' + date.getFullYear() : '');
-  return (
-    'le ' + day + ' à ' + pad(date.getHours()) + ':' + pad(date.getMinutes())
-  );
+  // Non-breaking spaces: the date and the time always stay on the same line
+  const nbsp = '\u00a0';
+  const time = pad(date.getHours()) + ':' + pad(date.getMinutes());
+  return ['le', day, 'à', time].join(nbsp);
 }
