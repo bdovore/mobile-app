@@ -30,6 +30,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   FlatList,
   RefreshControl,
+  ScrollView,
   Text,
   TouchableOpacity,
   View,
@@ -195,9 +196,14 @@ function CollectionScreen({route, navigation}) {
         navigation,
         () => {
           cachedToken = 'fetching';
+          // An empty local collection is also fetched again: cheap when the
+          // collection is really empty, and it recovers from a local database
+          // that was reset without the sync state being reset
           if (
             global.localTimestamp != global.serverTimestamp ||
-            !global.collectionFetched
+            !global.collectionFetched ||
+            (CollectionManager.isCollectionEmpty() &&
+              CollectionManager.numberOfWishAlbums() === 0)
           ) {
             fetchData();
           } else {
@@ -546,6 +552,15 @@ function CollectionScreen({route, navigation}) {
     }
   };
 
+  const refreshControl = (
+    <RefreshControl
+      colors={[bdovorlightred, global.isDarkMode ? bdovorlightred : bdovored]}
+      tintColor={global.isDarkMode ? bdovorlightred : bdovored}
+      refreshing={loading}
+      onRefresh={fetchData}
+    />
+  );
+
   return (
     <View style={CommonStyles.screenStyle}>
       <OfflineBanner navigation={navigation} />
@@ -590,66 +605,74 @@ function CollectionScreen({route, navigation}) {
         />
       ) : null}
       {!loading && CollectionManager.isCollectionEmpty() ? (
-        <View
-          style={[
-            CommonStyles.screenStyle,
-            {height: '50%', flexDirection: 'column'},
-          ]}>
-          <View style={{flex: 1}} />
-          <Text style={[CommonStyles.defaultText, CommonStyles.center]}>
-            Aucun album{CollectionManager.CollectionGenres[collectionGenre][1]}{' '}
-            dans la collection.{'\n'}
-          </Text>
-          <View style={{flexDirection: 'row', alignSelf: 'center'}}>
-            <Text
-              style={[
-                CommonStyles.defaultText,
-                CommonStyles.center,
-                {textAlign: 'center'},
-              ]}>
-              <Text style={CommonStyles.defaultText}>
-                Ajoutez vos albums via les onglets{'\n'}
-              </Text>
-              <Text
-                style={CommonStyles.linkText}
-                onPress={() => navigation.navigate('Actualité')}>
-                Actualité
-              </Text>
-              <Text style={CommonStyles.defaultText}> et </Text>
-              <Text
-                style={CommonStyles.linkText}
-                onPress={() => navigation.navigate('Rechercher')}>
-                Rechercher
-              </Text>
-              <Text style={CommonStyles.defaultText}>.{'\n'}</Text>
+        // Scrollable to allow a manual sync (pull to refresh) when empty
+        <ScrollView
+          style={{flex: 1}}
+          contentContainerStyle={{flexGrow: 1}}
+          refreshControl={refreshControl}>
+          <View
+            style={[
+              CommonStyles.screenStyle,
+              {flex: 1, flexDirection: 'column'},
+            ]}>
+            <View style={{flex: 1}} />
+            <Text style={[CommonStyles.defaultText, CommonStyles.center]}>
+              Aucun album
+              {CollectionManager.CollectionGenres[collectionGenre][1]} dans la
+              collection.{'\n'}
             </Text>
+            <View style={{flexDirection: 'row', alignSelf: 'center'}}>
+              <Text
+                style={[
+                  CommonStyles.defaultText,
+                  CommonStyles.center,
+                  {textAlign: 'center'},
+                ]}>
+                <Text style={CommonStyles.defaultText}>
+                  Ajoutez vos albums via les onglets{'\n'}
+                </Text>
+                <Text
+                  style={CommonStyles.linkText}
+                  onPress={() => navigation.navigate('Actualité')}>
+                  Actualité
+                </Text>
+                <Text style={CommonStyles.defaultText}> et </Text>
+                <Text
+                  style={CommonStyles.linkText}
+                  onPress={() => navigation.navigate('Rechercher')}>
+                  Rechercher
+                </Text>
+                <Text style={CommonStyles.defaultText}>.{'\n'}</Text>
+              </Text>
+            </View>
+            <Text style={[CommonStyles.defaultText, CommonStyles.center]}>
+              Le mode ajout automatique du scanner{'\n'}
+              de codes-barres vous permet de référencer{'\n'}
+              rapidement votre collection.
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                if (global.isConnected) {
+                  navigation.push('BarcodeScanner');
+                }
+              }}
+              title="Search"
+              style={{
+                marginLeft: 5,
+                marginRight: 8,
+                marginVertical: 0,
+                alignSelf: 'center',
+              }}>
+              <Icon
+                name="barcode-scan"
+                size={42}
+                color={CommonStyles.iconStyle.color}
+              />
+            </TouchableOpacity>
+            <View style={{flex: 1}} />
           </View>
-          <Text style={[CommonStyles.defaultText, CommonStyles.center]}>
-            Le mode ajout automatique du scanner{'\n'}
-            de codes-barres vous permet de référencer{'\n'}
-            rapidement votre collection.
-          </Text>
-          <TouchableOpacity
-            onPress={() => {
-              if (global.isConnected) {
-                navigation.push('BarcodeScanner');
-              }
-            }}
-            title="Search"
-            style={{
-              marginLeft: 5,
-              marginRight: 8,
-              marginVertical: 0,
-              alignSelf: 'center',
-            }}>
-            <Icon
-              name="barcode-scan"
-              size={42}
-              color={CommonStyles.iconStyle.color}
-            />
-          </TouchableOpacity>
           <View style={{flex: 1}} />
-        </View>
+        </ScrollView>
       ) : (
         <View style={{flex: 1, marginTop: 0}} onLayout={onLayout}>
           {
@@ -670,17 +693,7 @@ function CollectionScreen({route, navigation}) {
                 gridMode ? undefined : Helpers.renderSeparator
               }
               getItemLayout={gridMode ? gridItemLayout : getItemLayout}
-              refreshControl={
-                <RefreshControl
-                  colors={[
-                    bdovorlightred,
-                    global.isDarkMode ? bdovorlightred : bdovored,
-                  ]}
-                  tintColor={global.isDarkMode ? bdovorlightred : bdovored}
-                  refreshing={loading}
-                  onRefresh={fetchData}
-                />
-              }
+              refreshControl={refreshControl}
               onScroll={onScrollEvent}
               ListHeaderComponent={
                 <View

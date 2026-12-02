@@ -178,6 +178,7 @@ class CSettingsManager {
     global.serverTimestamp = null;
     global.forceOffline = false;
     global.settingsLoaded = false;
+    global.globalsSetWhileLoading = new Set();
     // Development only: set to true to show technical messages (downloads,
     // durations, reconnection attempts). Not saved nor shown in the settings.
     global.verbose = false;
@@ -194,8 +195,12 @@ class CSettingsManager {
       .then(async response => {
         const setKey = (name, value) => {
           // A value set while settings were loading (e.g. collectionFetched reset
-          // after a database reset) is more recent than the stored one: keep it.
-          if (global[name] !== initialValues[name]) {
+          // after a database reset) is more recent than the stored one: keep it,
+          // even when it is equal to the default value.
+          if (
+            global[name] !== initialValues[name] ||
+            global.globalsSetWhileLoading.has(name)
+          ) {
             return;
           }
           if (value !== null && value !== undefined) {

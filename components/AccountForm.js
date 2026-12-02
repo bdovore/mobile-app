@@ -159,11 +159,28 @@ export function AccountPage({
             showLogo && styles.cardOverlap,
             !c.dark && styles.cardShadow,
           ]}>
-          <Text
-            style={[styles.title, {color: c.text}]}
-            accessibilityRole="header">
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text
+              style={[styles.title, styles.titleText, {color: c.text}]}
+              accessibilityRole="header">
+              {title}
+            </Text>
+            {onClose ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+                accessibilityState={{disabled: busy}}
+                onPress={onClose}
+                disabled={busy}
+                hitSlop={12}
+                style={[
+                  styles.close,
+                  {backgroundColor: c.dark ? '#333333' : '#efebe7'},
+                ]}>
+                <Ionicons name="close" size={22} color={c.text} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
           {subtitle ? (
             <Text style={[styles.subtitle, {color: c.muted}]}>{subtitle}</Text>
           ) : null}
@@ -209,28 +226,6 @@ export function AccountPage({
           ) : null}
         </View>
       </KeyboardAwareScrollView>
-      {onClose ? (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Fermer"
-          accessibilityState={{disabled: busy}}
-          onPress={onClose}
-          disabled={busy}
-          hitSlop={12}
-          style={[
-            styles.close,
-            {
-              top: insets.top + 12,
-              backgroundColor: showLogo
-                ? 'rgba(0,0,0,0.06)'
-                : c.dark
-                ? '#2c2c2c'
-                : '#e6e2de',
-            },
-          ]}>
-          <Ionicons name="close" size={22} color={showLogo ? '#333' : c.text} />
-        </TouchableOpacity>
-      ) : null}
     </View>
   );
 }
@@ -612,12 +607,13 @@ const styles = StyleSheet.create({
   divider: {height: StyleSheet.hairlineWidth * 2, marginVertical: 14},
   spinner: {marginTop: 12},
   disabled: {opacity: 0.5},
+  titleRow: {flexDirection: 'row', alignItems: 'flex-start'},
+  titleText: {flex: 1},
   close: {
-    position: 'absolute',
-    right: 16,
     width: 36,
     height: 36,
     borderRadius: 18,
+    marginLeft: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

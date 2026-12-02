@@ -96,6 +96,11 @@ export function pluralWord(nb, word) {
 
 export function setAndSaveGlobal(name, value) {
   global[name] = value;
+  // Set while the saved settings are loading: the new value must not be
+  // overwritten by the stored one (see SettingsManager)
+  if (global.settingsLoaded === false) {
+    global.globalsSetWhileLoading?.add(name);
+  }
   if (value === null || value === undefined) {
     AsyncStorage.removeItem(name).catch(error => {});
     return;
