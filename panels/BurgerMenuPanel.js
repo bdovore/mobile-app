@@ -202,7 +202,12 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
           children: (
             <>
               {renderItem({
-                icon: 'chart-bar',
+                icon: 'monitor-dashboard',
+                title: 'Tableau de bord',
+                screen: 'Dashboard',
+              })}
+              {renderItem({
+                icon: 'finance',
                 title: 'Statistiques',
                 screen: 'CollectionStat',
               })}

@@ -103,6 +103,7 @@ const ToCompleteStack = createStackNavigator();
 const NewsStack = createStackNavigator();
 const SearchStack = createStackNavigator();
 const StatsStack = createStackNavigator();
+const DashboardStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
 
 const ShareIconName =
@@ -338,12 +339,12 @@ function CollectionScreens({navigation}) {
             headerRight: () => (
               <HeaderButtons>
                 <HeaderButton
-                  icon="AntDesign/dashboard"
+                  icon="monitor-dashboard"
                   onPress={() => navigation.push('Dashboard')}
                   accessibilityLabel="Tableau de bord"
                 />
                 <HeaderButton
-                  icon="Ionicons/stats-chart-outline"
+                  icon="finance"
                   onPress={() => navigation.push('CollectionStat')}
                   accessibilityLabel="Statistiques"
                 />
@@ -493,6 +494,27 @@ function CollectionStatScreens() {
   );
 }
 
+// Dashboard reached from the Plus menu (its magic square opens albums)
+function DashboardScreens() {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
+  return (
+    <DashboardStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <DashboardStack.Screen
+        name="Tableau de bord "
+        component={DashboardScreen}
+        options={{
+          title: 'Tableau de bord',
+          headerRight: () => shareCollectionButton(),
+        }}
+      />
+      {detailScreens(DashboardStack)}
+    </DashboardStack.Navigator>
+  );
+}
+
 function CommentsScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
@@ -525,6 +547,7 @@ function CoreTab() {
     switch (routeName) {
       case 'Critiques':
       case 'CollectionStat':
+      case 'Dashboard':
         return true;
       default:
         break;
@@ -675,6 +698,15 @@ function CoreTab() {
                 isMoreItemEnabled(),
               );
             },
+          }}
+        />
+        <Tab.Screen
+          name="Dashboard"
+          component={DashboardScreens}
+          options={{
+            // Hidden tab, only reached from the Plus menu
+            tabBarButton: () => null,
+            tabBarItemStyle: {display: 'none'},
           }}
         />
         <Tab.Screen

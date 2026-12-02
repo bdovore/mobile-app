@@ -169,6 +169,7 @@ describe('navigation stacks declaration', () => {
     expect(stacks.sort()).toEqual([
       'CollectionStack',
       'CommentsStack',
+      'DashboardStack',
       'NewsStack',
       'SearchStack',
       'ToCompleteStack',
