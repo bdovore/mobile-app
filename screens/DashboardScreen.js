@@ -77,10 +77,19 @@ function StatTile({icon, value, caption, detail, theme}) {
           style={[styles.tileCaption, {color: theme.muted}]}
           numberOfLines={1}>
           {caption}
-          {detail ? (
-            <Text style={styles.tileDetail}>{' · ' + detail}</Text>
-          ) : null}
         </Text>
+        {/* On its own line: next to the caption, it would be cut on phones */}
+        {detail ? (
+          <Text
+            style={[
+              styles.tileCaption,
+              styles.tileDetail,
+              {color: theme.muted},
+            ]}
+            numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

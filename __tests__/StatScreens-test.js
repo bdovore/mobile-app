@@ -114,7 +114,7 @@ describe('DashboardScreen', () => {
     expect(texts(tree)).toEqual(
       expect.arrayContaining([
         '12',
-        ' · 1 intégrale',
+        '1 intégrale',
         '3',
         'Séries suivies',
         '5',
