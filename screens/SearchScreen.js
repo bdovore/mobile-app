@@ -55,7 +55,7 @@ import {CommonStyles} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {CollectionGenreImages} from '../components/CollectionGenreBadge';
 import * as Helpers from '../api/Helpers';
-import {getMenuTheme} from '../styles/MenuTheme';
+import {getMenuTheme, getProgressColor} from '../styles/MenuTheme';
 
 const names = {ser: 'Séries', alb: 'Albums', aut: 'Auteurs'};
 const icons = {
@@ -244,6 +244,7 @@ function SerieProgress({nbUserAlbums, nbAlbums}) {
   const theme = getMenuTheme();
   const isComplete = nbAlbums > 0 && nbUserAlbums >= nbAlbums;
   const color = isComplete ? theme.success : theme.text;
+  const progress = nbAlbums > 0 ? Math.min(1, nbUserAlbums / nbAlbums) : 0;
   return (
     <View style={styles.progress}>
       <View style={styles.progressLabel}>
@@ -266,11 +267,8 @@ function SerieProgress({nbUserAlbums, nbAlbums}) {
             style={[
               styles.progressFill,
               {
-                width: `${Math.max(
-                  Math.min(1, nbUserAlbums / nbAlbums) * 100,
-                  3,
-                )}%`,
-                backgroundColor: theme.success,
+                width: `${Math.max(progress * 100, 3)}%`,
+                backgroundColor: getProgressColor(progress),
               },
             ]}
           />
