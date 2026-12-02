@@ -16,4 +16,6 @@
 *.jar binary
 *.keystore binary
 *.realm binary
-package-lock.json binary
+
+# Generated lockfile: text diffs and merges, collapsed by default on GitHub
+package-lock.json linguist-generated=true
