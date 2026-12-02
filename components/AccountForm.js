@@ -194,7 +194,12 @@ export function AccountPage({
               <Text style={[styles.bannerText, {color: c.text}]}>{error}</Text>
             </View>
           ) : null}
-          <View pointerEvents={busy ? 'none' : 'auto'}>{children}</View>
+          {/* Not collapsable: toggling busy must not flatten or unflatten
+              native views (Fabric fails to mount when it happens in the same
+              commit as the removal of the page, e.g. on logout) */}
+          <View collapsable={false} pointerEvents={busy ? 'none' : 'auto'}>
+            {children}
+          </View>
           {busy ? (
             <ActivityIndicator
               style={styles.spinner}
@@ -419,7 +424,9 @@ export function AccountRow({
   const isSwitch = onValueChange !== undefined;
   const color = destructive ? c.link : c.text;
   return (
-    <View style={[styles.row, disabled && styles.disabled]}>
+    // Not collapsable: the opacity of a disabled row would unflatten it (see
+    // AccountPage)
+    <View collapsable={false} style={[styles.row, disabled && styles.disabled]}>
       <View style={styles.rowMain}>
         {icon ? (
           <View

@@ -214,10 +214,9 @@ function ProfileScreen({navigation, onClose, onSessionEnded}) {
       await AuthManager.logout();
     } catch (err) {
       Alert.alert('Déconnexion', err.message);
-    } finally {
-      setBusy(false);
-      onSessionEnded();
     }
+    // No setBusy(false): this screen is replaced by the login form
+    onSessionEnded();
   };
   const toggleOffline = async () => {
     await SettingsManager.setForceOffline(!global.forceOffline);
