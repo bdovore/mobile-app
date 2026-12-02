@@ -684,7 +684,6 @@ function AlbumScreen({route, navigation}) {
               style={{flex: 0, width: '100%', marginBottom: -10}}
               item={album}
               reduceMode={false}
-              retractableButtons={false}
               showExclude={
                 CollectionManager.getNbOfUserAlbumsInSerie(album.ID_SERIE) > 0
               }

@@ -56,7 +56,6 @@ export function AlbumMarkers({
   item,
   style,
   reduceMode = true,
-  retractableButtons = true,
   showExclude,
   showOwn = true,
   showExpandButton = true,
@@ -362,7 +361,7 @@ export function AlbumMarkers({
               paddingLeft: 0,
               width: 25,
               position: 'absolute',
-              right: retractableButtons ? 0 : 4,
+              right: 4,
               zIndex: 3,
             },
           ]}>
@@ -394,8 +393,6 @@ export function AlbumMarkers({
         style={{alignSelf: 'center'}}
         contentContainerStyle={{}}>
         <View style={[{flexDirection: 'row', justifyContent: 'center'}]}>
-          {/* J'ai and Je veux are always shown, even when the buttons are
-              retracted (only the secondary actions are hidden) */}
           {showOwn
             ? renderMarker({
                 name: 'own',
@@ -420,12 +417,6 @@ export function AlbumMarkers({
             : null}
 
           {showExclude &&
-          (!global.retractableButtons ||
-            !retractableButtons ||
-            (global.retractableButtons &&
-              retractableButtons &&
-              (showMore ||
-                (!showMore && CollectionManager.isAlbumExcluded(album))))) &&
           !isAlbumInCollection &&
           !CollectionManager.isAlbumInWishlist(album)
             ? renderMarker({
@@ -440,8 +431,7 @@ export function AlbumMarkers({
               })
             : null}
 
-          {(global.retractableButtons && retractableButtons && showMore) ||
-          !reduceMode ? (
+          {!reduceMode ? (
             <View style={{flexDirection: 'row'}}>
               {showAllMarks ? (
                 <View style={[{flexDirection: 'row'}]}>
@@ -475,9 +465,7 @@ export function AlbumMarkers({
               ) : null}
             </View>
           ) : null}
-          {((global.retractableButtons && showMore) || !retractableButtons) &&
-          !reduceMode &&
-          isAlbumInCollection ? (
+          {!reduceMode && isAlbumInCollection ? (
             <View style={{flexDirection: 'row', justifyContent: 'center'}}>
               {renderMarker({
                 name: 'gift',
@@ -508,39 +496,6 @@ export function AlbumMarkers({
             </View>
           ) : null}
         </View>
-        {reduceMode && global.retractableButtons && !isAlbumInCollection ? (
-          <TouchableOpacity
-            onLongPress={switchExpandMarkers}
-            onPress={switchExpandMarkers}
-            title="..."
-            style={[{paddingVertical: 8, paddingLeft: 0, width: 25}]}>
-            <Icon
-              name="MaterialIcons/more-vert"
-              size={25}
-              color={
-                showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color
-              }
-              style={[
-                CommonStyles.markerIconStyle,
-                {
-                  paddingTop: 3,
-                  borderWidth: 0,
-                  width: 25,
-                },
-              ]}
-            />
-            <Text
-              style={[
-                CommonStyles.markerTextStyle,
-                CommonStyles.markIconDisabled,
-              ]}>
-              {' '}
-            </Text>
-          </TouchableOpacity>
-        ) : // Réserve la place du bouton "..." des listes ; inutile en mode complet, où les marqueurs sont centrés.
-        reduceMode ? (
-          <View style={{width: 25}} />
-        ) : null}
         {reduceMode ? <View style={{width: 2}} /> : null}
       </ScrollView>
     </View>

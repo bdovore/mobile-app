@@ -47,7 +47,6 @@ let globs = [
   ['localTimestamp', null],
   ['login', null],
   ['openCollection', false],
-  ['retractableButtons', false],
   ['showBDovoreIds', false],
   ['showConnectionMessages', false],
   ['showExcludedAlbums', true],
@@ -185,8 +184,6 @@ class CSettingsManager {
 
     // Set defined parameters in global array
     globs.forEach(v => (global[v[0]] = v[1]));
-
-    global.retractableButtons = this.isTablet() ? false : true;
 
     // Remember the initial values to detect changes made while loading
     const initialValues = {};

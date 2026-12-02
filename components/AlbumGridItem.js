@@ -235,7 +235,6 @@ export function AlbumGridItem({
             <AlbumMarkers
               item={item}
               reduceMode={false}
-              retractableButtons={false}
               showExpandButton={false}
               showOwn={showOwn}
               showExclude={

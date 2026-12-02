@@ -51,12 +51,6 @@ const Sections = [
     withGridSize: true,
     items: [
       {
-        key: 'retractableButtons',
-        icon: 'gesture-tap-button',
-        title: 'Boutons albums rétractables',
-        subtitle: 'Masque les actions secondaires',
-      },
-      {
         key: 'showBDovoreIds',
         icon: 'pound',
         title: 'Identifiants BDovore',
