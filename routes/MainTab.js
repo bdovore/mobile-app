@@ -290,43 +290,39 @@ const detailScreens = Stack => (
 );
 
 // Collection genre (BD, mangas, comics…) displayed by the first screen of a
-// tab, and the header button opening the panel to choose it
+// tab, and the header title (preceded by the badge of the genre) which opens
+// the panel to choose it
 function useCollectionGenre(initialGenre = 0, noAllEntry = false) {
   const [collectionGenre, setCollectionGenre] = useState(initialGenre);
   const [showCollectionChooser, setShowCollectionChooser] = useState(false);
 
-  const genreButton = (route, navigation) => (
-    <>
-      <HeaderButton
-        icon="Ionicons/library-outline"
-        onPress={() => setShowCollectionChooser(show => !show)}
-        active={collectionGenre != 0}
-        accessibilityLabel="Collection à afficher"
-      />
-      <CollectionPanel
-        route={route}
-        navigation={navigation}
-        isVisible={showCollectionChooser}
-        visibleSetter={setShowCollectionChooser}
-        collectionGenre={collectionGenre}
-        setCollectionGenre={setCollectionGenre}
-        noAllEntry={noAllEntry}
-      />
-    </>
-  );
+  const genreTitle = (route, navigation) => props =>
+    (
+      <>
+        <CollectionGenreHeaderTitle
+          {...props}
+          genre={collectionGenre}
+          onPress={() => setShowCollectionChooser(show => !show)}
+        />
+        <CollectionPanel
+          route={route}
+          navigation={navigation}
+          isVisible={showCollectionChooser}
+          visibleSetter={setShowCollectionChooser}
+          collectionGenre={collectionGenre}
+          setCollectionGenre={setCollectionGenre}
+          noAllEntry={noAllEntry}
+        />
+      </>
+    );
 
-  // Screen title preceded by the badge of the displayed collection genre
-  const genreTitle = props => (
-    <CollectionGenreHeaderTitle {...props} genre={collectionGenre} />
-  );
-
-  return [collectionGenre, genreButton, genreTitle];
+  return [collectionGenre, genreTitle];
 }
 
 function CollectionScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre();
+  const [collectionGenre, genreTitle] = useCollectionGenre();
 
   return (
     <CollectionStack.Navigator
@@ -338,7 +334,7 @@ function CollectionScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
-            headerTitle: genreTitle,
+            headerTitle: genreTitle(route, navigation),
             headerRight: () => (
               <HeaderButtons>
                 <HeaderButton
@@ -351,7 +347,6 @@ function CollectionScreens({navigation}) {
                   onPress={() => navigation.push('CollectionStat')}
                   accessibilityLabel="Statistiques"
                 />
-                {genreButton(route, navigation)}
               </HeaderButtons>
             ),
           };
@@ -386,7 +381,7 @@ function CollectionScreens({navigation}) {
 function WishlistScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre();
+  const [collectionGenre, genreTitle] = useCollectionGenre();
 
   return (
     <WishlistStack.Navigator
@@ -398,7 +393,7 @@ function WishlistScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
-            headerTitle: genreTitle,
+            headerTitle: genreTitle(route, navigation),
             headerRight: () => (
               <HeaderButtons>
                 <HeaderButton
@@ -406,7 +401,6 @@ function WishlistScreens({navigation}) {
                   onPress={onShareWishlistPress}
                   accessibilityLabel="Partager"
                 />
-                {genreButton(route, navigation)}
               </HeaderButtons>
             ),
           };
@@ -420,7 +414,7 @@ function WishlistScreens({navigation}) {
 function ToCompleteScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
-  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre();
+  const [collectionGenre, genreTitle] = useCollectionGenre();
 
   return (
     <ToCompleteStack.Navigator
@@ -432,10 +426,7 @@ function ToCompleteScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
-            headerTitle: genreTitle,
-            headerRight: () => (
-              <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>
-            ),
+            headerTitle: genreTitle(route, navigation),
           };
         }}
       />
@@ -448,10 +439,7 @@ function NewsScreens({navigation}) {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   // The news are always about a genre: BD by default, no "all" entry
-  const [collectionGenre, genreButton, genreTitle] = useCollectionGenre(
-    1,
-    true,
-  );
+  const [collectionGenre, genreTitle] = useCollectionGenre(1, true);
 
   return (
     <NewsStack.Navigator
@@ -463,10 +451,7 @@ function NewsScreens({navigation}) {
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
           return {
-            headerTitle: genreTitle,
-            headerRight: () => (
-              <HeaderButtons>{genreButton(route, navigation)}</HeaderButtons>
-            ),
+            headerTitle: genreTitle(route, navigation),
           };
         }}
       />

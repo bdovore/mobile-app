@@ -7,8 +7,10 @@ import renderer, {act} from 'react-test-renderer';
 import {Image} from 'react-native';
 import {
   CollectionGenreBadge,
+  CollectionGenreHeaderTitle,
   CollectionGenreImages,
 } from '../components/CollectionGenreBadge';
+import {Icon} from '../components/Icon';
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,4 +44,24 @@ it('shows the three heads logo for all the genres', () => {
   ).toBe('Collection : Tout');
   // Unknown genre: all the genres
   expect(heads(render(undefined))).toEqual([CollectionGenreImages[0]]);
+});
+
+it('makes the title a button choosing the collection', () => {
+  const onPress = jest.fn();
+  let tree;
+  act(() => {
+    tree = renderer.create(
+      <CollectionGenreHeaderTitle genre={1} onPress={onPress}>
+        Mes envies
+      </CollectionGenreHeaderTitle>,
+    );
+  });
+  const button = tree.root.findByProps({accessibilityRole: 'button'});
+  expect(button.props.accessibilityLabel).toBe(
+    'Collection à afficher : BD. Mes envies',
+  );
+  act(() => button.props.onPress());
+  expect(onPress).toHaveBeenCalledTimes(1);
+  // A chevron shows that the title can be pressed
+  expect(tree.root.findByType(Icon).props.name).toBe('chevron-down');
 });

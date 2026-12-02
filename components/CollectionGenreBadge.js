@@ -27,10 +27,11 @@
  */
 
 import React from 'react';
-import {Image, StyleSheet, View} from 'react-native';
+import {Image, Pressable, StyleSheet, View} from 'react-native';
 import {HeaderTitle} from '@react-navigation/elements';
 
 import CollectionManager from '../api/CollectionManager';
+import {Icon} from './Icon';
 import {getMenuTheme} from '../styles/MenuTheme';
 
 // Head representing each collection genre (1: BD, 2: mangas, 3: comics), and
@@ -42,30 +43,65 @@ export const CollectionGenreImages = {
   3: require('../assets/genres/comics.png'),
 };
 
-// Badge (disc) of the displayed collection genre, all the genres (0) by default
-export function CollectionGenreBadge({genre}) {
-  const theme = getMenuTheme();
+// Genre (key of CollectionGenreImages) to display, all the genres (0) by default
+const genreKey = genre => {
   const parsed = parseInt(genre, 10);
-  const key = CollectionGenreImages[parsed] ? parsed : 0;
-  const label = CollectionManager.CollectionGenres[key]?.[0] ?? 'Tout';
+  return CollectionGenreImages[parsed] ? parsed : 0;
+};
+
+const genreLabel = genre =>
+  CollectionManager.CollectionGenres[genreKey(genre)]?.[0] ?? 'Tout';
+
+// Badge (disc) of the displayed collection genre
+export function CollectionGenreBadge({genre, accessible = true}) {
+  const theme = getMenuTheme();
   return (
     <View
       style={[styles.badge, {backgroundColor: theme.chip}]}
-      accessible={true}
-      accessibilityLabel={'Collection : ' + label}>
-      <Image source={CollectionGenreImages[key]} style={styles.head} />
+      accessible={accessible}
+      accessibilityLabel={'Collection : ' + genreLabel(genre)}>
+      <Image
+        source={CollectionGenreImages[genreKey(genre)]}
+        style={styles.head}
+      />
     </View>
   );
 }
 
 // Screen title preceded by the badge of the displayed collection genre (to be
-// used as headerTitle, which gets the props of the default title)
-export function CollectionGenreHeaderTitle({genre, style, ...titleProps}) {
+// used as headerTitle, which gets the props of the default title). Pressing it
+// calls onPress, to choose the collection to display: a chevron after the
+// title shows it.
+export function CollectionGenreHeaderTitle({
+  genre,
+  onPress,
+  style,
+  ...titleProps
+}) {
   return (
-    <View style={styles.title}>
-      <CollectionGenreBadge genre={genre} />
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={
+        'Collection à afficher : ' +
+        genreLabel(genre) +
+        '. ' +
+        titleProps.children
+      }
+      style={({pressed}) => [styles.title, pressed && styles.pressed]}>
+      <CollectionGenreBadge genre={genre} accessible={false} />
       <HeaderTitle {...titleProps} style={[style, styles.titleText]} />
-    </View>
+      {onPress ? (
+        <Icon
+          name="chevron-down"
+          size={22}
+          color={titleProps.tintColor}
+          style={styles.chevron}
+        />
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -89,5 +125,11 @@ const styles = StyleSheet.create({
   },
   titleText: {
     flexShrink: 1,
+  },
+  chevron: {
+    marginLeft: 2,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });
