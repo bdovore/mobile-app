@@ -383,7 +383,9 @@ function ResultRow({kind, item, isOpen, onPress}) {
   );
 }
 
-function CatalogueList({params, open}) {
+// 'onWiden' searches again in all the collection genres (shown when the
+// search is filtered on one of them, params.rayon)
+function CatalogueList({params, open, onWiden}) {
   const theme = getMenuTheme();
   const {page, busy, error, load} = useCatalogue(params);
   const [expanded, setExpanded] = useState(null);
@@ -404,7 +406,23 @@ function CatalogueList({params, open}) {
       keyExtractor={item => String(item.id)}
       extraData={expanded}
       ListHeaderComponent={
-        page?.sort === 'trending' && !params.q ? (
+        params.rayon && params.q && sections.length ? (
+          <View style={[styles.filterNotice, {backgroundColor: theme.chip}]}>
+            <Icon name="filter-variant" size={16} color={theme.muted} />
+            <Text
+              style={[styles.noticeText, styles.flex, {color: theme.muted}]}>
+              Filtré sur{' '}
+              <Text style={[styles.noticeStrong, {color: theme.text}]}>
+                {params.rayon}
+              </Text>
+            </Text>
+            <Pressable onPress={onWiden} hitSlop={8} accessibilityRole="button">
+              <Text style={[styles.noticeAction, {color: theme.accent}]}>
+                Élargir à tous les rayons
+              </Text>
+            </Pressable>
+          </View>
+        ) : page?.sort === 'trending' && !params.q ? (
           <SectionHeader title="Séries qui font l’actu" icon="fire" />
         ) : page?.approximate ? (
           <View style={styles.notice}>
@@ -460,7 +478,23 @@ function CatalogueList({params, open}) {
         ) : null
       }
       ListEmptyComponent={
-        !busy && !error ? (
+        !busy && !error && params.rayon && page?.hasUnfilteredMatches ? (
+          // Results exist in the other collection genres
+          <View style={styles.empty}>
+            <Icon name="magnify-close" size={40} color={theme.muted} />
+            <Text style={[styles.emptyText, {color: theme.muted}]}>
+              Aucun résultat dans {params.rayon}.
+            </Text>
+            <View style={styles.emptyAction}>
+              <Button
+                primary
+                label="Rechercher dans tous les rayons"
+                icon="magnify"
+                onPress={onWiden}
+              />
+            </View>
+          </View>
+        ) : !busy && !error ? (
           <View style={styles.empty}>
             <Icon name="magnify-close" size={40} color={theme.muted} />
             <Text style={[styles.emptyText, {color: theme.muted}]}>
@@ -609,6 +643,7 @@ export default function SearchScreen({navigation}) {
           key={JSON.stringify(search)}
           params={search}
           open={open}
+          onWiden={() => setGenre('0')}
         />
       )}
     </View>
@@ -655,6 +690,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   noticeText: {fontSize: 13, marginLeft: 6},
+  noticeStrong: {fontWeight: '700'},
+  noticeAction: {fontSize: 13, fontWeight: '600', marginLeft: 8},
+  filterNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 8,
+    marginVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  emptyAction: {marginTop: 16},
   // Same layout as the items of the collection (AlbumItem, SerieItem), with
   // a smaller cover so that more results are visible at once
   row: {

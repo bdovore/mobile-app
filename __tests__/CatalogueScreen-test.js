@@ -379,3 +379,79 @@ it('filtre les résultats de la recherche par type de collection', async () => {
     jest.useRealTimers();
   }
 });
+
+it('rappelle le filtre et propose de chercher dans tous les rayons', async () => {
+  jest.useFakeTimers();
+  global.isConnected = true;
+  API.catalogueRequest.mockReset();
+  API.catalogueRequest.mockImplementation(async (resource, params) =>
+    params.q === 'asterix' && params.rayon
+      ? {
+          groups: {
+            ser: {rows: [], more: false},
+            alb: {rows: [], more: false},
+            aut: {rows: [], more: false},
+          },
+          hasUnfilteredMatches: true,
+        }
+      : {groups: {ser: {rows: [{id: 1, label: 'Astérix'}], more: false}}},
+  );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(<SearchScreen navigation={{push: jest.fn()}} />);
+    });
+    const chip = label =>
+      tree.root.find(
+        node =>
+          node.props.accessibilityRole === 'radio' &&
+          node.props.accessibilityLabel === 'Collection : ' + label &&
+          typeof node.props.onPress === 'function',
+      );
+    const button = label =>
+      tree.root.find(
+        node =>
+          node.props.accessibilityRole === 'button' &&
+          typeof node.props.onPress === 'function' &&
+          node.findAll(child => [].concat(child.props.children).includes(label))
+            .length > 0,
+      );
+    const hasText = text =>
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          [].concat(node.props.children).join('') === text,
+      ).length > 0;
+
+    await act(async () =>
+      tree.root.findByType(TextInput).props.onChangeText('asterix'),
+    );
+    await act(async () => chip('Mangas').props.onPress());
+    await act(async () => jest.advanceTimersByTime(300));
+    // Filtered search without results, while there are some elsewhere
+    expect(hasText('Aucun résultat dans Mangas.')).toBe(true);
+    await act(async () =>
+      button('Rechercher dans tous les rayons').props.onPress(),
+    );
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(API.catalogueRequest).toHaveBeenLastCalledWith(
+      'Catalogue',
+      {q: 'asterix', scope: 'all', offset: 0},
+      expect.anything(),
+    );
+    expect(chip('Tout').props.accessibilityState.selected).toBe(true);
+
+    // Filtered search with results: reminder of the filter
+    await act(async () =>
+      tree.root.findByType(TextInput).props.onChangeText('ast'),
+    );
+    await act(async () => chip('BD').props.onPress());
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(hasText('Élargir à tous les rayons')).toBe(true);
+    await act(async () => button('Élargir à tous les rayons').props.onPress());
+    expect(chip('Tout').props.accessibilityState.selected).toBe(true);
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+  }
+});
