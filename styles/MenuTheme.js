@@ -57,3 +57,26 @@ export function getMenuTheme() {
 
 // Hauteur du bandeau de navigation principal (hors zone de sécurité du bas)
 export const TabBarHeight = 60;
+
+// Couleurs de la barre de progression d'une série : du rouge (peu d'albums
+// possédés) au vert (série complète), en passant par l'orange
+const ProgressStops = {
+  light: ['#c62828', '#ef8f00', '#2e8b3e'],
+  dark: ['#ef5350', '#ffb74d', '#5fd068'],
+};
+
+const hexToRgb = hex =>
+  [1, 3, 5].map(i => parseInt(hex.substring(i, i + 2), 16));
+
+// Couleur de la barre pour une progression entre 0 et 1
+export function getProgressColor(progress) {
+  const stops = ProgressStops[global.isDarkMode ? 'dark' : 'light'];
+  const p = Math.min(1, Math.max(0, Number(progress) || 0));
+  const scaled = p * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(scaled));
+  const t = scaled - i;
+  const from = hexToRgb(stops[i]);
+  const to = hexToRgb(stops[i + 1]);
+  const rgb = from.map((c, k) => Math.round(c + (to[k] - c) * t));
+  return '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join('');
+}

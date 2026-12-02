@@ -32,7 +32,7 @@ import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {AlbumImageHeight, AlbumImageWidth} from '../styles/CommonStyles';
 import {CoverImage} from './CoverImage';
 import {Icon} from './Icon';
-import {getMenuTheme} from '../styles/MenuTheme';
+import {getMenuTheme, getProgressColor} from '../styles/MenuTheme';
 import {
   CoverGridItem,
   CoverGridDetail,
@@ -202,7 +202,7 @@ export function SerieItem({
                     styles.progressFill,
                     {
                       width: `${Math.max(progress * 100, 3)}%`,
-                      backgroundColor: theme.success,
+                      backgroundColor: getProgressColor(progress),
                     },
                   ]}
                 />

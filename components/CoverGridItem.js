@@ -37,7 +37,7 @@ import {
 import {CoverImage} from './CoverImage';
 import {Icon} from './Icon';
 import {CommonStyles} from '../styles/CommonStyles';
-import {getMenuTheme} from '../styles/MenuTheme';
+import {getMenuTheme, getProgressColor} from '../styles/MenuTheme';
 import {
   CoverRatio,
   GridCardPadding,
@@ -150,7 +150,7 @@ export function CoverGridProgress({owned, total}) {
             styles.progressFill,
             {
               width: `${Math.max(progress * 100, 4)}%`,
-              backgroundColor: theme.success,
+              backgroundColor: getProgressColor(progress),
             },
           ]}
         />
