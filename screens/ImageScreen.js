@@ -65,6 +65,7 @@ function ImageScreen({route, navigation}) {
   const clampScale = value => Math.max(1, Math.min(value, MAX_SCALE));
 
   const pinchGesture = Gesture.Pinch()
+    .runOnJS(true)
     .onUpdate(event => {
       const nextScale = clampScale(lastScale.current * event.scale);
       scaleRef.current = nextScale;
@@ -80,6 +81,7 @@ function ImageScreen({route, navigation}) {
     });
 
   const panGesture = Gesture.Pan()
+    .runOnJS(true)
     .enabled(panEnabled)
     .onUpdate(event => {
       const nextX = lastTranslate.current.x + event.translationX;
