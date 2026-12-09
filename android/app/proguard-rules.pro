@@ -8,3 +8,18 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# Realm : classes appelées depuis le code natif (JNI)
+-keep class io.realm.react.** { *; }
+
+# VisionCamera : classes hybrides fbjni appelées depuis le code natif
+-keep class com.mrousavy.camera.** { *; }
+
+# React Native : libreact_devsupportjni enregistre ces classes par JNI au démarrage,
+# même en release (InspectorFlags) ; les règles fournies par RN ne les couvrent pas
+-keep class com.facebook.react.devsupport.** { *; }
+
+# react-native-screens : RNScreensFragmentFactory reconnaît ses fragments au nom de leur package
+# lors de la recréation de l'activité (pliage, redimensionnement, retour après arrêt du processus).
+# Sans ces noms, l'app plante au lieu de restaurer l'écran.
+-keep class com.swmansion.rnscreens.** { *; }
