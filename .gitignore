@@ -47,6 +47,8 @@ android/bdovore-android-keystore.rar
 android/make.bat
 android/.kotlin/*
 android/app/.cxx/*
+play_screenshots/
+release/
 # node.js
 #
 node_modules/
