@@ -1,0 +1,212 @@
+/* Tests of the barcode scanner with CODE_128 labels (library or price
+ * stickers). On Android, the ML Kit 1D decoder aborts natively when it detects
+ * a 1D format that was not requested: the scanner must request CODE_128 too,
+ * and must only search the EAN codes.
+ *
+ * The scanned codes come from real CODE_128 images (fixtures/code128-*.png),
+ * decoded here the way the camera would.
+ */
+import {Buffer} from 'buffer';
+import fs from 'fs';
+import path from 'path';
+import zlib from 'zlib';
+import React from 'react';
+import renderer, {act} from 'react-test-renderer';
+import {useCodeScanner} from 'react-native-vision-camera';
+import BarcodeScanner from '../screens/BarcodeScanner';
+import * as APIManager from '../api/APIManager';
+
+jest.mock('react-native-vision-camera', () => ({
+  Camera: Object.assign(() => null, {
+    getCameraPermissionStatus: () => 'granted',
+    requestCameraPermission: () => 'granted',
+  }),
+  useCameraDevice: () => ({hasTorch: false}),
+  useCodeScanner: jest.fn(() => ({})),
+}));
+jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
+jest.mock('react-native-toast-message', () => () => null);
+jest.mock('../styles/CommonStyles', () => ({
+  CommonStyles: {},
+  bdovored: 'red',
+  bdovorlightred: 'red',
+}));
+jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
+jest.mock('../api/APIManager', () => ({fetchAlbum: jest.fn()}));
+jest.mock('../api/CollectionManager', () => ({
+  isAlbumInCollection: jest.fn(() => false),
+  addAlbumToCollection: jest.fn(),
+}));
+
+global.IS_REACT_ACT_ENVIRONMENT = true;
+
+// ── Minimal CODE_128 reader for the fixture images ──
+
+// Bar and space widths of the CODE_128 symbols, by value (106 is the stop)
+const PATTERNS = (
+  '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 ' +
+  '221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 ' +
+  '221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 ' +
+  '212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 ' +
+  '231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 ' +
+  '231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 ' +
+  '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 ' +
+  '112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 ' +
+  '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 ' +
+  '214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 ' +
+  '114131 311141 411131 211412 211214 211232 233111'
+).split(' ');
+const [START_A, START_B, START_C, STOP] = [103, 104, 105, 106];
+const [CODE_C, CODE_B, CODE_A] = [99, 100, 101];
+
+// Darkness of each pixel of the middle row of an 8-bit RGBA PNG
+function readMiddleRow(file) {
+  const png = fs.readFileSync(file);
+  let width, height;
+  const data = [];
+  for (let at = 8; at < png.length; ) {
+    const length = png.readUInt32BE(at);
+    const type = png.toString('ascii', at + 4, at + 8);
+    const chunk = png.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') {
+      width = chunk.readUInt32BE(0);
+      height = chunk.readUInt32BE(4);
+      // 8 bits per channel, RGBA, not interlaced
+      expect([chunk[8], chunk[9], chunk[12]]).toEqual([8, 6, 0]);
+    } else if (type === 'IDAT') {
+      data.push(chunk);
+    }
+    at += length + 12;
+  }
+  const pixels = zlib.inflateSync(Buffer.concat(data));
+  const stride = width * 4;
+  // Undo the row filters up to the middle row
+  let previous = Buffer.alloc(stride);
+  let row;
+  for (let y = 0; y <= height / 2; y++) {
+    const filter = pixels[y * (stride + 1)];
+    row = Buffer.from(
+      pixels.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)),
+    );
+    for (let i = 0; i < stride; i++) {
+      const left = i >= 4 ? row[i - 4] : 0;
+      const up = previous[i];
+      const upLeft = i >= 4 ? previous[i - 4] : 0;
+      const p = left + up - upLeft;
+      const [pa, pb, pc] = [p - left, p - up, p - upLeft].map(Math.abs);
+      const predictor = [
+        0,
+        left,
+        up,
+        Math.floor((left + up) / 2),
+        pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft,
+      ][filter];
+      row[i] = (row[i] + predictor) % 256;
+    }
+    previous = row;
+  }
+  const dark = [];
+  for (let x = 0; x < width; x++) {
+    const [r, g, b, a] = row.subarray(x * 4, x * 4 + 4);
+    // Composited on a white background
+    const light = 255 - (a * (255 - (r + g + b) / 3)) / 255;
+    dark.push(light < 128);
+  }
+  return dark;
+}
+
+// Decodes a CODE_128 image as the camera reports it: {type, value}
+function scanCode128(file) {
+  const dark = readMiddleRow(file);
+  // Widths of the successive bars and spaces, from the first bar
+  const runs = [];
+  for (let x = dark.indexOf(true); x < dark.length; x++) {
+    if (runs.length % 2 === (dark[x] ? 1 : 0)) {
+      runs[runs.length - 1]++;
+    } else if (dark[x] || runs.length) {
+      runs.push(1);
+    }
+  }
+  const symbols = [];
+  for (let i = 0; symbols[symbols.length - 1] !== STOP; i += 6) {
+    const widths = runs.slice(i, i + 6);
+    const module = widths.reduce((sum, width) => sum + width, 0) / 11;
+    const pattern = widths.map(width => Math.round(width / module)).join('');
+    const symbol = PATTERNS.indexOf(pattern);
+    expect(symbol).toBeGreaterThanOrEqual(0);
+    symbols.push(symbol);
+  }
+  const [start, ...rest] = symbols;
+  const values = rest.slice(0, -2);
+  const checksum = rest[rest.length - 2];
+  expect(checksum).toBe(
+    values.reduce((sum, value, i) => sum + value * (i + 1), start) % 103,
+  );
+  let set = {[START_A]: 'A', [START_B]: 'B', [START_C]: 'C'}[start];
+  expect(set).toBeDefined();
+  let text = '';
+  for (const value of values) {
+    if (value === CODE_A || value === CODE_B || value === CODE_C) {
+      set = {[CODE_A]: 'A', [CODE_B]: 'B', [CODE_C]: 'C'}[value];
+    } else if (set === 'C') {
+      text += String(value).padStart(2, '0');
+    } else {
+      text += String.fromCharCode(
+        set === 'A' && value >= 64 ? value - 64 : value + 32,
+      );
+    }
+  }
+  return {type: 'code-128', value: text};
+}
+
+const fixture = name => path.join(__dirname, 'fixtures', name);
+const libraryLabel = scanCode128(fixture('code128-1234567890.png'));
+const priceLabel = scanCode128(fixture('code128-39123439.png'));
+const ean = {type: 'ean-13', value: '9782505000123'};
+
+// ── Scanner ──
+
+let tree;
+const scanner = () =>
+  useCodeScanner.mock.calls[useCodeScanner.mock.calls.length - 1][0];
+const scan = async codes => act(async () => scanner().onCodeScanned(codes));
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  const navigation = {
+    addListener: jest.fn(() => jest.fn()),
+    goBack: jest.fn(),
+    push: jest.fn(),
+  };
+  await act(async () => {
+    tree = renderer.create(<BarcodeScanner navigation={navigation} />);
+  });
+});
+
+afterEach(() => {
+  act(() => tree.unmount());
+});
+
+it('reads the CODE_128 fixtures', () => {
+  expect(libraryLabel).toEqual({type: 'code-128', value: '1234567890'});
+  expect(priceLabel).toEqual({type: 'code-128', value: '39123439'});
+});
+
+it('requests CODE_128 along with the EAN codes', () => {
+  expect(scanner().codeTypes).toEqual(
+    expect.arrayContaining(['ean-13', 'ean-8', 'code-128']),
+  );
+});
+
+it('ignores a CODE_128 label alone', async () => {
+  await scan([libraryLabel]);
+  await scan([priceLabel]);
+  await scan([libraryLabel, priceLabel]);
+  expect(APIManager.fetchAlbum).not.toHaveBeenCalled();
+});
+
+it('searches the EAN when a CODE_128 label is also in view', async () => {
+  await scan([libraryLabel, ean, priceLabel]);
+  expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(1);
+  expect(APIManager.fetchAlbum.mock.calls[0][1]).toEqual({EAN: ean.value});
+});
