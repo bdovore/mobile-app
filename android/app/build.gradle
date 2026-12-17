@@ -102,7 +102,7 @@ android {
         applicationId "com.mobileapp.bdovore"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2134
+        versionCode 2135
         versionName "3.0.0"
         missingDimensionStrategy 'react-native-camera', 'mlkit'
 

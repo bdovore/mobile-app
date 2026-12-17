@@ -55,6 +55,24 @@ const options = {
   ignoreAndroidSystemSettings: false,
 };
 
+// Seuls les EAN identifient un album.
+const EAN_CODE_TYPES = ['ean-13', 'ean-8'];
+
+// Sur Android, le décodeur de codes 1D de ML Kit (Google Play Services) plante en natif
+// (SIGABRT « Check failed: recognition_options.HasBarcodeFormat(CODE_128) ») quand il
+// détecte dans l'image un code 1D d'un format non demandé, par exemple l'étiquette CODE_128
+// d'une bibliothèque. On demande donc tous les formats 1D et on ne garde que les EAN.
+const SCANNED_CODE_TYPES = [
+  ...EAN_CODE_TYPES,
+  'upc-a',
+  'upc-e',
+  'code-128',
+  'code-39',
+  'code-93',
+  'codabar',
+  'itf',
+];
+
 function BarcodeScanner({route, navigation}) {
   const [autoAddMode, setAutoAddMode] = useState(false);
   const [lastEan, setLastEan] = useState('');
@@ -201,10 +219,12 @@ function BarcodeScanner({route, navigation}) {
   };
 
   const codeScanner = useCodeScanner({
-    codeTypes: ['ean-13', 'ean-8'],
+    codeTypes: SCANNED_CODE_TYPES,
     onCodeScanned: codes => {
       if (codes.length > 0 && !isScanning.current) {
-        const ean = codes[0].value;
+        const ean = codes.find(code =>
+          EAN_CODE_TYPES.includes(code.type),
+        )?.value;
         if (!ean) {
           return;
         }
