@@ -23,3 +23,8 @@
 # lors de la recréation de l'activité (pliage, redimensionnement, retour après arrêt du processus).
 # Sans ces noms, l'app plante au lieu de restaurer l'écran.
 -keep class com.swmansion.rnscreens.** { *; }
+
+# Fresco : ImageMetaData stocke un android.graphics.ColorSpace (API 26+). Si R8 la fusionne avec
+# d'autres classes, son champ devient un Object relu avec un check-cast vers ColorSpace, qui plante
+# sous Android 7 (NoClassDefFoundError). Empêche la fusion de ces classes utilitaires.
+-keep class com.facebook.imageutils.** { *; }
