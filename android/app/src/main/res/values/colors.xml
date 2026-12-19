@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="primary_dark">#000000</color>
+    <!-- Dialogs (React Native alerts), from the palette of styles/MenuTheme.js -->
+    <color name="dialog_background">#FFFFFF</color>
+    <color name="dialog_text">#1C1C1C</color>
+    <color name="dialog_message">#4A4A4A</color>
+    <color name="dialog_accent">#990000</color>
 </resources>
