@@ -50,7 +50,7 @@ const bestRatedFirstOrders = [
 export const AlbumSortModes = {
   serie: {
     label: 'Tri par série',
-    icon: 'sort-alphabetical-ascending',
+    icon: 'bookshelf',
     orders: [
       {label: 'Séries de A à Z', icon: 'sort-alphabetical-ascending'},
       {label: 'Séries de Z à A', icon: 'sort-alphabetical-descending'},

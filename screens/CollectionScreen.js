@@ -80,21 +80,23 @@ const defaultSerieSortMode = 0;
 // Sort modes of the series (see SerieSortModes), in the order of the menu
 const serieSortModes = [0, 1, 2, 3, 4];
 
+// Filters of the series and of the albums: label and icon in the menu (the
+// album icons are the ones of the album markers)
 const serieFilterModes = {
-  0: 'Toutes',
-  1: 'Complètes',
-  2: 'Incomplètes',
-  3: 'One shot',
-  4: 'Terminées',
-  5: 'En cours',
-  6: 'Interrompues',
+  0: {label: 'Toutes', icon: 'filter-off-outline'},
+  1: {label: 'Complètes', icon: 'check-all'},
+  2: {label: 'Incomplètes', icon: 'puzzle-outline'},
+  3: {label: 'One shot', icon: 'numeric-1-box-outline'},
+  4: {label: 'Terminées', icon: 'flag-checkered'},
+  5: {label: 'En cours', icon: 'progress-clock'},
+  6: {label: 'Interrompues', icon: 'pause-circle-outline'},
 };
 
 const filterModes = {
-  0: 'Tous',
-  1: 'Non lus',
-  2: 'Prêtés',
-  3: 'Numériques',
+  0: {label: 'Tous', icon: 'filter-off-outline'},
+  1: {label: 'Non lus', icon: 'book-outline'},
+  2: {label: 'Prêtés', icon: 'handshake'},
+  3: {label: 'Numériques', icon: 'devices'},
 };
 
 const filterModesAlbumsSearch = {
@@ -801,9 +803,9 @@ function CollectionScreen({route, navigation}) {
         isVisible={showSerieFilterChooser}
         visibleSetter={setShowSerieFilterChooser}
         title="Filtrer les séries"
-        options={Object.entries(serieFilterModes).map(([mode, title]) => ({
+        options={Object.entries(serieFilterModes).map(([mode, filter]) => ({
           key: mode,
-          label: title,
+          ...filter,
         }))}
         selectedKey={serieFilterMode}
         onSelect={mode => {
@@ -817,9 +819,9 @@ function CollectionScreen({route, navigation}) {
         isVisible={showFilterChooser}
         visibleSetter={setShowFilterChooser}
         title="Filtrer les albums"
-        options={Object.entries(filterModes).map(([mode, title]) => ({
+        options={Object.entries(filterModes).map(([mode, filter]) => ({
           key: mode,
-          label: title,
+          ...filter,
         }))}
         selectedKey={filterMode}
         onSelect={mode => {

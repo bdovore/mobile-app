@@ -992,3 +992,24 @@ describe('every sort mode', () => {
     });
   });
 });
+
+it('gives a label and an icon to each series and album filter', () => {
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  for (const title of ['Filtrer les séries', 'Filtrer les albums']) {
+    const options = sheet(title).props.options;
+    expect(options.length).toBeGreaterThan(1);
+    options.forEach(option => {
+      expect(option.label).toEqual(expect.any(String));
+      expect(option.icon).toEqual(expect.any(String));
+    });
+  }
+  expect(sheet('Filtrer les albums').props.options.map(o => o.label)).toEqual([
+    'Tous',
+    'Non lus',
+    'Prêtés',
+    'Numériques',
+  ]);
+});
