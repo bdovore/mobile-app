@@ -872,8 +872,8 @@ describe('every sort mode', () => {
 
     describe.each(['0', '1', '2', '3', '4'])('series by mode %s', mode => {
       it.each([false, true])('sorts the series (reversed=%s)', reversed => {
-        choose(screen.root, 'Trier les séries', mode, !reversed);
         Helpers.getSerieSortValues.mockClear();
+        choose(screen.root, 'Trier les séries', mode, !reversed);
         choose(screen.root, 'Trier les séries', mode, reversed);
         const [items, sortMode, values, sortReversed] =
           lastCallArgs('sliceSortSeries');
@@ -882,10 +882,13 @@ describe('every sort mode', () => {
           mode,
           reversed,
         ]);
-        // No value needed to sort by title
+        // No value needed to sort by title; otherwise computed once for the
+        // mode (not again when only the direction changes)
         if (mode === '0') {
           expect(values).toBeNull();
+          expect(Helpers.getSerieSortValues).not.toHaveBeenCalled();
         } else {
+          expect(Helpers.getSerieSortValues).toHaveBeenCalledTimes(1);
           expect(lastCallArgs('getSerieSortValues')).toEqual([albums, mode]);
         }
         // The value of the criterion is displayed with the icon of the mode
@@ -1063,4 +1066,25 @@ it('shows the beginning of the list after a change of sort', () => {
   Helpers.safeScrollToOffset.mockClear();
   act(() => sheet('Trier').props.onSelect('note'));
   expect(Helpers.safeScrollToOffset).not.toHaveBeenCalled();
+});
+
+it('computes the values of the serie sort once while searching', () => {
+  const Helpers = require('../api/Helpers');
+  act(() =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === 'Trier les séries')
+      .props.onSelect('1'),
+  );
+  Helpers.getSerieSortValues.mockClear();
+  const search = text =>
+    act(() => screen.root.findByType(SearchField).props.onChangeText(text));
+  search('A');
+  search('Al');
+  search('Alp');
+  expect(Helpers.getSerieSortValues).not.toHaveBeenCalled();
+
+  // The collection may have changed in another screen
+  act(() => focus());
+  expect(Helpers.getSerieSortValues).toHaveBeenCalled();
 });

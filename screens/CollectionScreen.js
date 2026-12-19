@@ -323,6 +323,29 @@ function CollectionScreen({route, navigation}) {
     });
   };
 
+  // Values of the serie sort criterion, computed from all the albums: kept
+  // while the collection does not change (e.g. while typing a search). A
+  // change made from a row or from another screen bumps toggleElement (focus);
+  // a download changes the number of albums.
+  const serieSortValuesCache = useRef(null);
+  const getCachedSerieSortValues = () => {
+    const key = [
+      serieSortMode,
+      toggleElement,
+      CollectionManager.numberOfAlbums(),
+    ].join('|');
+    if (serieSortValuesCache.current?.key !== key) {
+      serieSortValuesCache.current = {
+        key,
+        values: Helpers.getSerieSortValues(
+          CollectionManager.getAlbums(),
+          serieSortMode,
+        ),
+      };
+    }
+    return serieSortValuesCache.current.values;
+  };
+
   const applyFilters = () => {
     if (
       stateRefKeywords.current === '' &&
@@ -355,12 +378,7 @@ function CollectionScreen({route, navigation}) {
         ? CollectionManager.getSeries()
         : filterCollection(CollectionManager.getSeries(collectionGenre), 0);
     const sortValues =
-      serieSortMode != defaultSerieSortMode
-        ? Helpers.getSerieSortValues(
-            CollectionManager.getAlbums(),
-            serieSortMode,
-          )
-        : null;
+      serieSortMode != defaultSerieSortMode ? getCachedSerieSortValues() : null;
     setSerieSortValues(sortValues);
     setFilteredSeries(
       Helpers.sliceSortSeries(
