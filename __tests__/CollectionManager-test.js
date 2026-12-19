@@ -550,6 +550,98 @@ describe('adding a whole serie', () => {
   });
 });
 
+describe('adding only the albums of a serie', () => {
+  it('calls back once, after all the albums are added, skipping the owned ones', () => {
+    const answers = [];
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      answers.push(callback);
+      return Promise.resolve();
+    });
+    addLocal('Series', [serie(100)]);
+    addLocal('Albums', [
+      album(1, 10, 100, {DATE_AJOUT: '2020-01-01 10:00:00'}),
+    ]);
+    const callback = jest.fn();
+
+    CollectionManager.addSerieAlbumsToCollection(
+      serie(100),
+      [
+        album(1, 10, 100),
+        album(2, 20, 100),
+        album(3, 30, 100),
+        album(4, 40, 100, {FLG_INT_TOME: 'O'}),
+      ],
+      callback,
+    );
+
+    // Neither the owned album nor the intégrale are sent
+    expect(
+      APIManager.updateAlbumInCollection.mock.calls.map(c => c[0]),
+    ).toEqual([2, 3]);
+    answers[0]({error: ''});
+    expect(callback).not.toHaveBeenCalled();
+    answers[1]({error: ''});
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith({error: ''});
+    expect(
+      global.db.objectForPrimaryKey('Albums', uid(album(1, 10))).DATE_AJOUT,
+    ).toBe('2020-01-01 10:00:00');
+  });
+
+  it('reports the error of an album that cannot be added', () => {
+    const answers = [];
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      answers.push(callback);
+      return Promise.resolve();
+    });
+    addLocal('Series', [serie(100)]);
+    const callback = jest.fn();
+
+    CollectionManager.addSerieAlbumsToCollection(
+      serie(100),
+      [album(1, 10, 100), album(2, 20, 100)],
+      callback,
+    );
+    answers[0]({error: 'Erreur serveur'});
+    answers[1]({error: ''});
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith({error: 'Erreur serveur'});
+  });
+
+  it('calls back when there is no album to add', () => {
+    addLocal('Series', [serie(100)]);
+    addLocal('Albums', [album(1, 10, 100)]);
+    const callback = jest.fn();
+
+    CollectionManager.addSerieAlbumsToCollection(
+      serie(100),
+      [album(1, 10, 100)],
+      callback,
+    );
+
+    expect(APIManager.updateAlbumInCollection).not.toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledWith({error: ''});
+  });
+
+  it('calls back with the error when the serie cannot be fetched', () => {
+    APIManager.fetchSerie.mockImplementation((id, callback) => {
+      callback({error: 'Connexion impossible', items: []});
+      return Promise.resolve();
+    });
+    const callback = jest.fn();
+
+    CollectionManager.addSerieAlbumsToCollection(
+      serie(100),
+      [album(1, 10, 100)],
+      callback,
+    );
+
+    expect(APIManager.updateAlbumInCollection).not.toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledWith({error: 'Connexion impossible'});
+  });
+});
+
 describe('wishing a whole serie', () => {
   beforeEach(() => {
     global.excludeAlbums = {};
