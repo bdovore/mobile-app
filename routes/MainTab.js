@@ -29,6 +29,7 @@
 import React, {useEffect, useState} from 'react';
 import {
   Alert,
+  AppState,
   Platform,
   Pressable,
   Share,
@@ -773,10 +774,18 @@ function MainTab() {
     SettingsManager.whenLoaded().then(() => {
       if (active) {
         setInitialRouteName(getInitialRouteName());
+        AuthManager.checkServerCollection();
+      }
+    });
+    // The collection may have been changed from the website meanwhile
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active' && global.settingsLoaded) {
+        AuthManager.checkServerCollection();
       }
     });
     return () => {
       active = false;
+      appState.remove();
     };
   }, []);
 

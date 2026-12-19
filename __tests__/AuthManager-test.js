@@ -73,6 +73,7 @@ beforeEach(() => {
     'serverTimestamp',
     'collectionFetched',
     'forceOffline',
+    'isConnected',
   ]) {
     delete global[name];
   }
@@ -300,5 +301,99 @@ it('ouvre uniquement les tickets web temporaires du domaine BDovore', async () =
   fetch.mockResolvedValueOnce(reply({url: 'https://evil.test/'}));
   await expect(auth.openWeb({})).rejects.toMatchObject({
     code: 'invalid_response',
+  });
+});
+
+describe('collection modifiée depuis le site', () => {
+  const restore = async () => {
+    storage.values.set('secureAuthMigrated', '1');
+    keychain.getGenericPassword.mockResolvedValue({
+      password: JSON.stringify(result()),
+    });
+    await auth.initialize();
+  };
+  const savedSession = () =>
+    JSON.parse(keychain.setGenericPassword.mock.calls.at(-1)[1]);
+
+  it('le profil apporte le nouvel horodatage et prévient les écrans', async () => {
+    await restore();
+    const listener = jest.fn();
+    auth.addCollectionChangeListener(listener);
+    fetch.mockResolvedValueOnce(
+      reply({...user, collection_timestamp: '2026-12-18 09:30:00'}),
+    );
+    const profile = await auth.refreshProfile();
+    expect(profile).toEqual(user);
+    expect(global.serverTimestamp).toBe('2026-12-18 09:30:00');
+    expect(listener).toHaveBeenCalledWith('2026-12-18 09:30:00');
+    expect(savedSession().collection_timestamp).toBe('2026-12-18 09:30:00');
+    expect(savedSession().user).toEqual(user);
+  });
+
+  it('un horodatage inchangé ne relance pas de synchronisation', async () => {
+    await restore();
+    const listener = jest.fn();
+    auth.addCollectionChangeListener(listener);
+    fetch.mockResolvedValueOnce(
+      reply({...user, collection_timestamp: result().collection_timestamp}),
+    );
+    await auth.refreshProfile();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('un serveur sans horodatage dans le profil garde l’horodatage connu', async () => {
+    await restore();
+    const listener = jest.fn();
+    auth.addCollectionChangeListener(listener);
+    fetch.mockResolvedValueOnce(reply(user));
+    await auth.refreshProfile();
+    expect(global.serverTimestamp).toBe(result().collection_timestamp);
+    expect(savedSession().collection_timestamp).toBe(
+      result().collection_timestamp,
+    );
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('un écran désabonné n’est plus prévenu', async () => {
+    await restore();
+    const listener = jest.fn();
+    const unsubscribe = auth.addCollectionChangeListener(listener);
+    unsubscribe();
+    fetch.mockResolvedValueOnce(
+      reply({...user, collection_timestamp: '2026-12-18 09:30:00'}),
+    );
+    await auth.refreshProfile();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('vérifie le serveur au plus une fois par intervalle', async () => {
+    await restore();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000000);
+    fetch.mockResolvedValue(reply(user));
+    await auth.checkServerCollection();
+    await auth.checkServerCollection();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1000000 + auth.CollectionCheckDelay);
+    await auth.checkServerCollection();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now.mockRestore();
+  });
+
+  it('ne vérifie pas hors ligne ni sans session', async () => {
+    await auth.checkServerCollection();
+    await restore();
+    global.isConnected = false;
+    await auth.checkServerCollection();
+    global.isConnected = true;
+    global.forceOffline = true;
+    await auth.checkServerCollection();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('une erreur du serveur pendant la vérification est sans conséquence', async () => {
+    await restore();
+    fetch.mockResolvedValueOnce(failure('api_unavailable', 503));
+    await expect(auth.checkServerCollection()).resolves.toBeUndefined();
+    expect(auth.hasSession()).toBe(true);
   });
 });
