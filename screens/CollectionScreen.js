@@ -31,7 +31,6 @@ import {
   FlatList,
   RefreshControl,
   ScrollView,
-  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -57,13 +56,12 @@ import {
   CommonStyles,
 } from '../styles/CommonStyles';
 import {IconButton} from '../components/IconButton';
-import {MenuCard, MenuRow, OptionSheet} from '../components/MenuSheet';
+import {OptionSheet, ReverseOrderCard} from '../components/MenuSheet';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
 import {Icon} from '../components/Icon';
 import {SerieItem} from '../components/SerieItem';
-import {getMenuTheme} from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
@@ -81,17 +79,36 @@ const sortModes = {
 // Order of the sort modes in the sort chooser
 const sortModesOrder = [0, 2, 1, 3];
 
-const sortAlbums = (albums, mode) => {
+const sortAlbums = (albums, mode, reversed = false) => {
   switch (parseInt(mode, 10)) {
     case 1:
-      return Helpers.sliceSortByDate(albums);
+      return Helpers.sliceSortByDate(albums, 'DATE_AJOUT', reversed);
     case 2:
-      return Helpers.sliceSortByUserRating(albums);
+      return Helpers.sliceSortByUserRating(albums, 'USER_NOTE', reversed);
     case 3:
-      return Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
+      return Helpers.sliceSortByDate(albums, 'DATE_ACHAT', reversed);
     default:
-      return null;
+      return Helpers.sliceSortAlbumsBySerie(albums, reversed);
   }
+};
+
+// Orders of the albums (natural one, then reversed one) for each sort mode.
+// The icons have a down arrow for the natural order, an up arrow when reversed.
+const recentFirstOrders = [
+  {label: "Les plus récents d'abord", icon: 'sort-clock-ascending'},
+  {label: "Les plus anciens d'abord", icon: 'sort-clock-descending'},
+];
+const sortOrders = {
+  0: [
+    {label: 'Séries de A à Z', icon: 'sort-alphabetical-ascending'},
+    {label: 'Séries de Z à A', icon: 'sort-alphabetical-descending'},
+  ],
+  1: recentFirstOrders,
+  2: [
+    {label: "Les mieux notés d'abord", icon: 'sort-numeric-ascending'},
+    {label: "Les moins bien notés d'abord", icon: 'sort-numeric-descending'},
+  ],
+  3: recentFirstOrders,
 };
 
 const sortIcons = {
@@ -130,10 +147,7 @@ const serieSortOrders = {
   1: alphabeticalOrders,
   2: alphabeticalOrders,
   3: alphabeticalOrders,
-  4: [
-    {label: "Les plus récents d'abord", icon: 'sort-clock-descending'},
-    {label: "Les plus anciens d'abord", icon: 'sort-clock-ascending'},
-  ],
+  4: recentFirstOrders,
 };
 
 const serieFilterModes = {
@@ -205,6 +219,7 @@ function CollectionScreen({route, navigation}) {
   const [serieSortReversed, setSerieSortReversed] = useState(false); // kept when the criterion changes
   const [serieSortValues, setSerieSortValues] = useState(null); // ID_SERIE => value of the sort criterion
   const [sortMode, setSortMode] = useState(defaultSortMode); // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
+  const [sortReversed, setSortReversed] = useState(false); // kept when the sort mode changes
   const [toggleElement, setToggleElement] = useState(0);
   const flatList = useRef();
   const collectionRequest = useRef(0);
@@ -295,6 +310,7 @@ function CollectionScreen({route, navigation}) {
     filterMode,
     serieFilterMode,
     sortMode,
+    sortReversed,
     serieSortMode,
     serieSortReversed,
     keywords,
@@ -371,13 +387,15 @@ function CollectionScreen({route, navigation}) {
       collectionGenre == 0 &&
       filterMode == 0
     ) {
-      setFilteredAlbums(sortAlbums(CollectionManager.getAlbums(), sortMode));
+      setFilteredAlbums(
+        sortAlbums(CollectionManager.getAlbums(), sortMode, sortReversed),
+      );
     } else {
       const albums = filterCollection(
         CollectionManager.getAlbums(collectionGenre),
         1,
       );
-      setFilteredAlbums(sortAlbums(albums, sortMode) ?? albums);
+      setFilteredAlbums(sortAlbums(albums, sortMode, sortReversed));
     }
 
     // The series are always sorted: the local database keeps them in their
@@ -410,6 +428,7 @@ function CollectionScreen({route, navigation}) {
     if (!loading && global.isConnected) {
       setKeywords('');
       setSortMode(defaultSortMode);
+      setSortReversed(false);
       setSerieSortMode(defaultSerieSortMode);
       setSerieSortReversed(false);
       setLoading(true);
@@ -830,7 +849,7 @@ function CollectionScreen({route, navigation}) {
                     <>
                       <IconButton
                         icon="sort"
-                        active={sortMode != defaultSortMode}
+                        active={sortMode != defaultSortMode || sortReversed}
                         onPress={onSortModePress}
                         accessibilityLabel="Trier"
                       />
@@ -892,11 +911,14 @@ function CollectionScreen({route, navigation}) {
           icon: sortIcons[mode],
         }))}
         selectedKey={sortMode}
-        onSelect={mode => {
-          setSortMode(mode);
-          setShowSortChooser(false);
-        }}
-      />
+        // The sheet stays open to also choose the order
+        onSelect={mode => setSortMode(mode)}>
+        <ReverseOrderCard
+          orders={sortOrders[sortMode]}
+          reversed={sortReversed}
+          onChange={setSortReversed}
+        />
+      </OptionSheet>
 
       {/* Serie sort chooser */}
       <OptionSheet
@@ -911,32 +933,11 @@ function CollectionScreen({route, navigation}) {
         selectedKey={serieSortMode}
         // The sheet stays open to also choose the order
         onSelect={mode => setSerieSortMode(mode)}>
-        <MenuCard style={{marginTop: 12}}>
-          <MenuRow
-            icon={
-              serieSortOrders[serieSortMode][serieSortReversed ? 1 : 0].icon
-            }
-            title="Ordre inversé"
-            subtitle={
-              serieSortOrders[serieSortMode][serieSortReversed ? 1 : 0].label
-            }
-            isLast={true}
-            onPress={() => setSerieSortReversed(reversed => !reversed)}
-            right={
-              <Switch
-                accessibilityLabel="Ordre inversé"
-                value={serieSortReversed}
-                onValueChange={setSerieSortReversed}
-                thumbColor="white"
-                ios_backgroundColor={getMenuTheme().switchOff}
-                trackColor={{
-                  false: getMenuTheme().switchOff,
-                  true: getMenuTheme().accent,
-                }}
-              />
-            }
-          />
-        </MenuCard>
+        <ReverseOrderCard
+          orders={serieSortOrders[serieSortMode]}
+          reversed={serieSortReversed}
+          onChange={setSerieSortReversed}
+        />
       </OptionSheet>
     </View>
   );

@@ -38,8 +38,7 @@ jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
 jest.mock('../components/MenuSheet', () => ({
   OptionSheet: 'OptionSheet',
-  MenuCard: 'MenuCard',
-  MenuRow: 'MenuRow',
+  ReverseOrderCard: 'ReverseOrderCard',
 }));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../styles/CommonStyles', () => ({
@@ -66,6 +65,10 @@ jest.mock('../api/Helpers', () => ({
   },
   lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
   sliceSortByDate: jest.fn(items => [...items].reverse()),
+  sliceSortByUserRating: jest.fn(items => [...items]),
+  sliceSortAlbumsBySerie: jest.fn((items, reversed) =>
+    reversed ? [...items].reverse() : [...items],
+  ),
   sliceSortSeries: jest.fn((items, mode) =>
     mode == 0 ? [...items] : [...items].reverse(),
   ),
@@ -206,12 +209,14 @@ it('sorts albums by purchase date and keeps it on focus', () => {
   expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
     albums,
     'DATE_ACHAT',
+    false,
   );
   expect(data()).toEqual([albums[1], albums[0]]);
   act(() => focus());
   expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
     albums,
     'DATE_ACHAT',
+    false,
   );
 });
 
@@ -263,19 +268,21 @@ it('reverses the series order, kept when the criterion changes', () => {
     screen.root
       .findAllByType(IconButton)
       .find(b => b.props.accessibilityLabel === 'Trier les séries');
-  const orderRow = () => screen.root.findByType('MenuRow');
-  expect(orderRow().props.subtitle).toBe('De A à Z');
+  // Order card of the series sort sheet
+  const orderCard = () => screen.root.findAllByType('ReverseOrderCard')[1];
+  const order = () =>
+    orderCard().props.orders[orderCard().props.reversed ? 1 : 0].label;
+  expect(order()).toBe('De A à Z');
   expect(sortButton().props.active).toBe(false);
 
-  act(() => orderRow().props.onPress());
+  act(() => orderCard().props.onChange(true));
   expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
     albums,
     0,
     null,
     true,
   );
-  expect(orderRow().props.subtitle).toBe('De Z à A');
-  expect(orderRow().props.right.props.value).toBe(true);
+  expect(order()).toBe('De Z à A');
   // Reversed title order is not the default one
   expect(sortButton().props.active).toBe(true);
 
@@ -287,10 +294,46 @@ it('reverses the series order, kept when the criterion changes', () => {
     expect.any(Map),
     true,
   );
-  expect(orderRow().props.subtitle).toBe("Les plus anciens d'abord");
+  expect(order()).toBe("Les plus anciens d'abord");
 
-  act(() => orderRow().props.right.props.onValueChange(false));
-  expect(orderRow().props.subtitle).toBe("Les plus récents d'abord");
+  act(() => orderCard().props.onChange(false));
+  expect(order()).toBe("Les plus récents d'abord");
+});
+
+it('reverses the albums order, kept when the sort mode changes', () => {
+  const Helpers = require('../api/Helpers');
+  showAlbums();
+  const sortButton = () =>
+    screen.root
+      .findAllByType(IconButton)
+      .find(b => b.props.accessibilityLabel === 'Trier');
+  const orderCard = () => screen.root.findAllByType('ReverseOrderCard')[0];
+  const order = () =>
+    orderCard().props.orders[orderCard().props.reversed ? 1 : 0].label;
+  expect(order()).toBe("Les plus récents d'abord");
+  expect(sortButton().props.active).toBe(false);
+
+  act(() => orderCard().props.onChange(true));
+  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
+    albums,
+    'DATE_AJOUT',
+    true,
+  );
+  expect(order()).toBe("Les plus anciens d'abord");
+  expect(sortButton().props.active).toBe(true);
+
+  selectFilter(2, 1); // By rating
+  expect(Helpers.sliceSortByUserRating).toHaveBeenLastCalledWith(
+    albums,
+    'USER_NOTE',
+    true,
+  );
+  expect(order()).toBe("Les moins bien notés d'abord");
+
+  selectFilter(2, 0); // By serie
+  expect(Helpers.sliceSortAlbumsBySerie).toHaveBeenLastCalledWith(albums, true);
+  expect(order()).toBe('Séries de Z à A');
+  expect(data()).toEqual([albums[1], albums[0]]);
 });
 
 it.each([false, true])(

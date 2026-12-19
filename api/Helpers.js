@@ -156,8 +156,9 @@ function getDateFieldTime(item, field) {
   ).getTime();
 }
 
-// Sorts by descending date; items without a valid date are put at the end
-export function sortByDate(data, field = 'DATE_AJOUT') {
+// Sorts by descending date (ascending if reversed); items without a valid date
+// are put at the end
+export function sortByDate(data, field = 'DATE_AJOUT', reversed = false) {
   data.sort(function (item1, item2) {
     const time1 = getDateFieldTime(item1, field);
     const time2 = getDateFieldTime(item2, field);
@@ -166,18 +167,52 @@ export function sortByDate(data, field = 'DATE_AJOUT') {
     if (!valid1 || !valid2) {
       return (valid1 ? 0 : 1) - (valid2 ? 0 : 1);
     }
-    return time2 - time1;
+    return reversed ? time1 - time2 : time2 - time1;
   });
   return data;
 }
 
-export function sortByUserRating(data, field = 'USER_NOTE') {
+// Sorts by descending rating (ascending if reversed); items without rating are
+// put at the end
+export function sortByUserRating(data, field = 'USER_NOTE', reversed = false) {
   data.sort(function (item1, item2) {
     const rating1 = item1 && item1[field] ? item1[field] : 0;
     const rating2 = item2 && item2[field] ? item2[field] : 0;
-    return rating2 - rating1;
+    if (!rating1 || !rating2) {
+      return (rating1 ? 0 : 1) - (rating2 ? 0 : 1);
+    }
+    return reversed ? rating1 - rating2 : rating2 - rating1;
   });
   return data;
+}
+
+// Returns a copy of the albums sorted by serie (Z to A if reversed), then by
+// volume number and title within a serie (always in ascending order)
+export function sliceSortAlbumsBySerie(data, reversed = false) {
+  const volume = album => {
+    const num = parseFloat(album.NUM_TOME);
+    return isNaN(num) ? Infinity : num;
+  };
+  // Read the fields once, not at each comparison
+  const entries = Array.from(data ?? [])
+    .filter(isValid)
+    .map(album => ({
+      album,
+      serie: album.NOM_SERIE,
+      volume: volume(album),
+      title: album.TITRE_TOME,
+    }));
+  entries.sort((entry1, entry2) => {
+    const order = compareNames(entry1.serie, entry2.serie);
+    if (order !== 0) {
+      return reversed ? -order : order;
+    }
+    if (entry1.volume !== entry2.volume) {
+      return entry1.volume < entry2.volume ? -1 : 1;
+    }
+    return compareNames(entry1.title, entry2.title);
+  });
+  return entries.map(entry => entry.album);
 }
 
 // Albums deleted from the database meanwhile (e.g. removed from the wishlist
@@ -211,12 +246,16 @@ export function getNowDateString() {
   return replaceAt(new Date(Date.now()).toISOString(), 10, ' ');
 }
 
-export function sliceSortByDate(data, field = 'DATE_AJOUT') {
-  return sortByDate(data.slice(), field);
+export function sliceSortByDate(data, field = 'DATE_AJOUT', reversed = false) {
+  return sortByDate(data.slice(), field, reversed);
 }
 
-export function sliceSortByUserRating(data, field = 'USER_NOTE') {
-  return sortByUserRating(data.slice(), field);
+export function sliceSortByUserRating(
+  data,
+  field = 'USER_NOTE',
+  reversed = false,
+) {
+  return sortByUserRating(data.slice(), field, reversed);
 }
 
 export function sortByAscendingValue(data, field = 'NUM_TOME') {

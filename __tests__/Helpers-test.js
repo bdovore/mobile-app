@@ -298,3 +298,65 @@ describe('series sort', () => {
     ).toBe('');
   });
 });
+
+describe('albums sort', () => {
+  const album = (id, serie, num, fields = {}) => ({
+    ID_TOME: id,
+    NOM_SERIE: serie,
+    NUM_TOME: num,
+    TITRE_TOME: serie + ' ' + num,
+    ...fields,
+  });
+  const ids = items => items.map(item => item.ID_TOME);
+
+  it('sorts by serie, then by volume number in both directions', () => {
+    const albums = [
+      album(1, 'Spirou', '10'),
+      album(2, 'astérix', '2'),
+      album(3, 'Spirou', '2'),
+      album(4, 'Astérix', '1'),
+      album(5, 'Spirou', null),
+    ];
+    expect(ids(Helpers.sliceSortAlbumsBySerie(albums))).toEqual([
+      4, 2, 3, 1, 5,
+    ]);
+    // Only the series are reversed: volumes stay in ascending order
+    expect(ids(Helpers.sliceSortAlbumsBySerie(albums, true))).toEqual([
+      3, 1, 5, 4, 2,
+    ]);
+    // The given list is not modified
+    expect(ids(albums)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('sorts by date in both directions, albums without date at the end', () => {
+    const albums = [
+      album(1, 'A', '1', {DATE_AJOUT: '2024-01-01 10:00:00'}),
+      album(2, 'A', '2', {}),
+      album(3, 'A', '3', {DATE_AJOUT: '2025-01-01 10:00:00'}),
+    ];
+    expect(ids(Helpers.sliceSortByDate(albums))).toEqual([3, 1, 2]);
+    expect(ids(Helpers.sliceSortByDate(albums, 'DATE_AJOUT', true))).toEqual([
+      1, 3, 2,
+    ]);
+  });
+
+  it('sorts by rating in both directions, albums without rating at the end', () => {
+    const albums = [
+      album(1, 'A', '1', {USER_NOTE: 3}),
+      album(2, 'A', '2', {USER_NOTE: 0}),
+      album(3, 'A', '3', {USER_NOTE: 8}),
+      album(4, 'A', '4', {}),
+    ];
+    expect(ids(Helpers.sliceSortByUserRating(albums)).slice(0, 2)).toEqual([
+      3, 1,
+    ]);
+    expect(
+      ids(Helpers.sliceSortByUserRating(albums, 'USER_NOTE', true)).slice(0, 2),
+    ).toEqual([1, 3]);
+    expect(
+      ids(Helpers.sliceSortByUserRating(albums, 'USER_NOTE', true))
+        .slice(2)
+        .sort(),
+    ).toEqual([2, 4]);
+  });
+});
