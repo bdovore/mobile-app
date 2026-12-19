@@ -407,9 +407,10 @@ class CCollectionManager {
   }
 
   // Insert or update the fetched entries in a local table. Once the whole table
-  // has been fetched without error, remove the local entries that were not
-  // fetched (i.e. that no longer exist on the server). 'keys' collects the
-  // primary keys fetched by the current sync of the table.
+  // has been fetched without error, and all its entries (totalItems) received,
+  // remove the local entries that were not fetched (i.e. that no longer exist
+  // on the server). 'keys' collects the primary keys fetched by the current
+  // sync of the table.
   syncTable(table, schema, result, keys) {
     const pk = SyncedTables[table];
     global.db.write(() => {
@@ -421,7 +422,16 @@ class CCollectionManager {
         } catch (error) {}
       });
 
-      if (result.done && !result.error) {
+      // The server pages are sorted by serie name only, which is not a total
+      // order: a page may repeat an album of the previous page and never send
+      // another one. The local entries are then kept, as an entry not
+      // received may still be in the collection.
+      const missing = result.totalItems - keys.size;
+      if (result.done && !result.error && missing > 0) {
+        console.debug(
+          missing + ' entries of ' + table + ' not received: none removed',
+        );
+      } else if (result.done && !result.error) {
         const obsolete = global.db
           .objects(table)
           .filter(obj => !keys.has(obj[pk]));

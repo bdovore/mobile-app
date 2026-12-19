@@ -167,6 +167,62 @@ describe('collection synchronization', () => {
     expect(global.collectionFetched).toBe(true);
   });
 
+  it('removes no entry when some entries announced by the server were not received', () => {
+    // 3 albums announced, but album 2 never received: the pages, sorted by
+    // serie name only, sent album 1 twice
+    addLocal('Series', [serie(100)]);
+    addLocal('Albums', [
+      album(1, 10, 100),
+      album(2, 20, 100),
+      album(9, 90, 100),
+    ]);
+    mockServer({
+      series: [page([serie(100)])],
+      albums: [
+        {...page([album(1, 10, 100), album(3, 30, 100)], false), totalItems: 3},
+        {...page([album(1, 10, 100)]), totalItems: 3},
+      ],
+      wishes: [page([])],
+    });
+    const steps = [];
+
+    CollectionManager.fetchCollection(null, (result, type) =>
+      steps.push([type, result.done, result.error]),
+    );
+
+    // Album 2 (maybe still in the collection) is kept, and album 9 too
+    expect(
+      global.db
+        .objects('Albums')
+        .map(a => a.ID_TOME)
+        .sort(),
+    ).toEqual([1, 2, 3, 9]);
+    // The sync goes on: the other tables are synchronized
+    expect(steps[steps.length - 1]).toEqual([2, true, '']);
+    expect(Helpers.saveTimestamp).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the deleted entries once all the announced entries are received', () => {
+    addLocal('Albums', [album(1, 10, 100), album(2, 20, 100)]);
+    mockServer({
+      series: [page([])],
+      albums: [
+        {...page([album(1, 10, 100)], false), totalItems: 2},
+        {...page([album(3, 30, 100)]), totalItems: 2},
+      ],
+      wishes: [page([])],
+    });
+
+    CollectionManager.fetchCollection(null, () => {});
+
+    expect(
+      global.db
+        .objects('Albums')
+        .map(a => a.ID_TOME)
+        .sort(),
+    ).toEqual([1, 3]);
+  });
+
   it('keeps the local collection and stops the sync when a page fails', () => {
     addLocal('Series', [serie(100)]);
     addLocal('Albums', [album(1, 10, 100), album(2, 20, 100)]);
