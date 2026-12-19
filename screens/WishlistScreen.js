@@ -188,6 +188,12 @@ function WishlistScreen({route, navigation}) {
             ),
           ]}
         />
+        <IconButton
+          icon="sort"
+          active={!albumSort.isDefault}
+          onPress={() => albumSort.setShowSortSheet(true)}
+          accessibilityLabel="Trier"
+        />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       {CollectionManager.numberOfWishAlbums(
@@ -258,12 +264,6 @@ function WishlistScreen({route, navigation}) {
                   scrollToTop();
                 }}
                 value={keywords}
-              />
-              <IconButton
-                icon="sort"
-                active={!albumSort.isDefault}
-                onPress={() => albumSort.setShowSortSheet(true)}
-                accessibilityLabel="Trier"
               />
             </View>
           }

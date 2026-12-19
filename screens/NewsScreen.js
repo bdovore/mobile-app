@@ -404,6 +404,14 @@ function NewsScreen({route, navigation}) {
           selectedIndex={newsMode}
           segments={['Mon actualité', 'Tendances', 'À paraître']}
         />
+        {isConnected ? (
+          <IconButton
+            icon="sort"
+            active={!currentSort.isDefault}
+            onPress={() => currentSort.setShowSortSheet(true)}
+            accessibilityLabel="Trier"
+          />
+        ) : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       <View style={{flex: 1, marginLeft: 1}} onLayout={onLayout}>
@@ -454,12 +462,6 @@ function NewsScreen({route, navigation}) {
                     scrollToTop();
                   }}
                   value={keywords}
-                />
-                <IconButton
-                  icon="sort"
-                  active={!currentSort.isDefault}
-                  onPress={() => currentSort.setShowSortSheet(true)}
-                  accessibilityLabel="Trier"
                 />
               </View>
             }

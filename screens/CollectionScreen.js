@@ -642,6 +642,39 @@ function CollectionScreen({route, navigation}) {
             ),
           ]}
         />
+        {CollectionManager.isCollectionEmpty() ? null : collectionType === 0 ? (
+          <>
+            <IconButton
+              icon="sort"
+              active={
+                serieSortMode != defaultSerieSortMode || serieSortReversed
+              }
+              onPress={onSerieSortModePress}
+              accessibilityLabel="Trier les séries"
+            />
+            <IconButton
+              icon="filter-variant"
+              active={serieFilterMode != 0}
+              onPress={onSerieFilterModePress}
+              accessibilityLabel="Filtrer les séries"
+            />
+          </>
+        ) : (
+          <>
+            <IconButton
+              icon="sort"
+              active={!albumSort.isDefault}
+              onPress={() => albumSort.setShowSortSheet(true)}
+              accessibilityLabel="Trier"
+            />
+            <IconButton
+              icon="filter-variant"
+              active={filterMode != 0}
+              onPress={onFilterModePress}
+              accessibilityLabel="Filtrer les albums"
+            />
+          </>
+        )}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {!global.autoSync && global.serverTimestamp != global.localTimestamp ? (
           <IconButton
@@ -782,40 +815,6 @@ function CollectionScreen({route, navigation}) {
                     onClear={() => setKeywords('')}
                     value={keywords}
                   />
-                  {collectionType === 0 ? (
-                    <>
-                      <IconButton
-                        icon="sort"
-                        active={
-                          serieSortMode != defaultSerieSortMode ||
-                          serieSortReversed
-                        }
-                        onPress={onSerieSortModePress}
-                        accessibilityLabel="Trier les séries"
-                      />
-                      <IconButton
-                        icon="filter-variant"
-                        active={serieFilterMode != 0}
-                        onPress={onSerieFilterModePress}
-                        accessibilityLabel="Filtrer les séries"
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <IconButton
-                        icon="sort"
-                        active={!albumSort.isDefault}
-                        onPress={() => albumSort.setShowSortSheet(true)}
-                        accessibilityLabel="Trier"
-                      />
-                      <IconButton
-                        icon="filter-variant"
-                        active={filterMode != 0}
-                        onPress={onFilterModePress}
-                        accessibilityLabel="Filtrer les albums"
-                      />
-                    </>
-                  )}
                 </View>
               }
             />

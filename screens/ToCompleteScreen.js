@@ -420,6 +420,14 @@ function ToCompleteScreen({route, navigation}) {
             ),
           ]}
         />
+        {collectionType === 1 && isConnected ? (
+          <IconButton
+            icon="sort"
+            active={!albumSort.isDefault}
+            onPress={() => albumSort.setShowSortSheet(true)}
+            accessibilityLabel="Trier"
+          />
+        ) : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {!global.autoSync &&
         (!global.collectionManquantsUpdated || albums.length === 0) ? (
@@ -515,14 +523,6 @@ function ToCompleteScreen({route, navigation}) {
                   }}
                   value={keywords}
                 />
-                {collectionType === 1 ? (
-                  <IconButton
-                    icon="sort"
-                    active={!albumSort.isDefault}
-                    onPress={() => albumSort.setShowSortSheet(true)}
-                    accessibilityLabel="Trier"
-                  />
-                ) : null}
               </View>
             }
           />
