@@ -45,8 +45,14 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {useListSort} from '../hooks/useListSort';
+import {sortAlbums} from '../api/AlbumSort';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+
+// Sort modes of the wishlist (see AlbumSortModes), in the order of the menu
+const wishSortModes = ['titre', 'serie', 'ajout', 'parution', 'moyenne'];
 
 function WishlistScreen({route, navigation}) {
   const {
@@ -61,7 +67,10 @@ function WishlistScreen({route, navigation}) {
   } = useAlbumPresentation();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
-  const [filterByDate, setFilterByDate] = useState(true);
+  // A new sort shows the beginning of the list (scrollToTop is defined below)
+  const albumSort = useListSort('wishlist', wishSortModes, 'ajout', () =>
+    scrollToTop(),
+  );
   const [filteredData, setFilteredData] = useState(null);
   const [keywords, setKeywords] = useState('');
   const flatList = useRef();
@@ -75,7 +84,7 @@ function WishlistScreen({route, navigation}) {
   // to) the wishlist
   const refreshData = useLatestCallback(() => {
     const collec = CollectionManager.getWishes(collectionGenre);
-    setFilteredData(filterByDate ? Helpers.sliceSortByDate(collec) : collec);
+    setFilteredData(sortAlbums(collec, albumSort.sortMode, albumSort.reversed));
   });
 
   useEffect(() => {
@@ -86,7 +95,7 @@ function WishlistScreen({route, navigation}) {
 
   useEffect(() => {
     refreshData();
-  }, [filterByDate, refreshData]);
+  }, [albumSort.sortMode, albumSort.reversed, refreshData]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -99,10 +108,6 @@ function WishlistScreen({route, navigation}) {
     refreshData();
     Helpers.safeScrollToOffset(flatList, {offset: 40, animated: false});
   }, [collectionGenre, navigation, refreshData]);
-
-  const toggleFilterByDate = () => {
-    setFilterByDate(previousState => !previousState);
-  };
 
   const scrollToTop = (offset = 40) => {
     Helpers.safeScrollToOffset(flatList, {offset, animated: false});
@@ -187,10 +192,10 @@ function WishlistScreen({route, navigation}) {
           ]}
         />
         <IconButton
-          icon="sort-calendar-descending"
-          active={filterByDate}
-          onPress={toggleFilterByDate}
-          accessibilityLabel={"Tri par date d'ajout"}
+          icon="sort"
+          active={!albumSort.isDefault}
+          onPress={() => albumSort.setShowSortSheet(true)}
+          accessibilityLabel="Trier"
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
@@ -267,6 +272,7 @@ function WishlistScreen({route, navigation}) {
           }
         />
       )}
+      <AlbumSortSheet modes={wishSortModes} sort={albumSort} />
     </View>
   );
 }

@@ -1,0 +1,127 @@
+/* Copyright 2021-2026 Joachim Pouderoux, Thomas Cohu & Association BDovore
+ *
+ * Redistribution and use in source and binary forms, with or without modification,
+ * are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ * ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+import * as Helpers from './Helpers';
+
+// Sort modes of the album lists. Each mode gives its label and icon in the
+// sort menu, its orders (natural one, then reversed one: the icons have a down
+// arrow for the natural order, an up arrow when reversed) and its sort
+// function, which returns a sorted copy of the albums.
+//
+// The sort menus of the albums and of the series (see SerieSortModes) list
+// their modes in the same order: title, series, authors, publisher, missing
+// albums, dates (addition, purchase, publication), ratings, popularity.
+
+const recentFirstOrders = [
+  {label: "Les plus récents d'abord", icon: 'sort-clock-ascending'},
+  {label: "Les plus anciens d'abord", icon: 'sort-clock-descending'},
+];
+
+const bestRatedFirstOrders = [
+  {label: "Les mieux notés d'abord", icon: 'sort-numeric-ascending'},
+  {label: "Les moins bien notés d'abord", icon: 'sort-numeric-descending'},
+];
+
+export const AlbumSortModes = {
+  serie: {
+    label: 'Tri par série',
+    icon: 'bookshelf',
+    orders: [
+      {label: 'Séries de A à Z', icon: 'sort-alphabetical-ascending'},
+      {label: 'Séries de Z à A', icon: 'sort-alphabetical-descending'},
+    ],
+    sort: (albums, reversed) =>
+      Helpers.sliceSortAlbumsBySerie(albums, reversed),
+  },
+  titre: {
+    label: 'Tri par titre',
+    icon: 'format-title',
+    orders: [
+      {label: 'Titres de A à Z', icon: 'sort-alphabetical-ascending'},
+      {label: 'Titres de Z à A', icon: 'sort-alphabetical-descending'},
+    ],
+    sort: (albums, reversed) =>
+      Helpers.sliceSortAlbumsByTitle(albums, reversed),
+  },
+  note: {
+    label: 'Tri par note',
+    icon: 'star-outline',
+    orders: bestRatedFirstOrders,
+    sort: (albums, reversed) =>
+      Helpers.sliceSortByUserRating(albums, 'USER_NOTE', reversed),
+  },
+  moyenne: {
+    label: 'Tri par note moyenne',
+    icon: 'star-half-full',
+    orders: bestRatedFirstOrders,
+    sort: (albums, reversed) =>
+      Helpers.sliceSortByUserRating(albums, 'MOYENNE_NOTE_TOME', reversed),
+  },
+  ajout: {
+    label: "Tri par date d'ajout",
+    icon: 'calendar-clock',
+    orders: recentFirstOrders,
+    sort: (albums, reversed) =>
+      Helpers.sliceSortByDate(albums, 'DATE_AJOUT', reversed),
+  },
+  achat: {
+    label: "Tri par date d'achat",
+    icon: 'cart-outline',
+    orders: recentFirstOrders,
+    sort: (albums, reversed) =>
+      Helpers.sliceSortByDate(albums, 'DATE_ACHAT', reversed),
+  },
+  parution: {
+    label: 'Tri par date de parution',
+    icon: 'calendar-star',
+    orders: recentFirstOrders,
+    sort: (albums, reversed) =>
+      Helpers.sliceSortByDate(
+        albums,
+        ['DTE_PARUTION', 'DATE_PARUTION_EDITION'],
+        reversed,
+      ),
+  },
+  // Order of the server (ex: trends)
+  popularite: {
+    label: 'Tri par popularité',
+    icon: 'trending-up',
+    orders: [
+      {label: "Les plus populaires d'abord", icon: 'sort-ascending'},
+      {label: "Les moins populaires d'abord", icon: 'sort-descending'},
+    ],
+    sort: (albums, reversed) =>
+      reversed ? Array.from(albums).reverse() : Array.from(albums),
+  },
+};
+
+// Returns a sorted copy of the albums (the albums themselves if the mode is unknown)
+export function sortAlbums(albums, mode, reversed = false) {
+  const sortMode = AlbumSortModes[mode];
+  return albums && sortMode ? sortMode.sort(albums, reversed) : albums;
+}

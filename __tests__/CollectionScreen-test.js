@@ -8,6 +8,7 @@ import NewsScreen from '../screens/NewsScreen';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {PresentationToggle} from '../components/PresentationToggle';
+import {IconButton} from '../components/IconButton';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
@@ -35,7 +36,10 @@ jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
-jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
+jest.mock('../components/MenuSheet', () => ({
+  OptionSheet: 'OptionSheet',
+  ReverseOrderCard: 'ReverseOrderCard',
+}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {
@@ -61,6 +65,20 @@ jest.mock('../api/Helpers', () => ({
   },
   lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
   sliceSortByDate: jest.fn(items => [...items].reverse()),
+  sliceSortByUserRating: jest.fn(items => [...items]),
+  sliceSortAlbumsByTitle: jest.fn(items => [...(items ?? [])]),
+  sliceSortAlbumsBySerie: jest.fn((items, reversed) =>
+    reversed ? [...items].reverse() : [...items],
+  ),
+  sliceSortSeries: jest.fn((items, mode) =>
+    mode == 0 ? [...items] : [...items].reverse(),
+  ),
+  getSerieSortValues: jest.fn(
+    (items, mode) =>
+      new Map(items.map(item => [item.ID_SERIE, item.NOM_SERIE])),
+  ),
+  getSerieSortLabel: (values, serie) => values.get(serie.ID_SERIE),
+  SerieSortCriteria: {5: {fromSerie: true}},
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
@@ -97,6 +115,7 @@ let albums;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.autoSync = false;
+  global.listSorts = null; // no saved sort
   global.albumGridMode = false;
   global.albumGridSize = 'medium';
   albums = [
@@ -177,7 +196,7 @@ it('preserves the series filter on focus', () => {
 
 it('preserves search and album sort on focus', () => {
   showAlbums();
-  selectFilter(2, 0);
+  selectFilter(2, 1);
   act(() => screen.root.findByType(SearchField).props.onChangeText('Alpha'));
   act(() => focus());
   expect(data()).toEqual([albums[0]]);
@@ -193,13 +212,169 @@ it('sorts albums by purchase date and keeps it on focus', () => {
   expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
     albums,
     'DATE_ACHAT',
+    false,
   );
   expect(data()).toEqual([albums[1], albums[0]]);
   act(() => focus());
   expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
     albums,
     'DATE_ACHAT',
+    false,
   );
+});
+
+it('sorts the series by title by default', () => {
+  const Helpers = require('../api/Helpers');
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    0,
+    null,
+    false,
+  );
+  expect(data()).toEqual(albums);
+  // No sort value displayed
+  const row = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: albums[0], index: 0});
+  expect(row.props.sortInfo).toBeNull();
+});
+
+it('sorts the series by scenarist and keeps it with filter and focus', () => {
+  const Helpers = require('../api/Helpers');
+  selectFilter(3, 1);
+  // The criteria values are taken from the albums of the collection
+  expect(Helpers.getSerieSortValues).toHaveBeenLastCalledWith(albums, '1');
+  const values = Helpers.getSerieSortValues.mock.results.slice(-1)[0].value;
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    '1',
+    values,
+    false,
+  );
+  expect(data()).toEqual([albums[1], albums[0]]);
+  act(() => focus());
+  expect(data()).toEqual([albums[1], albums[0]]);
+  // Combined with a filter
+  selectFilter(0, 2);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    [albums[1]],
+    '1',
+    expect.any(Map),
+    false,
+  );
+  expect(data()).toEqual([albums[1]]);
+});
+
+it('reverses the series order, kept when the criterion changes', () => {
+  const Helpers = require('../api/Helpers');
+  const sortButton = () =>
+    screen.root
+      .findAllByType(IconButton)
+      .find(b => b.props.accessibilityLabel === 'Trier les séries');
+  // Order card of the series sort sheet
+  const orderCard = () => screen.root.findAllByType('ReverseOrderCard')[1];
+  const order = () =>
+    orderCard().props.orders[orderCard().props.reversed ? 1 : 0].label;
+  expect(order()).toBe('Titres de A à Z');
+  expect(sortButton().props.active).toBe(false);
+
+  act(() => orderCard().props.onChange(true));
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    0,
+    null,
+    true,
+  );
+  expect(order()).toBe('Titres de Z à A');
+  // Reversed title order is not the default one
+  expect(sortButton().props.active).toBe(true);
+
+  // The direction is kept: reversed date order is the oldest first
+  selectFilter(3, 4);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    '4',
+    expect.any(Map),
+    true,
+  );
+  expect(order()).toBe("Les plus anciens d'abord");
+
+  act(() => orderCard().props.onChange(false));
+  expect(order()).toBe("Les plus récents d'abord");
+});
+
+it('reverses the albums order, kept when the sort mode changes', () => {
+  const Helpers = require('../api/Helpers');
+  showAlbums();
+  const sortButton = () =>
+    screen.root
+      .findAllByType(IconButton)
+      .find(b => b.props.accessibilityLabel === 'Trier');
+  const orderCard = () => screen.root.findAllByType('ReverseOrderCard')[0];
+  const order = () =>
+    orderCard().props.orders[orderCard().props.reversed ? 1 : 0].label;
+  expect(order()).toBe("Les plus récents d'abord");
+  expect(sortButton().props.active).toBe(false);
+
+  act(() => orderCard().props.onChange(true));
+  expect(Helpers.sliceSortByDate).toHaveBeenLastCalledWith(
+    albums,
+    'DATE_AJOUT',
+    true,
+  );
+  expect(order()).toBe("Les plus anciens d'abord");
+  expect(sortButton().props.active).toBe(true);
+
+  selectFilter(2, 4); // By rating
+  expect(Helpers.sliceSortByUserRating).toHaveBeenLastCalledWith(
+    albums,
+    'USER_NOTE',
+    true,
+  );
+  expect(order()).toBe("Les moins bien notés d'abord");
+
+  selectFilter(2, 1); // By serie
+  expect(Helpers.sliceSortAlbumsBySerie).toHaveBeenLastCalledWith(albums, true);
+  expect(order()).toBe('Séries de Z à A');
+  expect(data()).toEqual([albums[1], albums[0]]);
+
+  selectFilter(2, 0); // By title
+  expect(Helpers.sliceSortAlbumsByTitle).toHaveBeenLastCalledWith(albums, true);
+  expect(order()).toBe('Titres de Z à A');
+});
+
+it.each([false, true])(
+  'displays the value of the sort criterion on the series (grid=%s)',
+  gridMode => {
+    if (gridMode) {
+      act(() => SettingsManager.toggleAlbumGridMode());
+    }
+    try {
+      selectFilter(3, 1);
+      const row = screen.root
+        .findByType(FlatList)
+        .props.renderItem({item: albums[1], index: 0});
+      expect(row.props.sortInfo).toEqual({
+        icon: 'fountain-pen-tip',
+        label: 'Beta',
+      });
+    } finally {
+      if (gridMode) {
+        act(() => SettingsManager.toggleAlbumGridMode());
+      }
+    }
+  },
+);
+
+it('shows the series sort button only for series', () => {
+  const labels = () =>
+    screen.root
+      .findAllByType(IconButton)
+      .map(button => button.props.accessibilityLabel);
+  expect(labels()).toContain('Trier les séries');
+  showAlbums();
+  expect(labels()).not.toContain('Trier les séries');
+  expect(labels()).toContain('Trier');
 });
 
 it('reapplies filters when a row requests a refresh', () => {
@@ -372,6 +547,64 @@ it('keeps all 2192 missing albums across pages and remounts when switching from 
     act(() => toComplete.root.findByType(PresentationToggle).props.onPress());
     expect(list()).not.toBe(albumList);
     expect(list().props.data).toHaveLength(2192);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
+it('sorts the series to complete and displays the value of the criterion', () => {
+  global.isConnected = true;
+  const Helpers = require('../api/Helpers');
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  const sheet = () =>
+    toComplete.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === 'Trier les séries');
+  const row = () => list().props.renderItem({item: albums[1], index: 0});
+  try {
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    const incomplete = [
+      {ID_SERIE: 1, NOM_SERIE: 'Alpha', nb_album: 2},
+      {ID_SERIE: 2, NOM_SERIE: 'Beta', nb_album: 5},
+    ];
+    act(() => {
+      onSeries({items: incomplete, error: '', totalItems: 2, done: true});
+    });
+    // By title by default, without displayed value
+    expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+      incomplete,
+      0,
+      null,
+      false,
+    );
+    expect(row().props.sortInfo).toBeNull();
+
+    // By scenarist: the values are taken from the local collection
+    act(() => sheet().props.onSelect('1'));
+    expect(Helpers.getSerieSortValues).toHaveBeenLastCalledWith(
+      albums,
+      '1',
+      incomplete,
+    );
+    expect(list().props.data).toEqual([incomplete[1], incomplete[0]]);
+    expect(row().props.sortInfo).toEqual({
+      icon: 'fountain-pen-tip',
+      label: 'Beta',
+    });
+
+    // By number of missing albums: already displayed on the series
+    act(() => sheet().props.onSelect('5'));
+    expect(row().props.sortInfo).toBeNull();
   } finally {
     act(() => toComplete.unmount());
   }
@@ -552,4 +785,282 @@ it('provides the grid layout of the wishlist', () => {
     act(() => SettingsManager.toggleAlbumGridMode());
     act(() => wishlist.unmount());
   }
+});
+
+describe('every sort mode', () => {
+  const Helpers = require('../api/Helpers');
+  const {SerieSortModes} = require('../components/SerieSortSheet');
+
+  // Common order of the sort menus of the albums and of the series
+  const menuOrder = [
+    'titre',
+    'serie',
+    'scenariste',
+    'dessinateur',
+    'editeur',
+    'manquants',
+    'ajout',
+    'achat',
+    'parution',
+    'note',
+    'moyenne',
+    'popularite',
+  ];
+  const serieModeNames = {
+    0: 'titre',
+    1: 'scenariste',
+    2: 'dessinateur',
+    3: 'editeur',
+    4: 'ajout',
+    5: 'manquants',
+  };
+  const expectInMenuOrder = names => {
+    const positions = names.map(name => menuOrder.indexOf(name));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  };
+
+  // Sort function and arguments (after the albums) expected for each mode
+  const albumSortCalls = {
+    titre: ['sliceSortAlbumsByTitle'],
+    serie: ['sliceSortAlbumsBySerie'],
+    ajout: ['sliceSortByDate', 'DATE_AJOUT'],
+    achat: ['sliceSortByDate', 'DATE_ACHAT'],
+    parution: ['sliceSortByDate', ['DTE_PARUTION', 'DATE_PARUTION_EDITION']],
+    note: ['sliceSortByUserRating', 'USER_NOTE'],
+    moyenne: ['sliceSortByUserRating', 'MOYENNE_NOTE_TOME'],
+  };
+  const lastCallArgs = name => Helpers[name].mock.calls.slice(-1)[0];
+
+  const sheetOf = (root, title) =>
+    root.findAllByType('OptionSheet').find(sh => sh.props.title === title);
+  const keysOf = sheet => sheet.props.options.map(option => option.key);
+  // Chooses the mode then the direction in a sort menu
+  const choose = (root, title, key, reversed) => {
+    act(() => sheetOf(root, title).props.onSelect(key));
+    act(() =>
+      sheetOf(root, title)
+        .findByType('ReverseOrderCard')
+        .props.onChange(reversed),
+    );
+  };
+
+  describe('collection', () => {
+    it('lists the album and series modes in the common order', () => {
+      const albumKeys = keysOf(sheetOf(screen.root, 'Trier'));
+      expect(albumKeys).toEqual(['titre', 'serie', 'ajout', 'achat', 'note']);
+      expectInMenuOrder(albumKeys);
+      const serieKeys = keysOf(sheetOf(screen.root, 'Trier les séries'));
+      expect(serieKeys).toEqual(['0', '1', '2', '3', '4']);
+      expectInMenuOrder(serieKeys.map(key => serieModeNames[key]));
+    });
+
+    describe.each(['titre', 'serie', 'ajout', 'achat', 'note'])(
+      'albums by %s',
+      mode => {
+        it.each([false, true])('sorts the albums (reversed=%s)', reversed => {
+          showAlbums();
+          const [name, ...args] = albumSortCalls[mode];
+          // The other direction first: the list is sorted again
+          choose(screen.root, 'Trier', mode, !reversed);
+          Helpers[name].mockClear();
+          choose(screen.root, 'Trier', mode, reversed);
+          expect(lastCallArgs(name)).toEqual([albums, ...args, reversed]);
+        });
+      },
+    );
+
+    describe.each(['0', '1', '2', '3', '4'])('series by mode %s', mode => {
+      it.each([false, true])('sorts the series (reversed=%s)', reversed => {
+        choose(screen.root, 'Trier les séries', mode, !reversed);
+        Helpers.getSerieSortValues.mockClear();
+        choose(screen.root, 'Trier les séries', mode, reversed);
+        const [items, sortMode, values, sortReversed] =
+          lastCallArgs('sliceSortSeries');
+        expect([items, String(sortMode), sortReversed]).toEqual([
+          albums,
+          mode,
+          reversed,
+        ]);
+        // No value needed to sort by title
+        if (mode === '0') {
+          expect(values).toBeNull();
+        } else {
+          expect(lastCallArgs('getSerieSortValues')).toEqual([albums, mode]);
+        }
+        // The value of the criterion is displayed with the icon of the mode
+        const row = screen.root
+          .findByType(FlatList)
+          .props.renderItem({item: albums[0], index: 0});
+        expect(row.props.sortInfo).toEqual(
+          mode === '0'
+            ? null
+            : {icon: SerieSortModes[mode].icon, label: 'Alpha'},
+        );
+      });
+    });
+  });
+
+  describe('series and albums to complete', () => {
+    let toComplete;
+    const incomplete = [
+      {ID_SERIE: 1, NOM_SERIE: 'Alpha', nb_album: 2},
+      {ID_SERIE: 2, NOM_SERIE: 'Beta', nb_album: 5},
+    ];
+    const missing = [
+      {ID_TOME: 1, ID_EDITION: 1, TITRE_TOME: 'Un', NOM_SERIE: 'Alpha'},
+      {ID_TOME: 2, ID_EDITION: 1, TITRE_TOME: 'Deux', NOM_SERIE: 'Beta'},
+    ];
+
+    beforeEach(() => {
+      global.isConnected = true;
+      act(() => {
+        toComplete = renderer.create(
+          <ToCompleteScreen
+            route={{params: {collectionGenre: 0}}}
+            navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+          />,
+        );
+      });
+      const list = toComplete.root.findByType(FlatList);
+      act(() => list.props.refreshControl.props.onRefresh());
+      const onSeries =
+        APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+      act(() => {
+        onSeries({items: incomplete, error: '', totalItems: 2, done: true});
+      });
+      const onAlbums =
+        APIManager.fetchAlbumsManquants.mock.calls.slice(-1)[0][1];
+      act(() => {
+        onAlbums({items: missing, error: '', totalItems: 2, done: true});
+      });
+    });
+
+    afterEach(() => {
+      act(() => toComplete.unmount());
+    });
+
+    it('lists the album and series modes in the common order', () => {
+      const albumKeys = keysOf(sheetOf(toComplete.root, 'Trier'));
+      expect(albumKeys).toEqual(['titre', 'serie', 'parution', 'moyenne']);
+      expectInMenuOrder(albumKeys);
+      const serieKeys = keysOf(sheetOf(toComplete.root, 'Trier les séries'));
+      expect(serieKeys).toEqual(['0', '1', '2', '3', '5', '4']);
+      expectInMenuOrder(serieKeys.map(key => serieModeNames[key]));
+    });
+
+    describe.each(['titre', 'serie', 'parution', 'moyenne'])(
+      'albums by %s',
+      mode => {
+        it.each([false, true])('sorts the albums (reversed=%s)', reversed => {
+          act(() =>
+            toComplete.root.findByType(SegmentedControl).props.onPress(1),
+          );
+          const [name, ...args] = albumSortCalls[mode];
+          // The other direction first: the list is sorted again
+          choose(toComplete.root, 'Trier', mode, !reversed);
+          Helpers[name].mockClear();
+          choose(toComplete.root, 'Trier', mode, reversed);
+          expect(lastCallArgs(name)).toEqual([missing, ...args, reversed]);
+        });
+      },
+    );
+
+    describe.each(['0', '1', '2', '3', '5', '4'])('series by mode %s', mode => {
+      it.each([false, true])('sorts the series (reversed=%s)', reversed => {
+        choose(toComplete.root, 'Trier les séries', mode, !reversed);
+        Helpers.getSerieSortValues.mockClear();
+        choose(toComplete.root, 'Trier les séries', mode, reversed);
+        const [items, sortMode, values, sortReversed] =
+          lastCallArgs('sliceSortSeries');
+        expect([items, String(sortMode), sortReversed]).toEqual([
+          incomplete,
+          mode,
+          reversed,
+        ]);
+        // The values are taken from the collection, or from the series (no
+        // value needed to sort by title)
+        if (mode === '0') {
+          expect(values).toBeNull();
+        } else {
+          expect(lastCallArgs('getSerieSortValues')).toEqual([
+            albums,
+            mode,
+            incomplete,
+          ]);
+        }
+      });
+    });
+  });
+});
+
+it('gives a label and an icon to each series and album filter', () => {
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  for (const title of ['Filtrer les séries', 'Filtrer les albums']) {
+    const options = sheet(title).props.options;
+    expect(options.length).toBeGreaterThan(1);
+    options.forEach(option => {
+      expect(option.label).toEqual(expect.any(String));
+      expect(option.icon).toEqual(expect.any(String));
+    });
+  }
+  expect(sheet('Filtrer les albums').props.options.map(o => o.label)).toEqual([
+    'Tous',
+    'Non lus',
+    'Prêtés',
+    'Numériques',
+  ]);
+});
+
+it('keeps the sorts when the collection is downloaded again', () => {
+  global.isConnected = true;
+  CollectionManager.fetchCollection = jest.fn();
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  act(() => sheet('Trier').props.onSelect('titre'));
+  act(() => sheet('Trier les séries').props.onSelect('2'));
+  act(() =>
+    screen.root.findByType(FlatList).props.refreshControl.props.onRefresh(),
+  );
+  expect(CollectionManager.fetchCollection).toHaveBeenCalled();
+  expect(sheet('Trier').props.selectedKey).toBe('titre');
+  expect(sheet('Trier les séries').props.selectedKey).toBe('2');
+  delete CollectionManager.fetchCollection;
+});
+
+it('shows the beginning of the list after a change of sort', () => {
+  const Helpers = require('../api/Helpers');
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  const expectAtTop = () =>
+    expect(Helpers.safeScrollToOffset).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {offset: 40, animated: false},
+    );
+  Helpers.safeScrollToOffset.mockClear();
+  act(() => sheet('Trier les séries').props.onSelect('1'));
+  expectAtTop();
+  Helpers.safeScrollToOffset.mockClear();
+  act(() =>
+    sheet('Trier les séries')
+      .findByType('ReverseOrderCard')
+      .props.onChange(true),
+  );
+  expectAtTop();
+
+  showAlbums();
+  Helpers.safeScrollToOffset.mockClear();
+  act(() => sheet('Trier').props.onSelect('note'));
+  expectAtTop();
+  // Same sort: the list does not move
+  Helpers.safeScrollToOffset.mockClear();
+  act(() => sheet('Trier').props.onSelect('note'));
+  expect(Helpers.safeScrollToOffset).not.toHaveBeenCalled();
 });

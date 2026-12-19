@@ -27,7 +27,7 @@
  */
 
 import React from 'react';
-import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Image, Pressable, StyleSheet, Switch, Text, View} from 'react-native';
 
 import {BottomSheet} from './BottomSheet';
 import {Icon} from './Icon';
@@ -193,7 +193,8 @@ export function MenuRow({
 }
 
 // Menu de choix unique : options [{ key, label, icon?, subtitle? }], l'option 'selectedKey' est cochée.
-// 'roundIcons' place les icônes dans des disques.
+// 'roundIcons' place les icônes dans des disques. 'children' est affiché sous les options
+// (ex. réglage complémentaire du choix).
 export function OptionSheet({
   isVisible,
   visibleSetter,
@@ -203,6 +204,7 @@ export function OptionSheet({
   onSelect,
   modalProps,
   roundIcons = false,
+  children,
 }) {
   const theme = getMenuTheme();
 
@@ -234,7 +236,40 @@ export function OptionSheet({
           );
         })}
       </MenuCard>
+      {children}
     </MenuSheet>
+  );
+}
+
+// Carte « Ordre inversé » d'un menu de tri : switch, avec l'ordre en cours en sous-titre.
+// 'orders' : [ordre naturel, ordre inversé], chacun { label, icon }. Rien n'est affiché
+// sans ordres (ex. mode de tri inconnu).
+export function ReverseOrderCard({orders, reversed, onChange}) {
+  const theme = getMenuTheme();
+  const order = orders?.[reversed ? 1 : 0];
+  if (!order) {
+    return null;
+  }
+  return (
+    <MenuCard style={styles.optionCard}>
+      <MenuRow
+        icon={order.icon}
+        title="Ordre inversé"
+        subtitle={order.label}
+        isLast={true}
+        onPress={() => onChange(!reversed)}
+        right={
+          <Switch
+            accessibilityLabel="Ordre inversé"
+            value={reversed}
+            onValueChange={onChange}
+            thumbColor="white"
+            ios_backgroundColor={theme.switchOff}
+            trackColor={{false: theme.switchOff, true: theme.accent}}
+          />
+        }
+      />
+    </MenuCard>
   );
 }
 

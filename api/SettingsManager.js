@@ -44,6 +44,7 @@ let globs = [
   ['hideSponsoredLinks', false],
   ['imageOnWifi', false],
   ['lastSyncDate', null],
+  ['listSorts', null],
   ['localTimestamp', null],
   ['login', null],
   ['openCollection', false],
@@ -119,6 +120,35 @@ class CSettingsManager {
   toggleAlbumGridMode() {
     Helpers.setAndSaveGlobal('albumGridMode', !this.getAlbumGridMode());
     this.notifyGridMode();
+  }
+
+  // Sort chosen for each list (see useListSort): {mode, reversed} by list key,
+  // saved as JSON. null if none saved or unreadable.
+  getListSort(key) {
+    try {
+      const sorts =
+        typeof global.listSorts === 'string'
+          ? JSON.parse(global.listSorts)
+          : global.listSorts;
+      const sort = sorts?.[key];
+      return sort && sort.mode !== undefined
+        ? {mode: sort.mode, reversed: !!sort.reversed}
+        : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  setListSort(key, mode, reversed) {
+    let sorts = {};
+    try {
+      sorts =
+        (typeof global.listSorts === 'string'
+          ? JSON.parse(global.listSorts)
+          : global.listSorts) ?? {};
+    } catch (error) {}
+    sorts[key] = {mode, reversed: !!reversed};
+    Helpers.setAndSaveGlobal('listSorts', JSON.stringify(sorts));
   }
 
   // Grid cover size: the number of columns is derived from the available width,

@@ -40,7 +40,10 @@ jest.mock('../components/LoadingIndicator', () => ({
 jest.mock('../components/RatingStars', () => ({RatingStars: 'RatingStars'}));
 jest.mock('../components/SerieMarkers', () => ({SerieMarkers: 'SerieMarkers'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
-jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
+jest.mock('../components/MenuSheet', () => ({
+  OptionSheet: 'OptionSheet',
+  ReverseOrderCard: 'ReverseOrderCard',
+}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('react-native-elements', () => {
   const Item = props =>
@@ -114,6 +117,7 @@ beforeEach(() => {
   global.albumGridMode = false;
   global.albumGridSize = 'medium';
   global.showExcludedAlbums = false;
+  global.listSorts = null; // no saved sort
   jest.clearAllMocks();
   CollectionManager.isAlbumExcluded.mockImplementation(() => false);
 });
@@ -284,10 +288,15 @@ describe('AuteurScreen', () => {
     });
   };
 
-  const selectPresentation = index => {
+  // Chooses a sort mode, or the reversed order, in the sort menu
+  const selectSort = mode => {
     const sheet = tree.root.findByType('OptionSheet');
-    act(() => sheet.props.onSelect(sheet.props.options[index].key));
+    act(() => sheet.props.onSelect(mode));
   };
+  const reverseSort = reversed =>
+    act(() =>
+      tree.root.findByType('ReverseOrderCard').props.onChange(reversed),
+    );
 
   beforeEach(() => {
     albums = [...makeAlbums(5, 1), ...makeAlbums(3, 2)];
@@ -316,7 +325,7 @@ describe('AuteurScreen', () => {
   it('opens the serie from a grid section header', () => {
     setGridMode(true);
     renderAuthor();
-    selectPresentation(2); // Par série
+    selectSort('serie');
     expect(sections()).toHaveLength(2);
     expect(
       sections()[1]
@@ -331,7 +340,7 @@ describe('AuteurScreen', () => {
   it('refreshes the loaded albums from a grid card (no stale callback)', () => {
     setGridMode(true);
     renderAuthor();
-    selectPresentation(2);
+    selectSort('serie');
     CollectionManager.refreshAlbumSeries.mockClear();
     const row = sections()[0].data[0];
     act(() => cellProps(row, row[0]).refreshCallback());
@@ -381,5 +390,82 @@ describe('AuteurScreen', () => {
     const header = list().props.renderSectionHeader({section: sections()[0]});
     act(() => header.props.right.props.onPress());
     expect(sections()).toBe(before);
+  });
+
+  describe('sort', () => {
+    // Two series of the author, one whose name starts with a lowercase accent
+    const serieAlbums = () => [
+      ...makeAlbums(2, 1).map(a => ({...a, NOM_SERIE: 'Spirou'})),
+      ...makeAlbums(2, 2).map(a => ({...a, NOM_SERIE: 'astérix'})),
+    ];
+    const ids = section => section.data.map(album => album.ID_TOME);
+
+    beforeEach(() => {
+      albums = serieAlbums();
+      // Titles and publication dates in another order than the series
+      albums[0].TITRE_TOME = 'album C';
+      albums[1].TITRE_TOME = 'Album D';
+      albums[2].TITRE_TOME = 'Album B';
+      albums[3].TITRE_TOME = 'Album A';
+      albums[0].DTE_PARUTION = '2021-01-01';
+      albums[1].DTE_PARUTION = '2023-01-01';
+      albums[2].DTE_PARUTION = '2020-01-01';
+      albums[3].DTE_PARUTION = '2022-01-01';
+    });
+
+    it('lists the sort modes in the common order', () => {
+      renderAuthor();
+      const sheet = tree.root.findByType('OptionSheet');
+      expect(sheet.props.options.map(o => o.key)).toEqual([
+        'titre',
+        'serie',
+        'parution',
+      ]);
+      expect(sheet.props.title).toBe('Tri des albums');
+    });
+
+    it('sorts by publication date by default, in both directions', () => {
+      renderAuthor();
+      expect(sections()).toHaveLength(1);
+      expect(sections()[0].title).toBe("Les plus récents d'abord");
+      expect(ids(sections()[0])).toEqual([102, 202, 101, 201]);
+      reverseSort(true);
+      expect(sections()[0].title).toBe("Les plus anciens d'abord");
+      expect(sections()[0].icon).toBe('sort-clock-descending');
+      expect(ids(sections()[0])).toEqual([201, 101, 202, 102]);
+    });
+
+    it('sorts by title in both directions', () => {
+      renderAuthor();
+      selectSort('titre');
+      expect(sections()[0].title).toBe('Titres de A à Z');
+      expect(ids(sections()[0])).toEqual([202, 201, 101, 102]);
+      reverseSort(true);
+      expect(ids(sections()[0])).toEqual([102, 101, 201, 202]);
+    });
+
+    it('groups the albums by series, regardless of case and accents', () => {
+      renderAuthor();
+      selectSort('serie');
+      expect(sections().map(section => section.title)).toEqual([
+        'astérix',
+        'Spirou',
+      ]);
+      // Only the series are reversed: the volumes stay in ascending order
+      reverseSort(true);
+      expect(sections().map(section => section.title)).toEqual([
+        'Spirou',
+        'astérix',
+      ]);
+      expect(ids(sections()[0])).toEqual([101, 102]);
+    });
+
+    it('opens the sort menu from the section header', () => {
+      renderAuthor();
+      const header = list().props.renderSectionHeader({section: sections()[0]});
+      act(() => header.props.onPress());
+      expect(tree.root.findByType('OptionSheet').props.isVisible).toBe(true);
+      expect(header.props.icon).toBe('sort-clock-ascending');
+    });
   });
 });

@@ -8,6 +8,8 @@ import {FlatList} from 'react-native';
 import NewsScreen from '../screens/NewsScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {IconButton} from '../components/IconButton';
+import {OptionSheet} from '../components/MenuSheet';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
@@ -76,6 +78,7 @@ beforeEach(() => {
   global.isConnected = true;
   global.forceOffline = false;
   global.albumGridMode = false;
+  global.listSorts = null; // no saved sort
   jest.clearAllMocks();
 });
 
@@ -90,20 +93,30 @@ const render = element => {
 };
 const displayed = () =>
   tree.root.findByType(FlatList).props.data.map(item => item.ID_TOME);
-const pressIcon = label =>
+// Chooses a sort mode, or the reversed order, in the sort menu
+const selectSort = mode =>
+  act(() => {
+    const sheet = tree.root
+      .findAllByType(OptionSheet)
+      .find(sh => sh.props.title === 'Trier');
+    sheet.props.onSelect(mode);
+  });
+// The switch is displayed only when the menu is open
+const reverseSort = reversed =>
   act(() =>
-    tree.root
-      .findAllByType(IconButton)
-      .find(b => b.props.accessibilityLabel === label)
-      .props.onPress(),
+    tree.root.findByType(AlbumSortSheet).props.sort.setReversed(reversed),
   );
+const sortButton = () =>
+  tree.root
+    .findAllByType(IconButton)
+    .find(b => b.props.accessibilityLabel === 'Trier');
 
 describe('Actualité', () => {
   // The news of the current user, in the server order
   const userNews = [
-    album(1, {ORIGINE: 'BD'}),
-    album(2, {ORIGINE: 'BD'}),
-    album(3, {ORIGINE: 'Mangas'}),
+    album(1, {ORIGINE: 'BD', DTE_PARUTION: '2026-10-01'}),
+    album(2, {ORIGINE: 'BD', DTE_PARUTION: '2026-11-01'}),
+    album(3, {ORIGINE: 'Mangas', DTE_PARUTION: '2026-09-01'}),
   ];
   const renderNews = collectionGenre => (
     <NewsScreen route={{params: {collectionGenre}}} navigation={navigation} />
@@ -116,18 +129,52 @@ describe('Actualité', () => {
     });
   };
 
-  it('sorts the user news of the current genre according to the sort button', () => {
+  it('sorts the user news of the current genre according to the sort menu', () => {
     global.token = 'token-sort';
     render(renderNews(1));
     act(() => onFocus());
     answerUserNews();
 
-    // Ascending sort by default: the server order is reversed (BD news only)
+    // Most recent publication first by default (BD news only)
     expect(displayed()).toEqual([2, 1]);
-    pressIcon('Inverser le tri');
+    expect(sortButton().props.active).toBe(false);
+    reverseSort(true);
     expect(displayed()).toEqual([1, 2]);
-    pressIcon('Inverser le tri');
+    expect(sortButton().props.active).toBe(true);
+    // The reversed order is kept when the sort mode changes
+    selectSort('serie');
     expect(displayed()).toEqual([2, 1]);
+    reverseSort(false);
+    expect(displayed()).toEqual([1, 2]);
+  });
+
+  it('keeps a sort for each tab', () => {
+    global.token = 'token-tabs';
+    render(renderNews(1));
+    const trendsCallback = APIManager.fetchNews.mock.calls.find(
+      call => !call[3],
+    )[2];
+    act(() => {
+      trendsCallback({
+        items: [
+          album(5, {DTE_PARUTION: '2026-01-01'}),
+          album(6, {DTE_PARUTION: '2026-06-01'}),
+          album(4, {DTE_PARUTION: '2026-03-01'}),
+        ],
+        error: '',
+      });
+    });
+    act(() => tree.root.findByType(SegmentedControl).props.onPress(1));
+    // Server order (popularity) by default
+    expect(displayed()).toEqual([5, 6, 4]);
+    selectSort('parution');
+    expect(displayed()).toEqual([6, 4, 5]);
+    // The sort of the other tabs is unchanged
+    act(() => tree.root.findByType(SegmentedControl).props.onPress(0));
+    expect(sortButton().props.active).toBe(false);
+    act(() => tree.root.findByType(SegmentedControl).props.onPress(1));
+    expect(displayed()).toEqual([6, 4, 5]);
+    expect(sortButton().props.active).toBe(true);
   });
 
   it('filters the user news fetched again with the current genre', () => {
@@ -204,11 +251,151 @@ describe('Wishlist', () => {
   it('keeps the current sort when the screen gets the focus again', () => {
     CollectionManager.getWishes.mockReturnValue(wishes);
     renderWishlist();
-    pressIcon("Tri par date d'ajout"); // sort by date off: database order
+    selectSort('serie');
     expect(displayed()).toEqual([1, 2, 3]);
+    reverseSort(true);
+    expect(displayed()).toEqual([3, 2, 1]);
 
     act(() => onFocus());
 
-    expect(displayed()).toEqual([1, 2, 3]);
+    expect(displayed()).toEqual([3, 2, 1]);
+  });
+});
+
+describe('every sort mode', () => {
+  // The sort functions are not mocked: the displayed order is checked
+  const items = [
+    album(1, {
+      ORIGINE: 'BD',
+      TITRE_TOME: 'Zorglub',
+      NOM_SERIE: 'Spirou',
+      NUM_TOME: '3',
+      DATE_AJOUT: '2026-02-01 10:00:00',
+      DTE_PARUTION: '2010-01-01',
+      MOYENNE_NOTE_TOME: '4.9',
+    }),
+    album(2, {
+      ORIGINE: 'BD',
+      TITRE_TOME: 'astérix chez les Belges',
+      NOM_SERIE: 'Astérix',
+      NUM_TOME: '24',
+      DATE_AJOUT: '2026-03-01 10:00:00',
+      DATE_PARUTION_EDITION: '2015-01-01',
+      MOYENNE_NOTE_TOME: '2.0',
+    }),
+    album(3, {
+      ORIGINE: 'BD',
+      TITRE_TOME: 'Le Bouclier arverne',
+      NOM_SERIE: 'Astérix',
+      NUM_TOME: '11',
+      DATE_AJOUT: '2026-01-01 10:00:00',
+      DTE_PARUTION: '2020-01-01',
+      MOYENNE_NOTE_TOME: '3.0',
+    }),
+  ];
+  // Natural order, then reversed order of each mode
+  const expectedOrders = {
+    titre: [
+      [2, 3, 1],
+      [1, 3, 2],
+    ],
+    // Only the series are reversed: the volumes stay in ascending order
+    serie: [
+      [3, 2, 1],
+      [1, 3, 2],
+    ],
+    ajout: [
+      [2, 1, 3],
+      [3, 1, 2],
+    ],
+    parution: [
+      [3, 2, 1],
+      [1, 2, 3],
+    ],
+    moyenne: [
+      [1, 3, 2],
+      [2, 3, 1],
+    ],
+    // Server order
+    popularite: [
+      [1, 2, 3],
+      [3, 2, 1],
+    ],
+  };
+  const menuModes = () => tree.root.findByType(AlbumSortSheet).props.modes;
+  const expectSorted = mode => {
+    selectSort(mode);
+    reverseSort(false);
+    expect(displayed()).toEqual(expectedOrders[mode][0]);
+    reverseSort(true);
+    expect(displayed()).toEqual(expectedOrders[mode][1]);
+  };
+
+  describe('Wishlist', () => {
+    const modes = ['titre', 'serie', 'ajout', 'parution', 'moyenne'];
+    const renderWishlist = () => {
+      CollectionManager.getWishes.mockReturnValue(items);
+      render(
+        <WishlistScreen
+          route={{params: {collectionGenre: 0}}}
+          navigation={navigation}
+        />,
+      );
+    };
+
+    it('lists the sort modes in the common order', () => {
+      renderWishlist();
+      expect(menuModes()).toEqual(modes);
+    });
+
+    it.each(modes)('sorts by %s in both directions', mode => {
+      renderWishlist();
+      expectSorted(mode);
+    });
+  });
+
+  describe('Actualité', () => {
+    const tabModes = {
+      0: ['titre', 'serie', 'parution', 'moyenne'],
+      1: ['titre', 'serie', 'parution', 'moyenne', 'popularite'],
+      2: ['titre', 'serie', 'parution'],
+    };
+    // Displays the given tab, its albums received from the server
+    const renderTab = tab => {
+      global.token = 'token-every-sort-' + tab + '-' + Math.random();
+      render(
+        <NewsScreen
+          route={{params: {collectionGenre: 1}}}
+          navigation={navigation}
+        />,
+      );
+      if (tab === 0) {
+        act(() => onFocus());
+        const callback = APIManager.fetchUserNews.mock.calls.slice(-1)[0][1];
+        act(() => {
+          callback({items, error: ''});
+        });
+      } else {
+        const callback = APIManager.fetchNews.mock.calls
+          .filter(call => (tab === 2) === (call[3]?.mode === 2))
+          .slice(-1)[0][2];
+        act(() => {
+          callback({items, error: ''});
+        });
+      }
+      act(() => tree.root.findByType(SegmentedControl).props.onPress(tab));
+    };
+
+    describe.each([0, 1, 2])('tab %s', tab => {
+      it('lists the sort modes in the common order', () => {
+        renderTab(tab);
+        expect(menuModes()).toEqual(tabModes[tab]);
+      });
+
+      it.each(tabModes[tab])('sorts by %s in both directions', mode => {
+        renderTab(tab);
+        expectSorted(mode);
+      });
+    });
   });
 });

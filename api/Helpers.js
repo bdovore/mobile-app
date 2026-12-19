@@ -145,9 +145,11 @@ export function saveTimestamp() {
   setAndSaveGlobal('lastSyncDate', new Date().toISOString());
 }
 
-// Returns the timestamp of a 'YYYY-MM-DD[ HH:MM:SS]' date field, or NaN if missing/invalid
+// Returns the timestamp of a 'YYYY-MM-DD[ HH:MM:SS]' date field, or NaN if
+// missing/invalid. With several fields, the first one filled is used.
 function getDateFieldTime(item, field) {
-  const value = item ? item[field] : null;
+  const fields = Array.isArray(field) ? field : [field];
+  const value = item ? fields.map(f => item[f]).find(v => v) : null;
   if (!value || typeof value !== 'string') {
     return NaN;
   }
@@ -156,8 +158,9 @@ function getDateFieldTime(item, field) {
   ).getTime();
 }
 
-// Sorts by descending date; items without a valid date are put at the end
-export function sortByDate(data, field = 'DATE_AJOUT') {
+// Sorts by descending date (ascending if reversed); items without a valid date
+// are put at the end
+export function sortByDate(data, field = 'DATE_AJOUT', reversed = false) {
   data.sort(function (item1, item2) {
     const time1 = getDateFieldTime(item1, field);
     const time2 = getDateFieldTime(item2, field);
@@ -166,18 +169,78 @@ export function sortByDate(data, field = 'DATE_AJOUT') {
     if (!valid1 || !valid2) {
       return (valid1 ? 0 : 1) - (valid2 ? 0 : 1);
     }
-    return time2 - time1;
+    return reversed ? time1 - time2 : time2 - time1;
   });
   return data;
 }
 
-export function sortByUserRating(data, field = 'USER_NOTE') {
+// Sorts by descending rating (ascending if reversed); items without rating are
+// put at the end. Ratings may be numbers or strings (ex: average '3.8').
+export function sortByUserRating(data, field = 'USER_NOTE', reversed = false) {
   data.sort(function (item1, item2) {
-    const rating1 = item1 && item1[field] ? item1[field] : 0;
-    const rating2 = item2 && item2[field] ? item2[field] : 0;
-    return rating2 - rating1;
+    const rating1 = (item1 && parseFloat(item1[field])) || 0;
+    const rating2 = (item2 && parseFloat(item2[field])) || 0;
+    if (!rating1 || !rating2) {
+      return (rating1 ? 0 : 1) - (rating2 ? 0 : 1);
+    }
+    return reversed ? rating1 - rating2 : rating2 - rating1;
   });
   return data;
+}
+
+// Returns a copy of the albums sorted by serie (Z to A if reversed), then by
+// volume number and title within a serie (always in ascending order)
+export function sliceSortAlbumsBySerie(data, reversed = false) {
+  const volume = album => {
+    const num = parseFloat(album.NUM_TOME);
+    return isNaN(num) ? Infinity : num;
+  };
+  // Read the fields once, not at each comparison
+  const entries = Array.from(data ?? [])
+    .filter(isValid)
+    .map(album => ({
+      album,
+      serie: album.NOM_SERIE,
+      volume: volume(album),
+      title: album.TITRE_TOME,
+    }));
+  entries.sort((entry1, entry2) => {
+    const order = compareNames(entry1.serie, entry2.serie);
+    if (order !== 0) {
+      return reversed ? -order : order;
+    }
+    if (entry1.volume !== entry2.volume) {
+      return entry1.volume < entry2.volume ? -1 : 1;
+    }
+    return compareNames(entry1.title, entry2.title);
+  });
+  return entries.map(entry => entry.album);
+}
+
+// Sorts the albums by title, then by series and volume for the same titles.
+// The albums without title go to the end, whatever the order.
+export function sliceSortAlbumsByTitle(data, reversed = false) {
+  const valid = Array.from(data ?? []).filter(isValid);
+  const bySerie = sliceSortAlbumsBySerie(valid);
+  const rank = new Map(bySerie.map((album, index) => [album, index]));
+  const entries = bySerie.map(album => ({
+    album,
+    title: (album.TITRE_TOME ?? '').trim(),
+  }));
+  entries.sort((entry1, entry2) => {
+    if (!entry1.title || !entry2.title) {
+      if (entry1.title || entry2.title) {
+        return entry1.title ? -1 : 1;
+      }
+    } else {
+      const order = compareNames(entry1.title, entry2.title);
+      if (order !== 0) {
+        return reversed ? -order : order;
+      }
+    }
+    return rank.get(entry1.album) - rank.get(entry2.album);
+  });
+  return entries.map(entry => entry.album);
 }
 
 // Albums deleted from the database meanwhile (e.g. removed from the wishlist
@@ -211,12 +274,16 @@ export function getNowDateString() {
   return replaceAt(new Date(Date.now()).toISOString(), 10, ' ');
 }
 
-export function sliceSortByDate(data, field = 'DATE_AJOUT') {
-  return sortByDate(data.slice(), field);
+export function sliceSortByDate(data, field = 'DATE_AJOUT', reversed = false) {
+  return sortByDate(data.slice(), field, reversed);
 }
 
-export function sliceSortByUserRating(data, field = 'USER_NOTE') {
-  return sortByUserRating(data.slice(), field);
+export function sliceSortByUserRating(
+  data,
+  field = 'USER_NOTE',
+  reversed = false,
+) {
+  return sortByUserRating(data.slice(), field, reversed);
 }
 
 export function sortByAscendingValue(data, field = 'NUM_TOME') {
@@ -224,6 +291,169 @@ export function sortByAscendingValue(data, field = 'NUM_TOME') {
     return item1[field] - item2[field];
   });
   return data;
+}
+
+// Compares names regardless of case and accents, numbers in natural order
+// ('Tome 2' before 'Tome 10'). The collator is created once: much faster than
+// localeCompare with options on large collections.
+let nameCollator = null;
+export function compareNames(name1, name2) {
+  if (!nameCollator) {
+    nameCollator =
+      typeof Intl !== 'undefined' && Intl.Collator
+        ? new Intl.Collator('fr', {sensitivity: 'base', numeric: true})
+        : {
+            compare: (a, b) => {
+              const s1 = lowerCaseNoAccentuatedChars(a);
+              const s2 = lowerCaseNoAccentuatedChars(b);
+              return s1 < s2 ? -1 : s1 > s2 ? 1 : 0;
+            },
+          };
+  }
+  return nameCollator.compare(name1 ?? '', name2 ?? '');
+}
+
+// Sort criteria of the series of the collection: album field of the criterion
+// and whether its most recent value is used (instead of the most frequent one)
+export const SerieSortCriteria = {
+  0: null, // Title
+  1: {field: 'scpseudo'}, // Scenarist
+  2: {field: 'depseudo'}, // Artist
+  3: {field: 'NOM_EDITEUR'}, // Publisher
+  4: {field: 'DATE_AJOUT', mostRecent: true}, // Last addition in the collection
+  5: {field: 'nb_album', fromSerie: true, numeric: true}, // Missing albums (series to complete)
+};
+
+// Value of a field for each serie (ID_SERIE => value) among the given albums:
+// the most recent one (dates), or else the most frequent one. Empty values and
+// placeholders (ex: '<n&b>') are skipped; ties are broken alphabetically.
+export function getSeriesAlbumValues(albums, field, mostRecent = false) {
+  const counts = new Map(); // ID_SERIE => Map(value => count)
+  const values = new Map();
+  for (const album of albums ?? []) {
+    if (!isValid(album)) {
+      continue;
+    }
+    const value = album[field];
+    if (!value || typeof value !== 'string' || /<.*>/.test(value)) {
+      continue;
+    }
+    const idSerie = parseInt(album.ID_SERIE, 10);
+    if (mostRecent) {
+      const current = values.get(idSerie);
+      // Dates are 'YYYY-MM-DD HH:MM:SS' strings: they compare as strings
+      if (current === undefined || value > current) {
+        values.set(idSerie, value);
+      }
+    } else {
+      let serieCounts = counts.get(idSerie);
+      if (!serieCounts) {
+        serieCounts = new Map();
+        counts.set(idSerie, serieCounts);
+      }
+      serieCounts.set(value, (serieCounts.get(value) ?? 0) + 1);
+    }
+  }
+  counts.forEach((serieCounts, idSerie) => {
+    let best = null;
+    let bestCount = 0;
+    serieCounts.forEach((count, value) => {
+      if (
+        count > bestCount ||
+        (count === bestCount && compareNames(value, best) < 0)
+      ) {
+        best = value;
+        bestCount = count;
+      }
+    });
+    values.set(idSerie, best);
+  });
+  return values;
+}
+
+// Values of the sort criterion of the series (ID_SERIE => value), taken from
+// the albums of the collection, or from the series themselves for a criterion
+// of the series (ex: number of missing albums). Null when sorted by title (see
+// SerieSortCriteria).
+export function getSerieSortValues(albums, mode = 0, series = null) {
+  const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  if (!criterion) {
+    return null;
+  }
+  if (criterion.fromSerie) {
+    const values = new Map();
+    for (const serie of series ?? []) {
+      const value = isValid(serie) ? parseFloat(serie[criterion.field]) : NaN;
+      if (!isNaN(value)) {
+        values.set(parseInt(serie.ID_SERIE, 10), value);
+      }
+    }
+    return values;
+  }
+  return getSeriesAlbumValues(albums, criterion.field, criterion.mostRecent);
+}
+
+// Value of the sort criterion of a serie as displayed in the lists ('' if none,
+// or for a criterion of the serie: it is already displayed)
+export function getSerieSortLabel(values, serie, mode = 0) {
+  const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  if (criterion?.fromSerie) {
+    return '';
+  }
+  const value =
+    values && criterion && serie
+      ? values.get(parseInt(serie.ID_SERIE, 10))
+      : '';
+  if (!value) {
+    return '';
+  }
+  return criterion.mostRecent ? dateToString(value) : value;
+}
+
+// Returns a sorted copy of the series according to the sort mode, the values
+// of its criterion being given by getSerieSortValues. Names are in ascending
+// order, dates and numbers in descending order (most recent / greatest first),
+// unless reversed.
+// Series without value are always put at the end, and series with the same
+// value are sorted by title.
+export function sliceSortSeries(
+  series,
+  mode = 0,
+  values = null,
+  reversed = false,
+) {
+  const items = Array.from(series ?? []).filter(isValid);
+  const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  const direction = reversed ? -1 : 1;
+  const byTitle = (serie1, serie2) =>
+    compareNames(serie1.NOM_SERIE, serie2.NOM_SERIE);
+  if (!criterion || !values) {
+    return items.sort((serie1, serie2) => direction * byTitle(serie1, serie2));
+  }
+  // Read the values once, not at each comparison
+  const entries = items.map(serie => ({
+    serie,
+    value: values.get(parseInt(serie.ID_SERIE, 10)),
+  }));
+  entries.sort((entry1, entry2) => {
+    const valid1 = entry1.value !== undefined;
+    const valid2 = entry2.value !== undefined;
+    if (!valid1 || !valid2) {
+      if (valid1 !== valid2) {
+        return valid1 ? -1 : 1;
+      }
+    } else if (entry1.value !== entry2.value) {
+      if (criterion.mostRecent || criterion.numeric) {
+        return direction * (entry1.value > entry2.value ? -1 : 1);
+      }
+      const order = compareNames(entry1.value, entry2.value);
+      if (order !== 0) {
+        return direction * order;
+      }
+    }
+    return byTitle(entry1.serie, entry2.serie);
+  });
+  return entries.map(entry => entry.serie);
 }
 
 export function stripNewsByOrigin(data, origine) {
