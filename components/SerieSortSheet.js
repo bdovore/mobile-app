@@ -39,20 +39,33 @@ const alphabeticalOrders = [
 
 // Sort modes of the series (criteria in Helpers.SerieSortCriteria): label and
 // icon in the sort menu (the icon is also displayed with the value of the
-// criterion on the series), and orders
+// criterion on the series), orders, and whether the series are sorted by a
+// name (title or value of the criterion: alphabetical index of the list)
 export const SerieSortModes = {
   0: {
     label: 'Tri par titre',
     icon: AlbumSortModes.titre.icon,
     orders: AlbumSortModes.titre.orders,
+    alphabetical: true,
   },
   1: {
     label: 'Tri par scénariste',
     icon: 'fountain-pen-tip',
     orders: alphabeticalOrders,
+    alphabetical: true,
   },
-  2: {label: 'Tri par dessinateur', icon: 'brush', orders: alphabeticalOrders},
-  3: {label: 'Tri par éditeur', icon: 'domain', orders: alphabeticalOrders},
+  2: {
+    label: 'Tri par dessinateur',
+    icon: 'brush',
+    orders: alphabeticalOrders,
+    alphabetical: true,
+  },
+  3: {
+    label: 'Tri par éditeur',
+    icon: 'domain',
+    orders: alphabeticalOrders,
+    alphabetical: true,
+  },
   4: {
     label: "Tri par date d'ajout",
     icon: 'calendar-clock',

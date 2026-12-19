@@ -33,6 +33,9 @@ import * as Helpers from './Helpers';
 // arrow for the natural order, an up arrow when reversed) and its sort
 // function, which returns a sorted copy of the albums.
 //
+// The modes sorting by a name give it with 'indexKey' (alphabetical index of
+// the list, see AlphabetIndex).
+//
 // The modes whose criterion is not always visible on the albums (the dates)
 // give it with 'value', displayed with the icon of the mode (see
 // getAlbumSortInfo).
@@ -72,6 +75,7 @@ export const AlbumSortModes = {
     ],
     sort: (albums, reversed) =>
       Helpers.sliceSortAlbumsBySerie(albums, reversed),
+    indexKey: album => album.NOM_SERIE,
   },
   titre: {
     label: 'Tri par titre',
@@ -82,6 +86,7 @@ export const AlbumSortModes = {
     ],
     sort: (albums, reversed) =>
       Helpers.sliceSortAlbumsByTitle(albums, reversed),
+    indexKey: album => album.TITRE_TOME,
   },
   note: {
     label: 'Tri par note',

@@ -41,6 +41,9 @@ jest.mock('../components/MenuSheet', () => ({
   ReverseOrderCard: 'ReverseOrderCard',
 }));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
+jest.mock('../components/AlphabetIndexWheel', () => ({
+  AlphabetIndexWheel: 'AlphabetIndexWheel',
+}));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {
     iconStyle: {},
@@ -1145,4 +1148,129 @@ it('ignores a saved filter that no longer exists', () => {
     .findAllByType('OptionSheet')
     .find(sh => sh.props.title === 'Filtrer les albums');
   expect(sheet.props.selectedKey).toBe(0);
+});
+
+describe('alphabetical index', () => {
+  // 60 series or albums: '1 Bis', then 'Ax…' to 'Ex…' (none in 'B'), and 'Zz'
+  const longList = () => {
+    const names = ['1 Bis'];
+    'ACDE'.split('').forEach(letter => {
+      for (let i = 0; i < 14; i++) {
+        names.push(`${letter}x ${i}`);
+      }
+    });
+    names.push('Zz', 'Zz 2', 'Zz 3');
+    return names.map((name, i) => ({
+      ID_SERIE: i + 1,
+      NOM_SERIE: name,
+      TITRE_TOME: name,
+      FLG_LU: 'O',
+      FLG_PRET: 'N',
+      FLG_NUM: 'N',
+    }));
+  };
+  const renderList = items => {
+    albums = items;
+    act(() => screen.unmount());
+    act(() => {
+      screen = renderer.create(
+        <CollectionScreen
+          route={{params: {collectionGenre: 0}}}
+          navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+        />,
+      );
+    });
+  };
+  const indexWheel = () => screen.root.findAllByType('AlphabetIndexWheel')[0];
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+
+  it('is shown on the long lists of series sorted by title', () => {
+    renderList(longList());
+    // Only the letters with series
+    expect(indexWheel().props.letters).toEqual(['#', 'A', 'C', 'D', 'E', 'Z']);
+    expect(indexWheel().props.top).toBe(40);
+    // Letter of the series at the top of the list for a scroll offset
+    expect(indexWheel().props.letterAt(0)).toBe('#');
+    expect(indexWheel().props.letterAt(40 + 100 * 14)).toBe('A');
+    expect(indexWheel().props.letterAt(40 + 100 * 15)).toBe('C');
+    expect(indexWheel().props.letterAt(40 + 100 * 15 + 99)).toBe('C');
+    expect(indexWheel().props.letterAt(40 + 100 * 59)).toBe('Z');
+  });
+
+  it('is hidden on the short lists, while searching and for other sorts', () => {
+    expect(indexWheel()).toBeUndefined(); // 2 series
+
+    renderList(longList());
+    act(() => screen.root.findByType(SearchField).props.onChangeText('A'));
+    expect(indexWheel()).toBeUndefined();
+    act(() => screen.root.findByType(SearchField).props.onChangeText(''));
+    expect(indexWheel()).toBeDefined();
+
+    // Sorted by date of addition or number of albums
+    act(() => sheet('Trier les séries').props.onSelect('4'));
+    expect(indexWheel()).toBeUndefined();
+    act(() => sheet('Trier les séries').props.onSelect('5'));
+    expect(indexWheel()).toBeUndefined();
+
+    // Albums sorted by date of addition (default), then by title or serie
+    showAlbums();
+    expect(indexWheel()).toBeUndefined();
+    act(() => sheet('Trier').props.onSelect('titre'));
+    expect(indexWheel()).toBeDefined();
+    act(() => sheet('Trier').props.onSelect('serie'));
+    expect(indexWheel()).toBeDefined();
+    act(() => sheet('Trier').props.onSelect('note'));
+    expect(indexWheel()).toBeUndefined();
+  });
+
+  it('indexes the series on the value of the sort criterion', () => {
+    renderList(longList());
+    // The mocked values of the criterion are the names, in reversed order
+    act(() => sheet('Trier les séries').props.onSelect('1'));
+    expect(indexWheel().props.letters).toEqual(['Z', 'E', 'D', 'C', 'A', '#']);
+    expect(indexWheel().props.letterAt(40 + 100 * 17)).toBe('D');
+    // Unknown letter: the list does not move
+    const Helpers = require('../api/Helpers');
+    Helpers.safeScrollToOffset.mockClear();
+    act(() => indexWheel().props.onSelect('B'));
+    expect(Helpers.safeScrollToOffset).not.toHaveBeenCalled();
+  });
+
+  it('shows the first item of a letter at the top of the list', () => {
+    const Helpers = require('../api/Helpers');
+    renderList(longList());
+    const scrolledTo = () =>
+      Helpers.safeScrollToOffset.mock.calls.slice(-1)[0][1];
+    Helpers.safeScrollToOffset.mockClear();
+    act(() => indexWheel().props.onSelect('C'));
+    // Below the search header, an item of 100 per line
+    expect(scrolledTo()).toEqual({offset: 40 + 100 * 15, animated: false});
+    act(() => indexWheel().props.onSelect('#'));
+    expect(scrolledTo()).toEqual({offset: 40, animated: false});
+  });
+
+  it('goes to the line of the letter in grid mode', () => {
+    const Helpers = require('../api/Helpers');
+    global.albumGridMode = true;
+    renderList(longList());
+    const numColumns = screen.root.findByType(FlatList).props.numColumns;
+    const layout = screen.root.findByType(FlatList).props.getItemLayout;
+    expect(numColumns).toBeGreaterThan(1);
+    const row = Math.floor(29 / numColumns);
+    expect(indexWheel().props.letterAt(layout(null, row).offset)).toBe(
+      row * numColumns >= 29 ? 'D' : 'C',
+    );
+    Helpers.safeScrollToOffset.mockClear();
+    act(() => indexWheel().props.onSelect('D'));
+    expect(Helpers.safeScrollToOffset).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        offset: layout(null, row).offset,
+        animated: false,
+      },
+    );
+  });
 });

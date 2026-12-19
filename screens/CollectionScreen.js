@@ -62,10 +62,13 @@ import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useListSort} from '../hooks/useListSort';
 import {useSavedListState} from '../hooks/useSavedListState';
 import {
+  AlbumSortModes,
   getAlbumSortInfo,
   showsAlbumSortValue,
   sortAlbums,
 } from '../api/AlbumSort';
+import {buildAlphabetIndex, getLetterAt} from '../api/AlphabetIndex';
+import {AlphabetIndexWheel} from '../components/AlphabetIndexWheel';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
@@ -103,6 +106,9 @@ const filterModes = {
   2: {label: 'Prêtés', icon: 'handshake'},
   3: {label: 'Numériques', icon: 'devices'},
 };
+
+// Minimum number of items of a list to display its alphabetical index
+const MinIndexedItems = 50;
 
 // The menu gives the filter modes as strings
 const isSameFilter = (mode1, mode2) => String(mode1) === String(mode2);
@@ -615,6 +621,74 @@ function CollectionScreen({route, navigation}) {
       : CollectionManager.getAlbums();
   const coverPrefetch = useCoverPrefetch(listData, collectionType, gridMode);
 
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: AlbumItemHeight,
+      offset: 40 + AlbumItemHeight * index,
+      index,
+    }),
+    [],
+  );
+
+  // Alphabetical index of the long lists sorted by a name, without search:
+  // sort key of an item (title or value of the criterion), null otherwise
+  const indexKeyOf = useMemo(() => {
+    if (collectionType === 0) {
+      if (!SerieSortModes[serieSortMode]?.alphabetical) {
+        return null;
+      }
+      return String(serieSortMode) === String(defaultSerieSortMode)
+        ? serie => serie.NOM_SERIE
+        : serieSortValues
+        ? serie => serieSortValues.get(parseInt(serie.ID_SERIE, 10))
+        : null;
+    }
+    return AlbumSortModes[albumSort.sortMode]?.indexKey ?? null;
+  }, [collectionType, serieSortMode, serieSortValues, albumSort.sortMode]);
+  const showIndex =
+    !!indexKeyOf && keywords === '' && listData.length >= MinIndexedItems;
+  const indexPositions = useMemo(
+    () =>
+      showIndex
+        ? buildAlphabetIndex(listData, item =>
+            Helpers.isValid(item) ? indexKeyOf(item) : null,
+          )
+        : new Map(),
+    [showIndex, listData, indexKeyOf],
+  );
+  // Letters of the index wheel: the ones with items, in the order of the list
+  const indexLetters = useMemo(
+    () => [...indexPositions.keys()],
+    [indexPositions],
+  );
+  const indexWheel = useRef(null);
+  // Letter of the items at the top of the list for a scroll offset
+  const indexLetterAt = useCallback(
+    offset => {
+      const first = (gridMode ? gridItemLayout : getItemLayout)(null, 0);
+      const row = Math.max(
+        0,
+        Math.floor((offset - first.offset + 1) / first.length),
+      );
+      return getLetterAt(indexPositions, gridMode ? row * numColumns : row);
+    },
+    [gridMode, gridItemLayout, getItemLayout, indexPositions, numColumns],
+  );
+  // Shows the first item of the letter at the top of the list
+  const onIndexLetter = letter => {
+    const position = indexPositions.get(letter);
+    if (position === undefined) {
+      return;
+    }
+    const layout = gridMode
+      ? gridItemLayout(null, Math.floor(position / numColumns))
+      : getItemLayout(null, position);
+    Helpers.safeScrollToOffset(flatList, {
+      offset: layout.offset,
+      animated: false,
+    });
+  };
+
   const keyExtractor = useCallback(
     (item, index) =>
       String(
@@ -627,18 +701,14 @@ function CollectionScreen({route, navigation}) {
     [collectionType],
   );
 
-  const getItemLayout = useCallback(
-    (data, index) => ({
-      length: AlbumItemHeight,
-      offset: 40 + AlbumItemHeight * index,
-      index,
-    }),
-    [],
-  );
-
   const onScrollEvent = event => {
     if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
       const curPos = event.nativeEvent.contentOffset.y;
+      indexWheel.current?.onScroll({
+        offset: curPos,
+        contentHeight: event.nativeEvent.contentSize?.height ?? 0,
+        viewHeight: event.nativeEvent.layoutMeasurement?.height ?? 0,
+      });
       setScrollPos(pos => {
         pos.splice(collectionType, 1, curPos);
         return pos;
@@ -818,6 +888,8 @@ function CollectionScreen({route, navigation}) {
                 gridMode ? undefined : Helpers.renderSeparator
               }
               getItemLayout={gridMode ? gridItemLayout : getItemLayout}
+              // The handle of the index shows the position in the list
+              showsVerticalScrollIndicator={!showIndex}
               refreshControl={refreshControl}
               onScroll={onScrollEvent}
               ListHeaderComponent={
@@ -850,6 +922,15 @@ function CollectionScreen({route, navigation}) {
               }
             />
           }
+          {showIndex ? (
+            <AlphabetIndexWheel
+              ref={indexWheel}
+              letters={indexLetters}
+              letterAt={indexLetterAt}
+              onSelect={onIndexLetter}
+              top={ListSearchHeaderHeight}
+            />
+          ) : null}
         </View>
       )}
 
