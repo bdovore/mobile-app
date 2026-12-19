@@ -30,11 +30,7 @@ jest.mock('../api/Helpers', () => ({
   getNowDateString: () => '2026-06-01 10:00:00',
   convertDate: date => date.split('-').reverse().join('/'),
   dateToString: date => date.substring(0, 10).split('-').reverse().join('/'),
-  getDateParutionAlbum: album =>
-    (album.DTE_PARUTION || album.DATE_PARUTION_EDITION || '')
-      .split('-')
-      .reverse()
-      .join('/'),
+  formatParutionDate: date => (date ?? '').split('-').reverse().join('/'),
 }));
 
 const album = {
@@ -84,6 +80,9 @@ describe('value of the sort criterion', () => {
       label: '15/01/1968',
       isPublicationDate: true,
     });
+    // The date of the edition first, as for the sort
+    const reissue = {...album, DATE_PARUTION_EDITION: '2024-05-02'};
+    expect(getAlbumSortInfo('parution', reissue).label).toBe('02/05/2024');
   });
 
   it('gives an empty label for an album without value', () => {

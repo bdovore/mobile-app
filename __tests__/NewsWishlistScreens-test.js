@@ -148,6 +148,28 @@ describe('Actualité', () => {
     expect(displayed()).toEqual([1, 2]);
   });
 
+  it('sorts a new edition at the date of the edition', () => {
+    global.token = 'token-reissue';
+    render(renderNews(1));
+    act(() => onFocus());
+    const callback = APIManager.fetchUserNews.mock.calls.slice(-1)[0][1];
+    act(() => {
+      callback({
+        items: [
+          album(1, {ORIGINE: 'BD', DTE_PARUTION: '2026-10-01'}),
+          // Album of 1968, new edition of 2026
+          album(2, {
+            ORIGINE: 'BD',
+            DTE_PARUTION: '1968-01-01',
+            DATE_PARUTION_EDITION: '2026-11-01',
+          }),
+        ],
+        error: '',
+      });
+    });
+    expect(displayed()).toEqual([2, 1]);
+  });
+
   it('keeps a sort for each tab', () => {
     global.token = 'token-tabs';
     render(renderNews(1));

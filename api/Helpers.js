@@ -672,12 +672,13 @@ export function getAlbumCopyright(album) {
 }
 
 export function getDateParutionAlbum(album) {
-  let date = '';
-  if (album.DTE_PARUTION) {
-    date = convertDate(album.DTE_PARUTION);
-  } else if (album.DATE_PARUTION_EDITION) {
-    date = convertDate(album.DATE_PARUTION_EDITION);
-  }
+  return formatParutionDate(album.DTE_PARUTION || album.DATE_PARUTION_EDITION);
+}
+
+// Publication date 'YYYY-MM-DD' as displayed, without the day or the month
+// when they are probably unknown ('' if none)
+export function formatParutionDate(isoDate) {
+  let date = isoDate ? convertDate(isoDate) : '';
   if (date.startsWith('01/01/')) {
     // if date is on January 1st, it should means we don't have exact date, skip day and month
     date = date.substring(6);

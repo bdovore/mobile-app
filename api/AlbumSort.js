@@ -51,6 +51,11 @@ const bestRatedFirstOrders = [
   {label: "Les moins bien notés d'abord", icon: 'sort-numeric-descending'},
 ];
 
+// Publication date of an album: the one of its edition first (a new edition
+// is listed in the news at its own date), as displayed on the albums (see
+// getAlbumEditionDate)
+const parutionFields = ['DATE_PARUTION_EDITION', 'DTE_PARUTION'];
+
 // 'YYYY-MM-DD[ HH:MM:SS]' date as displayed ('' if none)
 const dateValue = date =>
   typeof date === 'string' && date.length >= 10
@@ -113,13 +118,12 @@ export const AlbumSortModes = {
     icon: 'calendar-star',
     orders: recentFirstOrders,
     sort: (albums, reversed) =>
-      Helpers.sliceSortByDate(
-        albums,
-        ['DTE_PARUTION', 'DATE_PARUTION_EDITION'],
-        reversed,
-      ),
+      Helpers.sliceSortByDate(albums, parutionFields, reversed),
     // Same dates as the sort (the unknown day or month is not displayed)
-    value: album => Helpers.getDateParutionAlbum(album),
+    value: album =>
+      Helpers.formatParutionDate(
+        album[parutionFields.find(field => album[field])],
+      ),
     isPublicationDate: true,
   },
   // Order of the server (ex: trends)

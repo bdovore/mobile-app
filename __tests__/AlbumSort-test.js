@@ -129,15 +129,16 @@ describe.each(Object.keys(expectedOrders))('sort mode %s', mode => {
   });
 });
 
-it('sorts by publication date, from the album or edition date', () => {
+it('sorts by publication date, of the edition first (e.g. a new edition)', () => {
   const albums = [
     album(1, {DTE_PARUTION: '2026-01-01'}),
     album(2, {DATE_PARUTION_EDITION: '2026-05-01'}),
     album(3, {}),
     album(4, {DTE_PARUTION: '2026-03-01', DATE_PARUTION_EDITION: '2020-01-01'}),
   ];
-  expect(ids(sortAlbums(albums, 'parution'))).toEqual([2, 4, 1, 3]);
-  expect(ids(sortAlbums(albums, 'parution', true))).toEqual([1, 4, 2, 3]);
+  // Album 4: its edition of 2020, not the album of 2026
+  expect(ids(sortAlbums(albums, 'parution'))).toEqual([2, 1, 4, 3]);
+  expect(ids(sortAlbums(albums, 'parution', true))).toEqual([4, 1, 2, 3]);
 });
 
 it('sorts by average rating given as strings', () => {

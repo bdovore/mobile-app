@@ -78,7 +78,7 @@ jest.mock('../api/Helpers', () => ({
       new Map(items.map(item => [item.ID_SERIE, item.NOM_SERIE])),
   ),
   getSerieSortLabel: (values, serie) => values.get(serie.ID_SERIE),
-  getDateParutionAlbum: album => album.DTE_PARUTION ?? '',
+  formatParutionDate: date => date ?? '',
   dateToString: date => date.substring(0, 10),
   SerieSortCriteria: {5: {fromSerie: true}},
   safeScrollToOffset: jest.fn(),
@@ -839,7 +839,7 @@ describe('every sort mode', () => {
     serie: ['sliceSortAlbumsBySerie'],
     ajout: ['sliceSortByDate', 'DATE_AJOUT'],
     achat: ['sliceSortByDate', 'DATE_ACHAT'],
-    parution: ['sliceSortByDate', ['DTE_PARUTION', 'DATE_PARUTION_EDITION']],
+    parution: ['sliceSortByDate', ['DATE_PARUTION_EDITION', 'DTE_PARUTION']],
     note: ['sliceSortByUserRating', 'USER_NOTE'],
     moyenne: ['sliceSortByUserRating', 'MOYENNE_NOTE_TOME'],
   };
