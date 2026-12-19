@@ -32,6 +32,10 @@ import * as Helpers from './Helpers';
 // sort menu, its orders (natural one, then reversed one: the icons have a down
 // arrow for the natural order, an up arrow when reversed) and its sort
 // function, which returns a sorted copy of the albums.
+//
+// The sort menus of the albums and of the series (see SerieSortModes) list
+// their modes in the same order: title, series, authors, publisher, missing
+// albums, dates (addition, purchase, publication), ratings, popularity.
 
 const recentFirstOrders = [
   {label: "Les plus récents d'abord", icon: 'sort-clock-ascending'},
@@ -53,6 +57,16 @@ export const AlbumSortModes = {
     ],
     sort: (albums, reversed) =>
       Helpers.sliceSortAlbumsBySerie(albums, reversed),
+  },
+  titre: {
+    label: 'Tri par titre',
+    icon: 'format-title',
+    orders: [
+      {label: 'Titres de A à Z', icon: 'sort-alphabetical-ascending'},
+      {label: 'Titres de Z à A', icon: 'sort-alphabetical-descending'},
+    ],
+    sort: (albums, reversed) =>
+      Helpers.sliceSortAlbumsByTitle(albums, reversed),
   },
   note: {
     label: 'Tri par note',

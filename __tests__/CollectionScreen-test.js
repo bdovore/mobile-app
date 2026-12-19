@@ -66,6 +66,7 @@ jest.mock('../api/Helpers', () => ({
   lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
   sliceSortByDate: jest.fn(items => [...items].reverse()),
   sliceSortByUserRating: jest.fn(items => [...items]),
+  sliceSortAlbumsByTitle: jest.fn(items => [...(items ?? [])]),
   sliceSortAlbumsBySerie: jest.fn((items, reversed) =>
     reversed ? [...items].reverse() : [...items],
   ),
@@ -194,7 +195,7 @@ it('preserves the series filter on focus', () => {
 
 it('preserves search and album sort on focus', () => {
   showAlbums();
-  selectFilter(2, 0);
+  selectFilter(2, 1);
   act(() => screen.root.findByType(SearchField).props.onChangeText('Alpha'));
   act(() => focus());
   expect(data()).toEqual([albums[0]]);
@@ -273,7 +274,7 @@ it('reverses the series order, kept when the criterion changes', () => {
   const orderCard = () => screen.root.findAllByType('ReverseOrderCard')[1];
   const order = () =>
     orderCard().props.orders[orderCard().props.reversed ? 1 : 0].label;
-  expect(order()).toBe('De A à Z');
+  expect(order()).toBe('Titres de A à Z');
   expect(sortButton().props.active).toBe(false);
 
   act(() => orderCard().props.onChange(true));
@@ -283,7 +284,7 @@ it('reverses the series order, kept when the criterion changes', () => {
     null,
     true,
   );
-  expect(order()).toBe('De Z à A');
+  expect(order()).toBe('Titres de Z à A');
   // Reversed title order is not the default one
   expect(sortButton().props.active).toBe(true);
 
@@ -323,7 +324,7 @@ it('reverses the albums order, kept when the sort mode changes', () => {
   expect(order()).toBe("Les plus anciens d'abord");
   expect(sortButton().props.active).toBe(true);
 
-  selectFilter(2, 1); // By rating
+  selectFilter(2, 4); // By rating
   expect(Helpers.sliceSortByUserRating).toHaveBeenLastCalledWith(
     albums,
     'USER_NOTE',
@@ -331,10 +332,14 @@ it('reverses the albums order, kept when the sort mode changes', () => {
   );
   expect(order()).toBe("Les moins bien notés d'abord");
 
-  selectFilter(2, 0); // By serie
+  selectFilter(2, 1); // By serie
   expect(Helpers.sliceSortAlbumsBySerie).toHaveBeenLastCalledWith(albums, true);
   expect(order()).toBe('Séries de Z à A');
   expect(data()).toEqual([albums[1], albums[0]]);
+
+  selectFilter(2, 0); // By title
+  expect(Helpers.sliceSortAlbumsByTitle).toHaveBeenLastCalledWith(albums, true);
+  expect(order()).toBe('Titres de Z à A');
 });
 
 it.each([false, true])(

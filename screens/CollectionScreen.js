@@ -72,7 +72,7 @@ import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
 // Sort modes of the albums (see AlbumSortModes), in the order of the menu
-const albumSortModes = ['serie', 'note', 'ajout', 'achat'];
+const albumSortModes = ['titre', 'serie', 'ajout', 'achat', 'note'];
 const defaultAlbumSortMode = 'ajout';
 
 const defaultSerieSortMode = 0;

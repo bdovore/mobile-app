@@ -67,13 +67,15 @@ const newsModeMap = {
   3: 'Comics',
 };
 
-// Sort modes of each tab (see AlbumSortModes), in the order of the menu: the
-// first one is the default one
+// Sort modes of each tab (see AlbumSortModes), in the order of the menu
 const newsSortModes = {
-  0: ['parution', 'serie', 'moyenne'], // My news
-  1: ['popularite', 'parution', 'serie', 'moyenne'], // Trends (server order)
-  2: ['parution', 'serie'], // Forthcoming albums
+  0: ['titre', 'serie', 'parution', 'moyenne'], // My news
+  1: ['titre', 'serie', 'parution', 'moyenne', 'popularite'], // Trends
+  2: ['titre', 'serie', 'parution'], // Forthcoming albums
 };
+
+// Default sort mode of each tab: the trends keep the order of the server
+const newsDefaultSortModes = {0: 'parution', 1: 'popularite', 2: 'parution'};
 
 // The forthcoming albums are not published yet
 const forthcomingOrders = {
@@ -108,9 +110,9 @@ function NewsScreen({route, navigation}) {
   const [trendAlbums, setTrendAlbums] = useState([]);
   const [userNewsAlbums, setUserNewsAlbums] = useState([]);
   // Sort of each tab
-  const userNewsSort = useAlbumSort(newsSortModes[0][0]);
-  const trendSort = useAlbumSort(newsSortModes[1][0]);
-  const forthcomingSort = useAlbumSort(newsSortModes[2][0]);
+  const userNewsSort = useAlbumSort(newsDefaultSortModes[0]);
+  const trendSort = useAlbumSort(newsDefaultSortModes[1]);
+  const forthcomingSort = useAlbumSort(newsDefaultSortModes[2]);
   const currentSort = [userNewsSort, trendSort, forthcomingSort][newsMode];
   const flatList = useRef();
   // Identifies the last request of the genre news: the late answers of a

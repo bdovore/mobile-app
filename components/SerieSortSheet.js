@@ -43,8 +43,8 @@ const alphabeticalOrders = [
 export const SerieSortModes = {
   0: {
     label: 'Tri par titre',
-    icon: 'sort-alphabetical-ascending',
-    orders: alphabeticalOrders,
+    icon: AlbumSortModes.titre.icon,
+    orders: AlbumSortModes.titre.orders,
   },
   1: {
     label: 'Tri par scénariste',

@@ -71,12 +71,12 @@ let series = [];
 
 // Sort modes of the missing albums (see AlbumSortModes), in the order of the
 // menu. The server sends them by descending publication date.
-const missingSortModes = ['parution', 'serie', 'moyenne'];
+const missingSortModes = ['titre', 'serie', 'parution', 'moyenne'];
 
 // Sort modes of the series to complete (see SerieSortModes), in the order of
 // the menu. The server sends them by title. The other criteria are taken from
 // the local collection, which has albums of all these series.
-const incompleteSortModes = [0, 5, 1, 2, 3, 4];
+const incompleteSortModes = [0, 1, 2, 3, 5, 4];
 const defaultSerieSortMode = 0;
 
 function ToCompleteScreen({route, navigation}) {

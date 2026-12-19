@@ -328,6 +328,24 @@ describe('albums sort', () => {
     expect(ids(albums)).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it('sorts by title in both directions, albums without title at the end', () => {
+    const albums = [
+      album(1, 'Spirou', '2', {TITRE_TOME: 'Le Prisonnier du Bouddha'}),
+      album(2, 'Astérix', '1', {TITRE_TOME: 'astérix le Gaulois'}),
+      album(3, 'Spirou', '1', {TITRE_TOME: ''}),
+      album(4, 'Blake', '3', {TITRE_TOME: 'Le Prisonnier du Bouddha'}),
+      album(5, 'Tintin', '9', {TITRE_TOME: "Le Crabe aux pinces d'or"}),
+    ];
+    // Same titles are ordered by series
+    expect(ids(Helpers.sliceSortAlbumsByTitle(albums))).toEqual([
+      2, 5, 4, 1, 3,
+    ]);
+    expect(ids(Helpers.sliceSortAlbumsByTitle(albums, true))).toEqual([
+      4, 1, 5, 2, 3,
+    ]);
+    expect(ids(albums)).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it('sorts by date in both directions, albums without date at the end', () => {
     const albums = [
       album(1, 'A', '1', {DATE_AJOUT: '2024-01-01 10:00:00'}),

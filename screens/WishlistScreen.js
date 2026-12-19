@@ -52,7 +52,7 @@ import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
 // Sort modes of the wishlist (see AlbumSortModes), in the order of the menu
-const wishSortModes = ['serie', 'ajout', 'parution', 'moyenne'];
+const wishSortModes = ['titre', 'serie', 'ajout', 'parution', 'moyenne'];
 
 function WishlistScreen({route, navigation}) {
   const {

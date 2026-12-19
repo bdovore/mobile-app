@@ -217,6 +217,32 @@ export function sliceSortAlbumsBySerie(data, reversed = false) {
   return entries.map(entry => entry.album);
 }
 
+// Sorts the albums by title, then by series and volume for the same titles.
+// The albums without title go to the end, whatever the order.
+export function sliceSortAlbumsByTitle(data, reversed = false) {
+  const valid = Array.from(data ?? []).filter(isValid);
+  const bySerie = sliceSortAlbumsBySerie(valid);
+  const rank = new Map(bySerie.map((album, index) => [album, index]));
+  const entries = bySerie.map(album => ({
+    album,
+    title: (album.TITRE_TOME ?? '').trim(),
+  }));
+  entries.sort((entry1, entry2) => {
+    if (!entry1.title || !entry2.title) {
+      if (entry1.title || entry2.title) {
+        return entry1.title ? -1 : 1;
+      }
+    } else {
+      const order = compareNames(entry1.title, entry2.title);
+      if (order !== 0) {
+        return reversed ? -order : order;
+      }
+    }
+    return rank.get(entry1.album) - rank.get(entry2.album);
+  });
+  return entries.map(entry => entry.album);
+}
+
 // Albums deleted from the database meanwhile (e.g. removed from the wishlist
 // from a list row) are skipped: reading their fields would throw.
 export function filterAlbumsWithSearchKeywords(albums, keywords = '') {
