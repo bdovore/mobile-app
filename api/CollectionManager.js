@@ -172,6 +172,15 @@ const SyncedTables = {
   Wishes: '_id',
 };
 
+// Result of a sync step when the connection is lost during the sync: it is an
+// error, so that the sync stops and the local timestamp is not updated (the
+// collection would otherwise be considered up to date while incomplete)
+const ConnectionLostResult = Object.freeze({
+  items: [],
+  done: true,
+  error: 'Connexion perdue pendant la synchronisation de la collection.',
+});
+
 // Values of the personal attributes of an album that is not owned
 const ResetAlbumValues = {
   comment: '',
@@ -478,7 +487,7 @@ class CCollectionManager {
         isCurrent,
       );
     } else {
-      callback({done: true, items: this.getSeries()});
+      callback(ConnectionLostResult);
     }
   }
 
@@ -499,7 +508,7 @@ class CCollectionManager {
         isCurrent,
       );
     } else {
-      callback({done: true, items: this.getAlbums()});
+      callback(ConnectionLostResult);
     }
   }
 
@@ -514,7 +523,7 @@ class CCollectionManager {
         isCurrent,
       );
     } else {
-      callback({done: true, items: this.getWishes()});
+      callback(ConnectionLostResult);
     }
   }
 
