@@ -65,6 +65,11 @@ jest.mock('../api/Helpers', () => ({
   sliceSortSeries: jest.fn((items, mode) =>
     mode == 0 ? [...items] : [...items].reverse(),
   ),
+  getSerieSortValues: jest.fn(
+    (items, mode) =>
+      new Map(items.map(item => [item.ID_SERIE, item.NOM_SERIE])),
+  ),
+  getSerieSortLabel: (values, serie) => values.get(serie.ID_SERIE),
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
@@ -208,15 +213,22 @@ it('sorts albums by purchase date and keeps it on focus', () => {
 
 it('sorts the series by title by default', () => {
   const Helpers = require('../api/Helpers');
-  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, 0, []);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, 0, null);
   expect(data()).toEqual(albums);
+  // No sort value displayed
+  const row = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: albums[0], index: 0});
+  expect(row.props.sortInfo).toBeNull();
 });
 
 it('sorts the series by scenarist and keeps it with filter and focus', () => {
   const Helpers = require('../api/Helpers');
   selectFilter(3, 1);
   // The criteria values are taken from the albums of the collection
-  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, '1', albums);
+  expect(Helpers.getSerieSortValues).toHaveBeenLastCalledWith(albums, '1');
+  const values = Helpers.getSerieSortValues.mock.results.slice(-1)[0].value;
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, '1', values);
   expect(data()).toEqual([albums[1], albums[0]]);
   act(() => focus());
   expect(data()).toEqual([albums[1], albums[0]]);
@@ -225,10 +237,33 @@ it('sorts the series by scenarist and keeps it with filter and focus', () => {
   expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
     [albums[1]],
     '1',
-    albums,
+    expect.any(Map),
   );
   expect(data()).toEqual([albums[1]]);
 });
+
+it.each([false, true])(
+  'displays the value of the sort criterion on the series (grid=%s)',
+  gridMode => {
+    if (gridMode) {
+      act(() => SettingsManager.toggleAlbumGridMode());
+    }
+    try {
+      selectFilter(3, 1);
+      const row = screen.root
+        .findByType(FlatList)
+        .props.renderItem({item: albums[1], index: 0});
+      expect(row.props.sortInfo).toEqual({
+        icon: 'fountain-pen-tip',
+        label: 'Beta',
+      });
+    } finally {
+      if (gridMode) {
+        act(() => SettingsManager.toggleAlbumGridMode());
+      }
+    }
+  },
+);
 
 it('shows the series sort button only for series', () => {
   const labels = () =>

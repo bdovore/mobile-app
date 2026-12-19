@@ -159,7 +159,11 @@ describe('series sort', () => {
     // Aldebaran: no album in the collection
   ];
   const titles = (mode, items = albums) =>
-    Helpers.sliceSortSeries(series, mode, items).map(s => s.NOM_SERIE);
+    Helpers.sliceSortSeries(
+      series,
+      mode,
+      Helpers.getSerieSortValues(items, mode),
+    ).map(s => s.NOM_SERIE);
 
   it('sorts by title regardless of case and accents', () => {
     expect(titles(0)).toEqual([
@@ -233,12 +237,34 @@ describe('series sort', () => {
     removed.delete();
     const album = realmObject({ID_SERIE: 1, scpseudo: 'Hergé'});
     album.delete();
-    expect(Helpers.sliceSortSeries([kept, removed], 1, [album])).toEqual([
-      kept,
-    ]);
+    const values = Helpers.getSerieSortValues([album], 1);
+    expect(values.size).toBe(0);
+    expect(Helpers.sliceSortSeries([kept, removed], 1, values)).toEqual([kept]);
   });
 
   it('accepts a list that is not loaded yet', () => {
+    expect(Helpers.getSerieSortValues(null, 1).size).toBe(0);
     expect(Helpers.sliceSortSeries(null, 1, null)).toEqual([]);
+  });
+
+  it('gives the displayed value of the sort criterion', () => {
+    const label = mode =>
+      Helpers.getSerieSortLabel(
+        Helpers.getSerieSortValues(albums, mode),
+        series[0],
+        mode,
+      );
+    expect(label(0)).toBe('');
+    expect(label(1)).toBe('Goscinny, René');
+    expect(label(3)).toBe('Dargaud');
+    expect(label(4)).toBe('01/06/2024');
+    // No value for this serie
+    expect(
+      Helpers.getSerieSortLabel(
+        Helpers.getSerieSortValues(albums, 1),
+        series[3],
+        1,
+      ),
+    ).toBe('');
   });
 });

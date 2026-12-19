@@ -184,6 +184,7 @@ function CollectionScreen({route, navigation}) {
   const [showSortChooser, setShowSortChooser] = useState(false);
   const [showSerieSortChooser, setShowSerieSortChooser] = useState(false);
   const [serieSortMode, setSerieSortMode] = useState(defaultSerieSortMode); // see serieSortModes
+  const [serieSortValues, setSerieSortValues] = useState(null); // ID_SERIE => value of the sort criterion
   const [sortMode, setSortMode] = useState(defaultSortMode); // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
   const [toggleElement, setToggleElement] = useState(0);
   const flatList = useRef();
@@ -367,14 +368,16 @@ function CollectionScreen({route, navigation}) {
       serieFilterMode == 0
         ? CollectionManager.getSeries()
         : filterCollection(CollectionManager.getSeries(collectionGenre), 0);
+    const sortValues =
+      serieSortMode != defaultSerieSortMode
+        ? Helpers.getSerieSortValues(
+            CollectionManager.getAlbums(),
+            serieSortMode,
+          )
+        : null;
+    setSerieSortValues(sortValues);
     setFilteredSeries(
-      Helpers.sliceSortSeries(
-        series,
-        serieSortMode,
-        serieSortMode != defaultSerieSortMode
-          ? CollectionManager.getAlbums()
-          : [],
-      ),
+      Helpers.sliceSortSeries(series, serieSortMode, sortValues),
     );
   };
 
@@ -489,6 +492,22 @@ function CollectionScreen({route, navigation}) {
     setKeywords(searchText);
   };
 
+  // Value of the sort criterion displayed on a serie (null when sorted by title)
+  const getSerieSortInfo = useCallback(
+    serie =>
+      serieSortValues
+        ? {
+            icon: serieSortIcons[serieSortMode],
+            label: Helpers.getSerieSortLabel(
+              serieSortValues,
+              serie,
+              serieSortMode,
+            ),
+          }
+        : null,
+    [serieSortMode, serieSortValues],
+  );
+
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -500,6 +519,7 @@ function CollectionScreen({route, navigation}) {
                 item={Helpers.toDict(item)}
                 index={index}
                 collectionMode={true}
+                sortInfo={getSerieSortInfo(item)}
               />
             );
           case 1:
@@ -516,7 +536,7 @@ function CollectionScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType, navigation, toggle],
+    [collectionType, navigation, toggle, getSerieSortInfo],
   );
 
   const renderGridItem = useCallback(
@@ -531,6 +551,7 @@ function CollectionScreen({route, navigation}) {
           index={index}
           collectionMode={true}
           gridWidth={itemWidth}
+          sortInfo={getSerieSortInfo(item)}
         />
       ) : (
         <AlbumGridItem
@@ -541,7 +562,7 @@ function CollectionScreen({route, navigation}) {
         />
       );
     },
-    [collectionType, navigation, itemWidth, toggle],
+    [collectionType, navigation, itemWidth, toggle, getSerieSortInfo],
   );
 
   const gridDetails =

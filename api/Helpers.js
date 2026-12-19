@@ -303,24 +303,41 @@ export function getSeriesAlbumValues(albums, field, mostRecent = false) {
   return values;
 }
 
-// Returns a sorted copy of the series according to the sort mode (see
-// SerieSortCriteria), the values of the criteria being taken from the albums of
-// the collection. Names are in ascending order, dates in descending order (most
-// recent first). Series without value are put at the end, and series with the
-// same value are sorted by title.
-export function sliceSortSeries(series, mode = 0, albums = []) {
+// Values of the sort criterion of the series (ID_SERIE => value), taken from
+// the albums of the collection, or null when sorted by title (see
+// SerieSortCriteria)
+export function getSerieSortValues(albums, mode = 0) {
+  const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  return criterion
+    ? getSeriesAlbumValues(albums, criterion.field, criterion.mostRecent)
+    : null;
+}
+
+// Value of the sort criterion of a serie as displayed in the lists ('' if none)
+export function getSerieSortLabel(values, serie, mode = 0) {
+  const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  const value =
+    values && criterion && serie
+      ? values.get(parseInt(serie.ID_SERIE, 10))
+      : '';
+  if (!value) {
+    return '';
+  }
+  return criterion.mostRecent ? dateToString(value) : value;
+}
+
+// Returns a sorted copy of the series according to the sort mode, the values
+// of its criterion being given by getSerieSortValues. Names are in ascending
+// order, dates in descending order (most recent first). Series without value
+// are put at the end, and series with the same value are sorted by title.
+export function sliceSortSeries(series, mode = 0, values = null) {
   const items = Array.from(series ?? []).filter(isValid);
   const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
   const byTitle = (serie1, serie2) =>
     compareNames(serie1.NOM_SERIE, serie2.NOM_SERIE);
-  if (!criterion) {
+  if (!criterion || !values) {
     return items.sort(byTitle);
   }
-  const values = getSeriesAlbumValues(
-    albums,
-    criterion.field,
-    criterion.mostRecent,
-  );
   // Read the values once, not at each comparison
   const entries = items.map(serie => ({
     serie,
