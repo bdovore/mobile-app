@@ -569,7 +569,7 @@ export async function fetchMyCollection(context, callback) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: {}});
+      callback({error: error.message ?? String(error), items: {}});
     });
 }
 
@@ -583,7 +583,7 @@ export async function fetchCollectionStat(by, context, callback) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: {}});
+      callback({error: error.message ?? String(error), items: {}});
     });
 }
 export async function fetchSimilAlbums(id_tome, callback) {
@@ -598,7 +598,7 @@ export async function fetchSimilAlbums(id_tome, callback) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: [], nbItems: 0});
+      callback({error: error.message ?? String(error), items: [], nbItems: 0});
     });
 }
 
@@ -615,7 +615,7 @@ export async function fetchAlbumComments(id_tome, callback, all = 0) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: [], nbItems: 0});
+      callback({error: error.message ?? String(error), items: [], nbItems: 0});
     });
 }
 
@@ -641,7 +641,7 @@ export async function sendAlbumComment(
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString()});
+      callback({error: error.message ?? String(error)});
     });
 }
 
@@ -683,7 +683,7 @@ export async function fetchSponsors(callback, params = {}) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: [], nbItems: 0});
+      callback({error: error.message ?? String(error), items: [], nbItems: 0});
     });
 }
 
@@ -711,7 +711,7 @@ export async function updateCollection(func, callback, params = {}) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString()});
+      callback({error: error.message ?? String(error)});
     });
 }
 

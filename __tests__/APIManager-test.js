@@ -196,3 +196,17 @@ describe('multipage fetch', () => {
     expect(results.reduce((n, r) => n + r.items.length, 0)).toBe(1200);
   });
 });
+
+describe('album comment', () => {
+  it('reports the message of an error, without "Error:" prefix', async () => {
+    const callback = jest.fn();
+    APIManager.sendAlbumComment(1, callback, 7, 'Super');
+    await flush();
+    expect(requests[0].url).toMatch(/note=7/);
+    requests[0].resolve({ok: false, status: 500});
+    await flush();
+    expect(callback).toHaveBeenCalledWith({
+      error: 'Le serveur est temporairement indisponible.',
+    });
+  });
+});
