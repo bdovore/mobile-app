@@ -295,6 +295,7 @@ export const SerieSortCriteria = {
   2: {field: 'depseudo'}, // Artist
   3: {field: 'NOM_EDITEUR'}, // Publisher
   4: {field: 'DATE_AJOUT', mostRecent: true}, // Last addition in the collection
+  5: {field: 'nb_album', fromSerie: true, numeric: true}, // Missing albums (series to complete)
 };
 
 // Value of a field for each serie (ID_SERIE => value) among the given albums:
@@ -345,18 +346,34 @@ export function getSeriesAlbumValues(albums, field, mostRecent = false) {
 }
 
 // Values of the sort criterion of the series (ID_SERIE => value), taken from
-// the albums of the collection, or null when sorted by title (see
-// SerieSortCriteria)
-export function getSerieSortValues(albums, mode = 0) {
+// the albums of the collection, or from the series themselves for a criterion
+// of the series (ex: number of missing albums). Null when sorted by title (see
+// SerieSortCriteria).
+export function getSerieSortValues(albums, mode = 0, series = null) {
   const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
-  return criterion
-    ? getSeriesAlbumValues(albums, criterion.field, criterion.mostRecent)
-    : null;
+  if (!criterion) {
+    return null;
+  }
+  if (criterion.fromSerie) {
+    const values = new Map();
+    for (const serie of series ?? []) {
+      const value = isValid(serie) ? parseFloat(serie[criterion.field]) : NaN;
+      if (!isNaN(value)) {
+        values.set(parseInt(serie.ID_SERIE, 10), value);
+      }
+    }
+    return values;
+  }
+  return getSeriesAlbumValues(albums, criterion.field, criterion.mostRecent);
 }
 
-// Value of the sort criterion of a serie as displayed in the lists ('' if none)
+// Value of the sort criterion of a serie as displayed in the lists ('' if none,
+// or for a criterion of the serie: it is already displayed)
 export function getSerieSortLabel(values, serie, mode = 0) {
   const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  if (criterion?.fromSerie) {
+    return '';
+  }
   const value =
     values && criterion && serie
       ? values.get(parseInt(serie.ID_SERIE, 10))
@@ -369,7 +386,8 @@ export function getSerieSortLabel(values, serie, mode = 0) {
 
 // Returns a sorted copy of the series according to the sort mode, the values
 // of its criterion being given by getSerieSortValues. Names are in ascending
-// order, dates in descending order (most recent first), unless reversed.
+// order, dates and numbers in descending order (most recent / greatest first),
+// unless reversed.
 // Series without value are always put at the end, and series with the same
 // value are sorted by title.
 export function sliceSortSeries(
@@ -399,7 +417,7 @@ export function sliceSortSeries(
         return valid1 ? -1 : 1;
       }
     } else if (entry1.value !== entry2.value) {
-      if (criterion.mostRecent) {
+      if (criterion.mostRecent || criterion.numeric) {
         return direction * (entry1.value > entry2.value ? -1 : 1);
       }
       const order = compareNames(entry1.value, entry2.value);

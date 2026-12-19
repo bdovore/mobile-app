@@ -56,10 +56,11 @@ import {
   CommonStyles,
 } from '../styles/CommonStyles';
 import {IconButton} from '../components/IconButton';
-import {OptionSheet, ReverseOrderCard} from '../components/MenuSheet';
+import {OptionSheet} from '../components/MenuSheet';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useAlbumSort} from '../hooks/useAlbumSort';
-import {AlbumSortModes, sortAlbums} from '../api/AlbumSort';
+import {sortAlbums} from '../api/AlbumSort';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
@@ -76,35 +77,8 @@ const defaultAlbumSortMode = 'ajout';
 
 const defaultSerieSortMode = 0;
 
-// Sort modes of the series (criteria in Helpers.SerieSortCriteria)
-const serieSortModes = {
-  0: 'Tri par titre',
-  1: 'Tri par scénariste',
-  2: 'Tri par dessinateur',
-  3: 'Tri par éditeur',
-  4: "Tri par date d'ajout",
-};
-
-const serieSortIcons = {
-  0: 'sort-alphabetical-ascending',
-  1: 'fountain-pen-tip',
-  2: 'brush',
-  3: 'domain',
-  4: 'calendar-clock',
-};
-
-// Orders of the series (natural one, then reversed one) for each sort mode
-const alphabeticalOrders = [
-  {label: 'De A à Z', icon: 'sort-alphabetical-ascending'},
-  {label: 'De Z à A', icon: 'sort-alphabetical-descending'},
-];
-const serieSortOrders = {
-  0: alphabeticalOrders,
-  1: alphabeticalOrders,
-  2: alphabeticalOrders,
-  3: alphabeticalOrders,
-  4: AlbumSortModes.ajout.orders,
-};
+// Sort modes of the series (see SerieSortModes), in the order of the menu
+const serieSortModes = [0, 1, 2, 3, 4];
 
 const serieFilterModes = {
   0: 'Toutes',
@@ -497,7 +471,7 @@ function CollectionScreen({route, navigation}) {
     serie =>
       serieSortValues
         ? {
-            icon: serieSortIcons[serieSortMode],
+            icon: SerieSortModes[serieSortMode]?.icon,
             label: Helpers.getSerieSortLabel(
               serieSortValues,
               serie,
@@ -858,27 +832,15 @@ function CollectionScreen({route, navigation}) {
       <AlbumSortSheet modes={albumSortModes} sort={albumSort} />
 
       {/* Serie sort chooser */}
-      <OptionSheet
+      <SerieSortSheet
+        modes={serieSortModes}
         isVisible={showSerieSortChooser}
         visibleSetter={setShowSerieSortChooser}
-        title="Trier les séries"
-        options={Object.entries(serieSortModes).map(([mode, title]) => ({
-          key: mode,
-          label: title,
-          icon: serieSortIcons[mode],
-        }))}
-        selectedKey={serieSortMode}
-        // The sheet stays open to also choose the order
-        onSelect={mode => setSerieSortMode(mode)}>
-        <ReverseOrderCard
-          orders={
-            serieSortOrders[serieSortMode] ??
-            serieSortOrders[defaultSerieSortMode]
-          }
-          reversed={serieSortReversed}
-          onChange={setSerieSortReversed}
-        />
-      </OptionSheet>
+        sortMode={serieSortMode}
+        onSelect={setSerieSortMode}
+        reversed={serieSortReversed}
+        onChangeReversed={setSerieSortReversed}
+      />
     </View>
   );
 }

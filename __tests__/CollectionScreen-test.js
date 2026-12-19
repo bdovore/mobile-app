@@ -77,6 +77,7 @@ jest.mock('../api/Helpers', () => ({
       new Map(items.map(item => [item.ID_SERIE, item.NOM_SERIE])),
   ),
   getSerieSortLabel: (values, serie) => values.get(serie.ID_SERIE),
+  SerieSortCriteria: {5: {fromSerie: true}},
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
@@ -540,6 +541,64 @@ it('keeps all 2192 missing albums across pages and remounts when switching from 
     act(() => toComplete.root.findByType(PresentationToggle).props.onPress());
     expect(list()).not.toBe(albumList);
     expect(list().props.data).toHaveLength(2192);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
+it('sorts the series to complete and displays the value of the criterion', () => {
+  global.isConnected = true;
+  const Helpers = require('../api/Helpers');
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  const sheet = () =>
+    toComplete.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === 'Trier les séries');
+  const row = () => list().props.renderItem({item: albums[1], index: 0});
+  try {
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    const incomplete = [
+      {ID_SERIE: 1, NOM_SERIE: 'Alpha', nb_album: 2},
+      {ID_SERIE: 2, NOM_SERIE: 'Beta', nb_album: 5},
+    ];
+    act(() => {
+      onSeries({items: incomplete, error: '', totalItems: 2, done: true});
+    });
+    // By title by default, without displayed value
+    expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+      incomplete,
+      0,
+      null,
+      false,
+    );
+    expect(row().props.sortInfo).toBeNull();
+
+    // By scenarist: the values are taken from the local collection
+    act(() => sheet().props.onSelect('1'));
+    expect(Helpers.getSerieSortValues).toHaveBeenLastCalledWith(
+      albums,
+      '1',
+      incomplete,
+    );
+    expect(list().props.data).toEqual([incomplete[1], incomplete[0]]);
+    expect(row().props.sortInfo).toEqual({
+      icon: 'fountain-pen-tip',
+      label: 'Beta',
+    });
+
+    // By number of missing albums: already displayed on the series
+    act(() => sheet().props.onSelect('5'));
+    expect(row().props.sortInfo).toBeNull();
   } finally {
     act(() => toComplete.unmount());
   }

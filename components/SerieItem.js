@@ -82,13 +82,15 @@ export function SerieItem({
           ? ' · ' + Helpers.pluralWord(item.NB_TOME, 'tome')
           : '')
       : null;
-    // The value of the sort criterion replaces the status (same card height)
-    const details = [
-      sortInfo ? (
-        <CoverGridDetail style={{color: theme.accent, fontWeight: '600'}}>
-          {sortInfo.label || '–'}
-        </CoverGridDetail>
-      ) : status ? (
+    // The value of the sort criterion replaces the status (same card height),
+    // and is always kept
+    const sortDetail = sortInfo ? (
+      <CoverGridDetail style={{color: theme.accent, fontWeight: '600'}}>
+        {sortInfo.label || '–'}
+      </CoverGridDetail>
+    ) : null;
+    let details = [
+      sortDetail ? null : status ? (
         <CoverGridDetail>{status}</CoverGridDetail>
       ) : null,
       item.NB_ALBUM > 0 ? (
@@ -105,9 +107,13 @@ export function SerieItem({
             Helpers.pluralize(item.nb_album, 'manquant')}
         </CoverGridDetail>
       ) : null,
-    ]
-      .filter(Boolean)
-      .slice(-serieGridDetailCount());
+    ].filter(Boolean);
+    // The most relevant lines are the last ones
+    const room = Math.max(0, serieGridDetailCount() - (sortDetail ? 1 : 0));
+    details = details.slice(Math.max(0, details.length - room));
+    if (sortDetail) {
+      details = [sortDetail, ...details];
+    }
     while (details.length < serieGridDetailCount()) {
       details.push(<CoverGridDetail> </CoverGridDetail>);
     }

@@ -360,3 +360,23 @@ describe('albums sort', () => {
     ).toEqual([2, 4]);
   });
 });
+
+describe('series to complete sort', () => {
+  it('sorts by number of missing albums, taken from the series', () => {
+    const series = [
+      {ID_SERIE: 1, NOM_SERIE: 'Alpha', nb_album: '2'},
+      {ID_SERIE: 2, NOM_SERIE: 'Beta', nb_album: '5'},
+      {ID_SERIE: 3, NOM_SERIE: 'Gamma', nb_album: '2'},
+    ];
+    const values = Helpers.getSerieSortValues([], 5, series);
+    const titles = reversed =>
+      Helpers.sliceSortSeries(series, 5, values, reversed).map(
+        s => s.NOM_SERIE,
+      );
+    expect(titles(false)).toEqual(['Beta', 'Alpha', 'Gamma']);
+    // Same number: still sorted by title
+    expect(titles(true)).toEqual(['Alpha', 'Gamma', 'Beta']);
+    // Already displayed on the series
+    expect(Helpers.getSerieSortLabel(values, series[0], 5)).toBe('');
+  });
+});

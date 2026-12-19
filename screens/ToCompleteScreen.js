@@ -56,6 +56,7 @@ import {
 
 import {SerieItem} from '../components/SerieItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useAlbumSort} from '../hooks/useAlbumSort';
 import {sortAlbums} from '../api/AlbumSort';
 import * as APIManager from '../api/APIManager';
@@ -71,6 +72,12 @@ let series = [];
 // Sort modes of the missing albums (see AlbumSortModes), in the order of the
 // menu. The server sends them by descending publication date.
 const missingSortModes = ['parution', 'serie', 'moyenne'];
+
+// Sort modes of the series to complete (see SerieSortModes), in the order of
+// the menu. The server sends them by title. The other criteria are taken from
+// the local collection, which has albums of all these series.
+const incompleteSortModes = [0, 5, 1, 2, 3, 4];
+const defaultSerieSortMode = 0;
 
 function ToCompleteScreen({route, navigation}) {
   const {
@@ -93,6 +100,9 @@ function ToCompleteScreen({route, navigation}) {
   const [progressRate, setProgressRate] = useState(0);
   const [scrollPos, setScrollPos] = useState([0, 0]);
   const albumSort = useAlbumSort('parution');
+  const [serieSortMode, setSerieSortMode] = useState(defaultSerieSortMode);
+  const [serieSortReversed, setSerieSortReversed] = useState(false); // kept when the criterion changes
+  const [showSerieSortSheet, setShowSerieSortSheet] = useState(false);
   const flatList = useRef();
 
   useEffect(() => {
@@ -327,6 +337,44 @@ function ToCompleteScreen({route, navigation}) {
     }
   };
 
+  // Sorted series, and values of the sort criterion (null when sorted by title)
+  const {sortedSeries, serieSortValues} = useMemo(() => {
+    const values =
+      serieSortMode != defaultSerieSortMode
+        ? Helpers.getSerieSortValues(
+            CollectionManager.getAlbums(),
+            serieSortMode,
+            filteredSeries,
+          )
+        : null;
+    return {
+      serieSortValues: values,
+      sortedSeries: Helpers.sliceSortSeries(
+        filteredSeries,
+        serieSortMode,
+        values,
+        serieSortReversed,
+      ),
+    };
+  }, [filteredSeries, serieSortMode, serieSortReversed]);
+
+  // Value of the sort criterion displayed on a serie: none when sorted by title,
+  // nor by number of missing albums (already displayed)
+  const getSerieSortInfo = useCallback(
+    serie =>
+      serieSortValues && !Helpers.SerieSortCriteria[serieSortMode]?.fromSerie
+        ? {
+            icon: SerieSortModes[serieSortMode]?.icon,
+            label: Helpers.getSerieSortLabel(
+              serieSortValues,
+              serie,
+              serieSortMode,
+            ),
+          }
+        : null,
+    [serieSortMode, serieSortValues],
+  );
+
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -339,6 +387,7 @@ function ToCompleteScreen({route, navigation}) {
                 index={index}
                 showExclude={true}
                 gridWidth={gridMode ? itemWidth : undefined}
+                sortInfo={getSerieSortInfo(item)}
               />
             );
           case 1:
@@ -361,7 +410,7 @@ function ToCompleteScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType, gridMode, itemWidth, navigation],
+    [collectionType, gridMode, itemWidth, navigation, getSerieSortInfo],
   );
 
   const gridDetails =
@@ -377,7 +426,7 @@ function ToCompleteScreen({route, navigation}) {
   );
   const listData =
     collectionType === 0
-      ? Helpers.filterSeriesWithSearchKeywords(filteredSeries, keywords)
+      ? Helpers.filterSeriesWithSearchKeywords(sortedSeries, keywords)
       : Helpers.filterAlbumsWithSearchKeywords(sortedAlbums, keywords);
   const coverPrefetch = useCoverPrefetch(listData, collectionType, gridMode);
 
@@ -420,14 +469,21 @@ function ToCompleteScreen({route, navigation}) {
             ),
           ]}
         />
-        {collectionType === 1 && isConnected ? (
+        {!isConnected ? null : collectionType === 0 ? (
+          <IconButton
+            icon="sort"
+            active={serieSortMode != defaultSerieSortMode || serieSortReversed}
+            onPress={() => setShowSerieSortSheet(true)}
+            accessibilityLabel="Trier les séries"
+          />
+        ) : (
           <IconButton
             icon="sort"
             active={!albumSort.isDefault}
             onPress={() => albumSort.setShowSortSheet(true)}
             accessibilityLabel="Trier"
           />
-        ) : null}
+        )}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {!global.autoSync &&
         (!global.collectionManquantsUpdated || albums.length === 0) ? (
@@ -535,6 +591,15 @@ function ToCompleteScreen({route, navigation}) {
         />
       )}
       <AlbumSortSheet modes={missingSortModes} sort={albumSort} />
+      <SerieSortSheet
+        modes={incompleteSortModes}
+        isVisible={showSerieSortSheet}
+        visibleSetter={setShowSerieSortSheet}
+        sortMode={serieSortMode}
+        onSelect={setSerieSortMode}
+        reversed={serieSortReversed}
+        onChangeReversed={setSerieSortReversed}
+      />
     </View>
   );
 }
