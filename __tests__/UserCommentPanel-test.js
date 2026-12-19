@@ -52,8 +52,10 @@ describe('RatingStars', () => {
     act(() => row.props.onLayout({nativeEvent: {layout: {width: 150}}}));
     return row;
   };
-  const touch = (row, handler, x) =>
-    act(() => row.props[handler]({nativeEvent: {locationX: x}}));
+  // The row is at 100 on the screen: locationX is only relative to the row
+  // while the finger is on it
+  const touch = (row, handler, x, locationX = x) =>
+    act(() => row.props[handler]({nativeEvent: {locationX, pageX: 100 + x}}));
   const stars = tree =>
     tree.root.findAllByType('Icons').map(icon => icon.props.name);
 
@@ -86,6 +88,12 @@ describe('RatingStars', () => {
     touch(row, 'onResponderMove', 71); // Same half star: no new note
     touch(row, 'onResponderMove', 100);
     expect(callback.mock.calls.map(call => call[0])).toEqual([1.5, 2.5, 3.5]);
+
+    // Out of the row, locationX is relative to another view
+    touch(row, 'onResponderMove', -30, 60);
+    expect(callback).toHaveBeenLastCalledWith(0.5);
+    touch(row, 'onResponderMove', 400, 10);
+    expect(callback).toHaveBeenLastCalledWith(5);
 
     act(() =>
       tree.update(<RatingStars note={3.5} editable callback={callback} />),

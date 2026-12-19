@@ -52,6 +52,8 @@ export function noteAtPosition(x, width) {
 // stars.
 function StarRatingInput({note, onChange, imageSize}) {
   const width = useRef(0);
+  // Horizontal position of the row on the screen, known once touched
+  const rowX = useRef(0);
   const current = useRef(note);
   current.current = note;
 
@@ -76,8 +78,14 @@ function StarRatingInput({note, onChange, imageSize}) {
       onMoveShouldSetResponder={() => true}
       // The sheet must not take the slide over (it closes on a right swipe)
       onResponderTerminationRequest={() => false}
-      onResponderGrant={event => update(event.nativeEvent.locationX)}
-      onResponderMove={event => update(event.nativeEvent.locationX)}
+      // locationX is relative to the view under the finger, which is not the
+      // row any more once the finger leaves it: the position is computed from
+      // pageX, the row position being known when the touch starts on it
+      onResponderGrant={event => {
+        rowX.current = event.nativeEvent.pageX - event.nativeEvent.locationX;
+        update(event.nativeEvent.locationX);
+      }}
+      onResponderMove={event => update(event.nativeEvent.pageX - rowX.current)}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="Note"
