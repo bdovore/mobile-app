@@ -242,10 +242,14 @@ export function OptionSheet({
 }
 
 // Carte « Ordre inversé » d'un menu de tri : switch, avec l'ordre en cours en sous-titre.
-// 'orders' : [ordre naturel, ordre inversé], chacun { label, icon }.
+// 'orders' : [ordre naturel, ordre inversé], chacun { label, icon }. Rien n'est affiché
+// sans ordres (ex. mode de tri inconnu).
 export function ReverseOrderCard({orders, reversed, onChange}) {
   const theme = getMenuTheme();
-  const order = orders[reversed ? 1 : 0];
+  const order = orders?.[reversed ? 1 : 0];
+  if (!order) {
+    return null;
+  }
   return (
     <MenuCard style={styles.optionCard}>
       <MenuRow

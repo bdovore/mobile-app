@@ -871,7 +871,10 @@ function CollectionScreen({route, navigation}) {
         // The sheet stays open to also choose the order
         onSelect={mode => setSerieSortMode(mode)}>
         <ReverseOrderCard
-          orders={serieSortOrders[serieSortMode]}
+          orders={
+            serieSortOrders[serieSortMode] ??
+            serieSortOrders[defaultSerieSortMode]
+          }
           reversed={serieSortReversed}
           onChange={setSerieSortReversed}
         />

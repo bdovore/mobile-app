@@ -57,3 +57,16 @@ it('leaves the albums unchanged with an unknown mode', () => {
   expect(sortAlbums(albums, 'inconnu')).toBe(albums);
   expect(sortAlbums(null, 'serie')).toBeNull();
 });
+
+it('displays no order card for an unknown sort mode', () => {
+  const {ReverseOrderCard} = require('../components/MenuSheet');
+  expect(
+    ReverseOrderCard({orders: undefined, reversed: false, onChange: jest.fn()}),
+  ).toBeNull();
+  const {AlbumSortSheet} = require('../components/AlbumSortSheet');
+  const sheet = AlbumSortSheet({
+    modes: ['serie'],
+    sort: {sortMode: 'inconnu', reversed: false},
+  });
+  expect(sheet.props.children).toBeNull();
+});
