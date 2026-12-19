@@ -45,14 +45,17 @@ export function RatingStars({
   tintColor,
   imageSize = 20,
 }) {
-  // Note: in view only mode we use the simple & fast Star component
-  return note && note > 0 ? (
+  // Note: in view only mode we use the simple & fast Star component.
+  // In edit mode, the stars are shown even without note (to give one).
+  return editable || (note && note > 0) ? (
     <View style={[{alignItems: 'baseline'}, style]}>
       {editable ? (
         <View style={{flexDirection: 'column'}}>
           <View style={{flexDirection: 'row'}}>
             <Rating
               fractions={1}
+              jumpValue={0.5}
+              minValue={0.5}
               ratingCount={5}
               imageSize={imageSize}
               startingValue={note}
@@ -88,7 +91,7 @@ export function RatingStars({
       ) : (
         <View style={{flexDirection: 'row'}}>
           <Star
-            score={parseInt(note, 10)}
+            score={Math.min(parseFloat(note) || 0, 10)}
             totalScore={10}
             style={{width: 100, height: 20, marginRight: 10}}
             starColor={starColor}
