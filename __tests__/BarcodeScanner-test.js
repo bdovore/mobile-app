@@ -268,6 +268,41 @@ describe('confirmation of a code', () => {
     expect(reads).toEqual([]);
   });
 
+  it('ignores the misreadings of a real photo', () => {
+    // Reads reported by the camera of the emulator aimed at test_isbn.jpg
+    // (EAN 9782205048568, a slanted barcode): one in three is wrong, often
+    // the valid EAN of another album
+    const raw = fs
+      .readFileSync(fixture('test_isbn-reads.txt'), 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => {
+        const [clock, code] = line.split(' ');
+        const [h, m, sec] = clock.split(':').map(Number);
+        const [type, value] = code.split(':');
+        return {time: ((h * 60 + m) * 60 + sec) * 1000, type, value};
+      })
+      .filter(read => ['ean-13', 'ean-8'].includes(read.type));
+    // The scanner ignores the reads for 2 s after a code it uses
+    const used = [];
+    let reads = [];
+    let lockedUntil = 0;
+    for (const {time, value} of raw) {
+      if (time < lockedUntil) {
+        continue;
+      }
+      const result = confirmRead(reads, value, time);
+      reads = result.reads;
+      if (result.confirmed) {
+        used.push(value);
+        lockedUntil = time + 2000;
+      }
+    }
+    expect(raw.filter(read => read.value !== '9782205048568').length).toBe(97);
+    expect(used.length).toBeGreaterThan(0);
+    expect(new Set(used)).toEqual(new Set(['9782205048568']));
+  });
+
   it('needs all the reads within the delay', () => {
     const reads = [0, 100, 200].map(time => ({code: ean.value, time}));
     expect(
