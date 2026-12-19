@@ -33,6 +33,7 @@ import {
   deleteRealmDatabase,
   openLocalDatabase,
 } from '../api/LocalDatabase';
+import * as ReviewManager from '../api/ReviewManager';
 
 const AlbumSchema = {
   _id: 'int',
@@ -831,8 +832,11 @@ class CCollectionManager {
             "Erreur inattendue lors de l'ajout.",
             result.error,
           );
-        } else if (global.verbose) {
-          Helpers.showToast(false, 'Album ajouté à la collection.');
+        } else {
+          if (global.verbose) {
+            Helpers.showToast(false, 'Album ajouté à la collection.');
+          }
+          ReviewManager.recordPositiveAction();
         }
       },
       {

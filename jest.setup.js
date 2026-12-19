@@ -20,6 +20,11 @@ jest.mock('@react-native-community/datetimepicker', () => ({
   DateTimePickerAndroid: {open: jest.fn(), dismiss: jest.fn()},
 }));
 
+jest.mock('react-native-in-app-review', () => ({
+  isAvailable: jest.fn(() => true),
+  RequestInAppReview: jest.fn(() => Promise.resolve(true)),
+}));
+
 jest.mock('react-native-haptic-feedback', () => ({trigger: jest.fn()}));
 
 jest.mock('react-native-inappbrowser-reborn', () => ({
