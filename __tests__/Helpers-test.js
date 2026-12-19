@@ -158,11 +158,12 @@ describe('series sort', () => {
     },
     // Aldebaran: no album in the collection
   ];
-  const titles = (mode, items = albums) =>
+  const titles = (mode, items = albums, reversed = false) =>
     Helpers.sliceSortSeries(
       series,
       mode,
       Helpers.getSerieSortValues(items, mode),
+      reversed,
     ).map(s => s.NOM_SERIE);
 
   it('sorts by title regardless of case and accents', () => {
@@ -207,6 +208,35 @@ describe('series sort', () => {
       'Blake et Mortimer',
       'astérix',
       'Lucky Luke',
+      'Aldebaran',
+    ]);
+  });
+
+  it('sorts in reversed order, series without value still at the end', () => {
+    expect(titles(0, albums, true)).toEqual([
+      'Lucky Luke',
+      'Blake et Mortimer',
+      'astérix',
+      'Aldebaran',
+    ]);
+    // Same scenarist: still sorted by title
+    expect(titles(1, albums, true)).toEqual([
+      'astérix',
+      'Lucky Luke',
+      'Aldebaran',
+      'Blake et Mortimer',
+    ]);
+    expect(titles(2, albums, true)).toEqual([
+      'astérix',
+      'Lucky Luke',
+      'Blake et Mortimer',
+      'Aldebaran',
+    ]);
+    // Oldest addition first
+    expect(titles(4, albums, true)).toEqual([
+      'astérix',
+      'Lucky Luke',
+      'Blake et Mortimer',
       'Aldebaran',
     ]);
   });

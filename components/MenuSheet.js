@@ -193,7 +193,8 @@ export function MenuRow({
 }
 
 // Menu de choix unique : options [{ key, label, icon?, subtitle? }], l'option 'selectedKey' est cochée.
-// 'roundIcons' place les icônes dans des disques.
+// 'roundIcons' place les icônes dans des disques. 'children' est affiché sous les options
+// (ex. réglage complémentaire du choix).
 export function OptionSheet({
   isVisible,
   visibleSetter,
@@ -203,6 +204,7 @@ export function OptionSheet({
   onSelect,
   modalProps,
   roundIcons = false,
+  children,
 }) {
   const theme = getMenuTheme();
 
@@ -234,6 +236,7 @@ export function OptionSheet({
           );
         })}
       </MenuCard>
+      {children}
     </MenuSheet>
   );
 }

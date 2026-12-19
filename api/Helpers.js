@@ -328,15 +328,22 @@ export function getSerieSortLabel(values, serie, mode = 0) {
 
 // Returns a sorted copy of the series according to the sort mode, the values
 // of its criterion being given by getSerieSortValues. Names are in ascending
-// order, dates in descending order (most recent first). Series without value
-// are put at the end, and series with the same value are sorted by title.
-export function sliceSortSeries(series, mode = 0, values = null) {
+// order, dates in descending order (most recent first), unless reversed.
+// Series without value are always put at the end, and series with the same
+// value are sorted by title.
+export function sliceSortSeries(
+  series,
+  mode = 0,
+  values = null,
+  reversed = false,
+) {
   const items = Array.from(series ?? []).filter(isValid);
   const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  const direction = reversed ? -1 : 1;
   const byTitle = (serie1, serie2) =>
     compareNames(serie1.NOM_SERIE, serie2.NOM_SERIE);
   if (!criterion || !values) {
-    return items.sort(byTitle);
+    return items.sort((serie1, serie2) => direction * byTitle(serie1, serie2));
   }
   // Read the values once, not at each comparison
   const entries = items.map(serie => ({
@@ -352,11 +359,11 @@ export function sliceSortSeries(series, mode = 0, values = null) {
       }
     } else if (entry1.value !== entry2.value) {
       if (criterion.mostRecent) {
-        return entry1.value > entry2.value ? -1 : 1;
+        return direction * (entry1.value > entry2.value ? -1 : 1);
       }
       const order = compareNames(entry1.value, entry2.value);
       if (order !== 0) {
-        return order;
+        return direction * order;
       }
     }
     return byTitle(entry1.serie, entry2.serie);

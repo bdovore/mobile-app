@@ -36,7 +36,11 @@ jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
-jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
+jest.mock('../components/MenuSheet', () => ({
+  OptionSheet: 'OptionSheet',
+  MenuCard: 'MenuCard',
+  MenuRow: 'MenuRow',
+}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {
@@ -213,7 +217,12 @@ it('sorts albums by purchase date and keeps it on focus', () => {
 
 it('sorts the series by title by default', () => {
   const Helpers = require('../api/Helpers');
-  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, 0, null);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    0,
+    null,
+    false,
+  );
   expect(data()).toEqual(albums);
   // No sort value displayed
   const row = screen.root
@@ -228,7 +237,12 @@ it('sorts the series by scenarist and keeps it with filter and focus', () => {
   // The criteria values are taken from the albums of the collection
   expect(Helpers.getSerieSortValues).toHaveBeenLastCalledWith(albums, '1');
   const values = Helpers.getSerieSortValues.mock.results.slice(-1)[0].value;
-  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, '1', values);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    '1',
+    values,
+    false,
+  );
   expect(data()).toEqual([albums[1], albums[0]]);
   act(() => focus());
   expect(data()).toEqual([albums[1], albums[0]]);
@@ -238,8 +252,45 @@ it('sorts the series by scenarist and keeps it with filter and focus', () => {
     [albums[1]],
     '1',
     expect.any(Map),
+    false,
   );
   expect(data()).toEqual([albums[1]]);
+});
+
+it('reverses the series order, kept when the criterion changes', () => {
+  const Helpers = require('../api/Helpers');
+  const sortButton = () =>
+    screen.root
+      .findAllByType(IconButton)
+      .find(b => b.props.accessibilityLabel === 'Trier les séries');
+  const orderRow = () => screen.root.findByType('MenuRow');
+  expect(orderRow().props.subtitle).toBe('De A à Z');
+  expect(sortButton().props.active).toBe(false);
+
+  act(() => orderRow().props.onPress());
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    0,
+    null,
+    true,
+  );
+  expect(orderRow().props.subtitle).toBe('De Z à A');
+  expect(orderRow().props.right.props.value).toBe(true);
+  // Reversed title order is not the default one
+  expect(sortButton().props.active).toBe(true);
+
+  // The direction is kept: reversed date order is the oldest first
+  selectFilter(3, 4);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    albums,
+    '4',
+    expect.any(Map),
+    true,
+  );
+  expect(orderRow().props.subtitle).toBe("Les plus anciens d'abord");
+
+  act(() => orderRow().props.right.props.onValueChange(false));
+  expect(orderRow().props.subtitle).toBe("Les plus récents d'abord");
 });
 
 it.each([false, true])(
