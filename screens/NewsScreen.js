@@ -56,12 +56,31 @@ import {
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {useAlbumSort} from '../hooks/useAlbumSort';
+import {sortAlbums} from '../api/AlbumSort';
 
 const newsModeMap = {
   0: '',
   1: 'BD',
   2: 'Mangas',
   3: 'Comics',
+};
+
+// Sort modes of each tab (see AlbumSortModes), in the order of the menu: the
+// first one is the default one
+const newsSortModes = {
+  0: ['parution', 'serie', 'moyenne'], // My news
+  1: ['popularite', 'parution', 'serie', 'moyenne'], // Trends (server order)
+  2: ['parution', 'serie'], // Forthcoming albums
+};
+
+// The forthcoming albums are not published yet
+const forthcomingOrders = {
+  parution: [
+    {label: "Les plus lointains d'abord", icon: 'sort-clock-ascending'},
+    {label: "Les plus proches d'abord", icon: 'sort-clock-descending'},
+  ],
 };
 
 let cachedToken = '';
@@ -78,7 +97,6 @@ function NewsScreen({route, navigation}) {
     getListTuning,
   } = useAlbumPresentation();
 
-  const [ascendingSort, setAscendingSort] = useState(true);
   const [collectionGenre, setCollectionGenre] = useState(1);
   const [errortext, setErrortext] = useState('');
   const [forthcomingAlbums, setForthcomingAlbums] = useState([]);
@@ -89,6 +107,11 @@ function NewsScreen({route, navigation}) {
   const [toggleElement, setToggleElement] = useState(Date.now());
   const [trendAlbums, setTrendAlbums] = useState([]);
   const [userNewsAlbums, setUserNewsAlbums] = useState([]);
+  // Sort of each tab
+  const userNewsSort = useAlbumSort(newsSortModes[0][0]);
+  const trendSort = useAlbumSort(newsSortModes[1][0]);
+  const forthcomingSort = useAlbumSort(newsSortModes[2][0]);
+  const currentSort = [userNewsSort, trendSort, forthcomingSort][newsMode];
   const flatList = useRef();
   // Identifies the last request of the genre news: the late answers of a
   // previous genre are ignored
@@ -252,25 +275,35 @@ function NewsScreen({route, navigation}) {
     setLoading(false);
   };
 
-  const toggleAscendingSort = () => {
-    setAscendingSort(sort => !sort);
-    scrollToTop();
-  };
-
   // Displayed lists, derived from the lists received (kept in the server
-  // order): the user news are filtered by the current genre, and both lists
-  // are reversed for the ascending sort.
-  const filteredUserNewsAlbums = useMemo(() => {
-    const albums = Helpers.stripNewsByOrigin(
+  // order): the user news are filtered by the current genre, and each list is
+  // sorted according to the sort of its tab.
+  const filteredUserNewsAlbums = useMemo(
+    () =>
+      sortAlbums(
+        Helpers.stripNewsByOrigin(userNewsAlbums, newsModeMap[collectionGenre]),
+        userNewsSort.sortMode,
+        userNewsSort.reversed,
+      ),
+    [
       userNewsAlbums,
-      newsModeMap[collectionGenre],
-    );
-    return ascendingSort ? albums.reverse() : albums;
-  }, [userNewsAlbums, collectionGenre, ascendingSort]);
+      collectionGenre,
+      userNewsSort.sortMode,
+      userNewsSort.reversed,
+    ],
+  );
+  const sortedTrendAlbums = useMemo(
+    () => sortAlbums(trendAlbums, trendSort.sortMode, trendSort.reversed),
+    [trendAlbums, trendSort.sortMode, trendSort.reversed],
+  );
   const filteredForthcomingAlbums = useMemo(
     () =>
-      ascendingSort ? forthcomingAlbums.slice().reverse() : forthcomingAlbums,
-    [forthcomingAlbums, ascendingSort],
+      sortAlbums(
+        forthcomingAlbums,
+        forthcomingSort.sortMode,
+        forthcomingSort.reversed,
+      ),
+    [forthcomingAlbums, forthcomingSort.sortMode, forthcomingSort.reversed],
   );
 
   const onPressNewsMode = selectedIndex => {
@@ -341,7 +374,7 @@ function NewsScreen({route, navigation}) {
     newsMode === 0
       ? filteredUserNewsAlbums
       : newsMode === 1
-      ? trendAlbums
+      ? sortedTrendAlbums
       : filteredForthcomingAlbums,
     keywords,
   );
@@ -371,17 +404,6 @@ function NewsScreen({route, navigation}) {
           selectedIndex={newsMode}
           segments={['Mon actualité', 'Tendances', 'À paraître']}
         />
-        {newsMode == 0 || newsMode == 2 ? (
-          <IconButton
-            icon={
-              ascendingSort
-                ? 'sort-calendar-ascending'
-                : 'sort-calendar-descending'
-            }
-            onPress={toggleAscendingSort}
-            accessibilityLabel="Inverser le tri"
-          />
-        ) : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       <View style={{flex: 1, marginLeft: 1}} onLayout={onLayout}>
@@ -433,6 +455,12 @@ function NewsScreen({route, navigation}) {
                   }}
                   value={keywords}
                 />
+                <IconButton
+                  icon="sort"
+                  active={!currentSort.isDefault}
+                  onPress={() => currentSort.setShowSortSheet(true)}
+                  accessibilityLabel="Trier"
+                />
               </View>
             }
           />
@@ -444,6 +472,11 @@ function NewsScreen({route, navigation}) {
           />
         )}
       </View>
+      <AlbumSortSheet
+        modes={newsSortModes[newsMode]}
+        sort={currentSort}
+        orders={newsMode === 2 ? forthcomingOrders : undefined}
+      />
     </View>
   );
 }

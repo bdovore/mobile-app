@@ -145,9 +145,11 @@ export function saveTimestamp() {
   setAndSaveGlobal('lastSyncDate', new Date().toISOString());
 }
 
-// Returns the timestamp of a 'YYYY-MM-DD[ HH:MM:SS]' date field, or NaN if missing/invalid
+// Returns the timestamp of a 'YYYY-MM-DD[ HH:MM:SS]' date field, or NaN if
+// missing/invalid. With several fields, the first one filled is used.
 function getDateFieldTime(item, field) {
-  const value = item ? item[field] : null;
+  const fields = Array.isArray(field) ? field : [field];
+  const value = item ? fields.map(f => item[f]).find(v => v) : null;
   if (!value || typeof value !== 'string') {
     return NaN;
   }
@@ -173,11 +175,11 @@ export function sortByDate(data, field = 'DATE_AJOUT', reversed = false) {
 }
 
 // Sorts by descending rating (ascending if reversed); items without rating are
-// put at the end
+// put at the end. Ratings may be numbers or strings (ex: average '3.8').
 export function sortByUserRating(data, field = 'USER_NOTE', reversed = false) {
   data.sort(function (item1, item2) {
-    const rating1 = item1 && item1[field] ? item1[field] : 0;
-    const rating2 = item2 && item2[field] ? item2[field] : 0;
+    const rating1 = (item1 && parseFloat(item1[field])) || 0;
+    const rating2 = (item2 && parseFloat(item2[field])) || 0;
     if (!rating1 || !rating2) {
       return (rating1 ? 0 : 1) - (rating2 ? 0 : 1);
     }

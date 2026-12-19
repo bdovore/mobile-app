@@ -55,6 +55,9 @@ import {
 } from '../styles/CommonStyles';
 
 import {SerieItem} from '../components/SerieItem';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {useAlbumSort} from '../hooks/useAlbumSort';
+import {sortAlbums} from '../api/AlbumSort';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -64,6 +67,10 @@ let loadedAlbums = 0;
 let loadedSeries = 0;
 let albums = [];
 let series = [];
+
+// Sort modes of the missing albums (see AlbumSortModes), in the order of the
+// menu. The server sends them by descending publication date.
+const missingSortModes = ['parution', 'serie', 'moyenne'];
 
 function ToCompleteScreen({route, navigation}) {
   const {
@@ -85,6 +92,7 @@ function ToCompleteScreen({route, navigation}) {
   const [loading, setLoading] = useState(false);
   const [progressRate, setProgressRate] = useState(0);
   const [scrollPos, setScrollPos] = useState([0, 0]);
+  const albumSort = useAlbumSort('parution');
   const flatList = useRef();
 
   useEffect(() => {
@@ -363,10 +371,14 @@ function ToCompleteScreen({route, navigation}) {
     [getGridItemLayout, gridDetails],
   );
 
+  const sortedAlbums = useMemo(
+    () => sortAlbums(filteredAlbums, albumSort.sortMode, albumSort.reversed),
+    [filteredAlbums, albumSort.sortMode, albumSort.reversed],
+  );
   const listData =
     collectionType === 0
       ? Helpers.filterSeriesWithSearchKeywords(filteredSeries, keywords)
-      : Helpers.filterAlbumsWithSearchKeywords(filteredAlbums, keywords);
+      : Helpers.filterAlbumsWithSearchKeywords(sortedAlbums, keywords);
   const coverPrefetch = useCoverPrefetch(listData, collectionType, gridMode);
 
   const keyExtractor = useCallback(
@@ -503,6 +515,14 @@ function ToCompleteScreen({route, navigation}) {
                   }}
                   value={keywords}
                 />
+                {collectionType === 1 ? (
+                  <IconButton
+                    icon="sort"
+                    active={!albumSort.isDefault}
+                    onPress={() => albumSort.setShowSortSheet(true)}
+                    accessibilityLabel="Trier"
+                  />
+                ) : null}
               </View>
             }
           />
@@ -514,6 +534,7 @@ function ToCompleteScreen({route, navigation}) {
           onRetry={() => SettingsManager.getConnectionStatus()}
         />
       )}
+      <AlbumSortSheet modes={missingSortModes} sort={albumSort} />
     </View>
   );
 }
