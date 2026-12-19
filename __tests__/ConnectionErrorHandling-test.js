@@ -376,6 +376,54 @@ describe('fetchJSON', () => {
   });
 });
 
+describe('request timeout', () => {
+  // A network that no longer answers: the request ends only when aborted
+  const hangingFetch = () =>
+    jest.fn(
+      (url, {signal}) =>
+        new Promise((resolve, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('Aborted'))),
+        ),
+    );
+
+  it('ends a request without answer with a readable error', async () => {
+    global.fetch = hangingFetch();
+    const callback = jest.fn();
+    APIManager.updateCollection('majcollection', callback, {id_tome: 1});
+    await flush();
+    jest.advanceTimersByTime(APIManager.REQUEST_TIMEOUT - 1);
+    await flush();
+    expect(callback).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1);
+    await flush();
+    expect(callback).toHaveBeenCalledWith({error: APIManager.TIMEOUT_ERROR});
+  });
+
+  it('ends the collection sync instead of loading forever', async () => {
+    global.fetch = hangingFetch();
+    const callback = jest.fn();
+    APIManager.fetchCollectionData('Useralbum', null, callback);
+    await flush();
+    jest.advanceTimersByTime(APIManager.REQUEST_TIMEOUT);
+    await flush();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      done: true,
+      error: APIManager.TIMEOUT_ERROR,
+    });
+  });
+
+  it('does not abort a request answered in time', async () => {
+    server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+    const callback = jest.fn();
+    APIManager.updateCollection('majcollection', callback, {id_tome: 1});
+    await flush();
+    expect(callback).toHaveBeenCalledWith({error: ''});
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
 describe('updateCollection', () => {
   it('reports HTTP errors instead of a JSON parse error', async () => {
     server.dataResponses = [jsonResponse(null, 401)];

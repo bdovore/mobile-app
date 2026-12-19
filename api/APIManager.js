@@ -94,6 +94,13 @@ const GETHeaders = new Headers({
   'Content-Type': 'application/json',
 });
 
+// A request whose answer (body included) is not received within this delay is
+// aborted: on a network that no longer answers, fetch may never end, and the
+// screens waiting for it (e.g. the collection sync) would load forever.
+export const REQUEST_TIMEOUT = 45000;
+export const TIMEOUT_ERROR =
+  'Le serveur ne répond pas. Vérifiez votre connexion et réessayez.';
+
 const fetchZIP = async (url, signal) => {
   await AuthManager.initialize();
   if (global.forceOffline) {
@@ -104,12 +111,41 @@ const fetchZIP = async (url, signal) => {
   if (token) {
     headers.set('Authorization', 'Bearer ' + token);
   }
-  const response = await fetch(url, {
-    method: 'GET',
-    headers,
-    credentials: 'omit',
-    ...(signal ? {signal} : {}),
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT);
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort);
+  if (signal?.aborted) {
+    controller.abort();
+  }
+  const done = () => {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
+  };
+  // Not retried: the network already did not answer for REQUEST_TIMEOUT
+  const timeoutError = error =>
+    timedOut
+      ? Object.assign(new Error(TIMEOUT_ERROR), {code: 'timeout'})
+      : error;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers,
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+  } catch (error) {
+    done();
+    throw timeoutError(error);
+  }
+  if (!response.ok) {
+    done();
+  }
   if (response.status === 401) {
     if (token) {
       await AuthManager.clearSession(token);
@@ -121,6 +157,7 @@ const fetchZIP = async (url, signal) => {
     );
   }
   if (token !== AuthManager.getToken()) {
+    done();
     throw new AuthManager.AccountError(
       'La session a changé.',
       'session_changed',
@@ -131,7 +168,14 @@ const fetchZIP = async (url, signal) => {
   }
   const parseJSON = response.json.bind(response);
   response.json = async () => {
-    const data = await parseJSON();
+    let data;
+    try {
+      data = await parseJSON();
+    } catch (error) {
+      throw timeoutError(error);
+    } finally {
+      done();
+    }
     if (token !== AuthManager.getToken()) {
       throw new AuthManager.AccountError(
         'La session a changé.',
@@ -350,7 +394,11 @@ export async function fetchJSON(
                     ': ' +
                     error,
                 );
-                if (pageRetry > 0 && global.isConnected) {
+                if (
+                  pageRetry > 0 &&
+                  global.isConnected &&
+                  error.code !== 'timeout'
+                ) {
                   setTimeout(() => loadPage(page, pageRetry - 1), 1000);
                 } else {
                   showConnectionError(
@@ -385,7 +433,11 @@ export async function fetchJSON(
               context.navigation.navigate('Login');
             }
             onFailure(error.message);
-          } else if (retry > 0 && global.isConnected) {
+          } else if (
+            retry > 0 &&
+            global.isConnected &&
+            error.code !== 'timeout'
+          ) {
             console.debug(error);
             if (global.verbose) {
               Helpers.showToast(
