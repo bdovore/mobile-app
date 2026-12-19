@@ -78,6 +78,8 @@ jest.mock('../api/Helpers', () => ({
       new Map(items.map(item => [item.ID_SERIE, item.NOM_SERIE])),
   ),
   getSerieSortLabel: (values, serie) => values.get(serie.ID_SERIE),
+  getDateParutionAlbum: album => album.DTE_PARUTION ?? '',
+  dateToString: date => date.substring(0, 10),
   SerieSortCriteria: {5: {fromSerie: true}},
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
@@ -725,6 +727,14 @@ it('provides the grid layout of the collection series and albums', () => {
   act(() => SettingsManager.toggleAlbumGridMode());
   expectGridLayout(list(), 2, 40);
   showAlbums();
+  // Sorted by date of addition: the date takes a detail line
+  expectGridLayout(list(), 2, 40);
+  act(() =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === 'Trier')
+      .props.onSelect('titre'),
+  );
   expectGridLayout(list(), 1, 40);
   act(() => SettingsManager.toggleAlbumGridMode());
   expect(list().props).toMatchObject(ListDefaults);
@@ -764,7 +774,8 @@ it('provides the grid layout of the albums to complete', () => {
     act(() => SettingsManager.toggleAlbumGridMode());
     expectGridLayout(list(), 2, 40);
     act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
-    expectGridLayout(list(), 1, 40);
+    // Sorted by publication date: the date takes a detail line
+    expectGridLayout(list(), 2, 40);
   } finally {
     act(() => SettingsManager.toggleAlbumGridMode());
     act(() => toComplete.unmount());
@@ -781,7 +792,8 @@ it('provides the grid layout of the wishlist', () => {
     // The wishlist uses the FlatList default for initialNumToRender
     expect(list().props.initialNumToRender).toBeUndefined();
     act(() => SettingsManager.toggleAlbumGridMode());
-    expectGridLayout(list(), 1, 40);
+    // Sorted by date of addition: the date takes a detail line
+    expectGridLayout(list(), 2, 40);
   } finally {
     act(() => SettingsManager.toggleAlbumGridMode());
     act(() => wishlist.unmount());

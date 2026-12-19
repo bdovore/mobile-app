@@ -47,7 +47,11 @@ import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {useListSort} from '../hooks/useListSort';
-import {sortAlbums} from '../api/AlbumSort';
+import {
+  getAlbumSortInfo,
+  showsAlbumSortValue,
+  sortAlbums,
+} from '../api/AlbumSort';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
@@ -124,10 +128,11 @@ function WishlistScreen({route, navigation}) {
           navigation={navigation}
           item={Helpers.toDict(item)}
           index={index}
+          sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
           refreshCallback={refreshData}
         />
       ),
-    [navigation, refreshData],
+    [navigation, refreshData, albumSort.sortMode],
   );
 
   const renderGridItem = useCallback(
@@ -137,13 +142,17 @@ function WishlistScreen({route, navigation}) {
           navigation={navigation}
           item={Helpers.toDict(item)}
           width={itemWidth}
+          sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
           refreshCallback={refreshData}
         />
       ),
-    [navigation, itemWidth, refreshData],
+    [navigation, itemWidth, refreshData, albumSort.sortMode],
   );
 
-  const gridDetails = albumGridDetailCount(false);
+  // The value of the sort criterion takes a detail line
+  const gridDetails = albumGridDetailCount(
+    showsAlbumSortValue(albumSort.sortMode),
+  );
   const gridItemLayout = useMemo(
     () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
     [getGridItemLayout, gridDetails],

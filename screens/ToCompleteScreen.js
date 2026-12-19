@@ -58,7 +58,11 @@ import {SerieItem} from '../components/SerieItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useListSort} from '../hooks/useListSort';
-import {sortAlbums} from '../api/AlbumSort';
+import {
+  getAlbumSortInfo,
+  showsAlbumSortValue,
+  sortAlbums,
+} from '../api/AlbumSort';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -408,6 +412,7 @@ function ToCompleteScreen({route, navigation}) {
                 item={Helpers.toDict(item)}
                 width={itemWidth}
                 showExclude={true}
+                sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
               />
             ) : (
               <AlbumItem
@@ -415,17 +420,28 @@ function ToCompleteScreen({route, navigation}) {
                 item={Helpers.toDict(item)}
                 index={index}
                 showExclude={true}
+                sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
               />
             );
         }
       }
       return null;
     },
-    [collectionType, gridMode, itemWidth, navigation, getSerieSortInfo],
+    [
+      collectionType,
+      gridMode,
+      itemWidth,
+      navigation,
+      getSerieSortInfo,
+      albumSort.sortMode,
+    ],
   );
 
+  // The value of the album sort criterion takes a detail line
   const gridDetails =
-    collectionType === 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+    collectionType === 0
+      ? serieGridDetailCount()
+      : albumGridDetailCount(showsAlbumSortValue(albumSort.sortMode));
   const gridItemLayout = useMemo(
     () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
     [getGridItemLayout, gridDetails],

@@ -352,6 +352,25 @@ describe('every sort mode', () => {
       renderWishlist();
       expectSorted(mode);
     });
+
+    it('displays the date used by the sort on the albums', () => {
+      renderWishlist();
+      const sortInfo = () =>
+        tree.root
+          .findByType(FlatList)
+          .props.renderItem({item: items[0], index: 0}).props.sortInfo;
+      // By date of addition by default
+      expect(sortInfo()).toEqual(
+        expect.objectContaining({label: '01/02/2026'}),
+      );
+      selectSort('parution');
+      expect(sortInfo()).toEqual(
+        expect.objectContaining({label: '2010', isPublicationDate: true}),
+      );
+      // The title is already displayed
+      selectSort('titre');
+      expect(sortInfo()).toBeNull();
+    });
   });
 
   describe('Actualité', () => {

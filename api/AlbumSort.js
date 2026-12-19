@@ -33,6 +33,10 @@ import * as Helpers from './Helpers';
 // arrow for the natural order, an up arrow when reversed) and its sort
 // function, which returns a sorted copy of the albums.
 //
+// The modes whose criterion is not always visible on the albums (the dates)
+// give it with 'value', displayed with the icon of the mode (see
+// getAlbumSortInfo).
+//
 // The sort menus of the albums and of the series (see SerieSortModes) list
 // their modes in the same order: title, series, authors, publisher, missing
 // albums, dates (addition, purchase, publication), ratings, popularity.
@@ -46,6 +50,12 @@ const bestRatedFirstOrders = [
   {label: "Les mieux notés d'abord", icon: 'sort-numeric-ascending'},
   {label: "Les moins bien notés d'abord", icon: 'sort-numeric-descending'},
 ];
+
+// 'YYYY-MM-DD[ HH:MM:SS]' date as displayed ('' if none)
+const dateValue = date =>
+  typeof date === 'string' && date.length >= 10
+    ? Helpers.dateToString(date)
+    : '';
 
 export const AlbumSortModes = {
   serie: {
@@ -88,6 +98,7 @@ export const AlbumSortModes = {
     orders: recentFirstOrders,
     sort: (albums, reversed) =>
       Helpers.sliceSortByDate(albums, 'DATE_AJOUT', reversed),
+    value: album => dateValue(album.DATE_AJOUT),
   },
   achat: {
     label: "Tri par date d'achat",
@@ -95,6 +106,7 @@ export const AlbumSortModes = {
     orders: recentFirstOrders,
     sort: (albums, reversed) =>
       Helpers.sliceSortByDate(albums, 'DATE_ACHAT', reversed),
+    value: album => dateValue(album.DATE_ACHAT),
   },
   parution: {
     label: 'Tri par date de parution',
@@ -106,6 +118,9 @@ export const AlbumSortModes = {
         ['DTE_PARUTION', 'DATE_PARUTION_EDITION'],
         reversed,
       ),
+    // Same dates as the sort (the unknown day or month is not displayed)
+    value: album => Helpers.getDateParutionAlbum(album),
+    isPublicationDate: true,
   },
   // Order of the server (ex: trends)
   popularite: {
@@ -124,4 +139,24 @@ export const AlbumSortModes = {
 export function sortAlbums(albums, mode, reversed = false) {
   const sortMode = AlbumSortModes[mode];
   return albums && sortMode ? sortMode.sort(albums, reversed) : albums;
+}
+
+// Whether the albums display the value of the sort criterion of this mode
+export function showsAlbumSortValue(mode) {
+  return !!AlbumSortModes[mode]?.value;
+}
+
+// Value of the sort criterion displayed on an album, with the icon of the
+// mode: {icon, label, isPublicationDate} ('' label if the album has no value),
+// or null if the mode does not display its value
+export function getAlbumSortInfo(mode, album) {
+  const sortMode = AlbumSortModes[mode];
+  if (!sortMode?.value || !album) {
+    return null;
+  }
+  return {
+    icon: sortMode.icon,
+    label: sortMode.value(album) || '',
+    isPublicationDate: !!sortMode.isPublicationDate,
+  };
 }

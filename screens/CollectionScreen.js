@@ -61,7 +61,11 @@ import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useListSort} from '../hooks/useListSort';
 import {useSavedListState} from '../hooks/useSavedListState';
-import {sortAlbums} from '../api/AlbumSort';
+import {
+  getAlbumSortInfo,
+  showsAlbumSortValue,
+  sortAlbums,
+} from '../api/AlbumSort';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
@@ -546,6 +550,7 @@ function CollectionScreen({route, navigation}) {
                 item={Helpers.toDict(item)}
                 index={index}
                 collectionMode={true}
+                sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
                 refreshCallback={toggle}
               />
             );
@@ -553,7 +558,7 @@ function CollectionScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType, navigation, toggle, getSerieSortInfo],
+    [collectionType, navigation, toggle, getSerieSortInfo, albumSort.sortMode],
   );
 
   const renderGridItem = useCallback(
@@ -575,15 +580,26 @@ function CollectionScreen({route, navigation}) {
           {...props}
           width={itemWidth}
           showMarkers={false}
+          sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
           refreshCallback={toggle}
         />
       );
     },
-    [collectionType, navigation, itemWidth, toggle, getSerieSortInfo],
+    [
+      collectionType,
+      navigation,
+      itemWidth,
+      toggle,
+      getSerieSortInfo,
+      albumSort.sortMode,
+    ],
   );
 
+  // The value of the album sort criterion takes a detail line
   const gridDetails =
-    collectionType === 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+    collectionType === 0
+      ? serieGridDetailCount()
+      : albumGridDetailCount(showsAlbumSortValue(albumSort.sortMode));
   const gridItemLayout = useMemo(
     () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
     [getGridItemLayout, gridDetails],
