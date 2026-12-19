@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark mode: dark framework Material theme for the calendar (see values/styles.xml) -->
+    <style name="DatePickerDialogBase" parent="android:Theme.Material.Dialog.Alert">
+        <!-- Selected day: white on the red disc (black by default in the dark theme) -->
+        <item name="android:textColorPrimaryInverse">#FFFFFF</item>
+    </style>
+</resources>
