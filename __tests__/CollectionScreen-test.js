@@ -116,6 +116,7 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.autoSync = false;
   global.listSorts = null; // no saved sort
+  global.listFilters = null; // no saved filter
   global.albumGridMode = false;
   global.albumGridSize = 'medium';
   albums = [
@@ -1087,4 +1088,49 @@ it('computes the values of the serie sort once while searching', () => {
   // The collection may have changed in another screen
   act(() => focus());
   expect(Helpers.getSerieSortValues).toHaveBeenCalled();
+});
+
+it('restores the series and album filters at the next display', () => {
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  act(() => sheet('Filtrer les séries').props.onSelect('2'));
+  act(() => sheet('Filtrer les albums').props.onSelect('1'));
+  expect(JSON.parse(global.listFilters)).toEqual({
+    'collection.series': '2',
+    'collection.albums': '1',
+  });
+
+  // The screen is displayed again (e.g. at the next launch)
+  act(() => screen.unmount());
+  act(() => {
+    screen = renderer.create(
+      <CollectionScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  expect(sheet('Filtrer les séries').props.selectedKey).toBe('2');
+  expect(sheet('Filtrer les albums').props.selectedKey).toBe('1');
+  showAlbums();
+  expect(data()).toEqual([albums[0]]); // not read
+});
+
+it('ignores a saved filter that no longer exists', () => {
+  global.listFilters = JSON.stringify({'collection.albums': '42'});
+  act(() => screen.unmount());
+  act(() => {
+    screen = renderer.create(
+      <CollectionScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const sheet = screen.root
+    .findAllByType('OptionSheet')
+    .find(sh => sh.props.title === 'Filtrer les albums');
+  expect(sheet.props.selectedKey).toBe(0);
 });

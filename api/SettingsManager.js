@@ -44,6 +44,7 @@ let globs = [
   ['hideSponsoredLinks', false],
   ['imageOnWifi', false],
   ['lastSyncDate', null],
+  ['listFilters', null],
   ['listSorts', null],
   ['localTimestamp', null],
   ['login', null],
@@ -122,33 +123,29 @@ class CSettingsManager {
     this.notifyGridMode();
   }
 
-  // Sort chosen for each list (see useListSort): {mode, reversed} by list key,
-  // saved as JSON. null if none saved or unreadable.
-  getListSort(key) {
+  // Settings of the lists (see useSavedListState), saved as JSON in the
+  // global 'store' (e.g. 'listSorts', 'listFilters'), by list key
+  readListSettings(store) {
     try {
-      const sorts =
-        typeof global.listSorts === 'string'
-          ? JSON.parse(global.listSorts)
-          : global.listSorts;
-      const sort = sorts?.[key];
-      return sort && sort.mode !== undefined
-        ? {mode: sort.mode, reversed: !!sort.reversed}
-        : null;
+      const settings =
+        typeof global[store] === 'string'
+          ? JSON.parse(global[store])
+          : global[store];
+      return settings && typeof settings === 'object' ? settings : {};
     } catch (error) {
-      return null;
+      return {};
     }
   }
 
-  setListSort(key, mode, reversed) {
-    let sorts = {};
-    try {
-      sorts =
-        (typeof global.listSorts === 'string'
-          ? JSON.parse(global.listSorts)
-          : global.listSorts) ?? {};
-    } catch (error) {}
-    sorts[key] = {mode, reversed: !!reversed};
-    Helpers.setAndSaveGlobal('listSorts', JSON.stringify(sorts));
+  // Saved value of a list (undefined if none)
+  getListSetting(store, key) {
+    return this.readListSettings(store)[key];
+  }
+
+  setListSetting(store, key, value) {
+    const settings = this.readListSettings(store);
+    settings[key] = value;
+    Helpers.setAndSaveGlobal(store, JSON.stringify(settings));
   }
 
   // Grid cover size: the number of columns is derived from the available width,

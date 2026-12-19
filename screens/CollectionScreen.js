@@ -60,6 +60,7 @@ import {OptionSheet} from '../components/MenuSheet';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useListSort} from '../hooks/useListSort';
+import {useSavedListState} from '../hooks/useSavedListState';
 import {sortAlbums} from '../api/AlbumSort';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
@@ -99,6 +100,9 @@ const filterModes = {
   3: {label: 'Numériques', icon: 'devices'},
 };
 
+// The menu gives the filter modes as strings
+const isSameFilter = (mode1, mode2) => String(mode1) === String(mode2);
+
 const filterModesAlbumsSearch = {
   0: 'Rechercher dans mes{0}...',
   1: 'Rechercher dans mes{0} non lus...',
@@ -137,12 +141,26 @@ function CollectionScreen({route, navigation}) {
   const [errortext, setErrortext] = useState('');
   const [filteredAlbums, setFilteredAlbums] = useState(null);
   const [filteredSeries, setFilteredSeries] = useState(null);
-  const [filterMode, setFilterMode] = useState(0);
+  // Filters of the albums and of the series (see filterModes and
+  // serieFilterModes), restored at the next launch
+  const [filterMode, changeFilterMode] = useSavedListState(
+    'listFilters',
+    'collection.albums',
+    0,
+    {isValid: mode => mode in filterModes, isSame: isSameFilter},
+  );
+  const setFilterMode = mode => changeFilterMode(() => mode);
   const [keywords, setKeywords] = useState('');
   const [loading, setLoading] = useState(false);
   const [progressRate, setProgressRate] = useState(0);
   const [scrollPos, setScrollPos] = useState([40, 40]);
-  const [serieFilterMode, setSerieFilterMode] = useState(0);
+  const [serieFilterMode, changeSerieFilterMode] = useSavedListState(
+    'listFilters',
+    'collection.series',
+    0,
+    {isValid: mode => mode in serieFilterModes, isSame: isSameFilter},
+  );
+  const setSerieFilterMode = mode => changeSerieFilterMode(() => mode);
   const [showFilterChooser, setShowFilterChooser] = useState(false);
   const [showSerieFilterChooser, setShowSerieFilterChooser] = useState(false);
   const [serieSortValues, setSerieSortValues] = useState(null); // ID_SERIE => value of the sort criterion

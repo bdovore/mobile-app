@@ -26,9 +26,13 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import {useEffect, useRef, useState} from 'react';
+import {useState} from 'react';
 
-import SettingsManager from '../api/SettingsManager';
+import {useSavedListState} from './useSavedListState';
+
+const isSameSort = (sort1, sort2) =>
+  String(sort1.mode) === String(sort2.mode) &&
+  !!sort1.reversed === !!sort2.reversed;
 
 // Sort state of a list (albums: see AlbumSortModes, series: see
 // SerieSortModes): sort mode, reversed order, and visibility of the sort menu.
@@ -37,73 +41,26 @@ import SettingsManager from '../api/SettingsManager';
 // 'onChange' is called after each change (e.g. to go back to the top of the
 // list). 'isDefault' tells whether the default sort is applied.
 export function useListSort(key, modes, defaultMode, onChange = null) {
-  const savedSort = () => {
-    const saved = SettingsManager.getListSort(key);
-    return saved && modes.some(mode => String(mode) === String(saved.mode))
-      ? saved
-      : null;
-  };
-  const [sort, setSort] = useState(
-    () => savedSort() ?? {mode: defaultMode, reversed: false},
+  const [sort, changeSort] = useSavedListState(
+    'listSorts',
+    key,
+    {mode: defaultMode, reversed: false},
+    {
+      isValid: saved =>
+        typeof saved === 'object' &&
+        modes.some(mode => String(mode) === String(saved.mode)),
+      isSame: isSameSort,
+      onChange,
+    },
   );
   const [showSortSheet, setShowSortSheet] = useState(false);
-  const changedByUser = useRef(false);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  // The saved settings may be loaded after the list is displayed
-  useEffect(() => {
-    let mounted = true;
-    SettingsManager.whenLoaded().then(() => {
-      const saved = savedSort();
-      if (mounted && saved && !changedByUser.current) {
-        setSort(current =>
-          String(current.mode) === String(saved.mode) &&
-          current.reversed === saved.reversed
-            ? current
-            : saved,
-        );
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  const change = update => {
-    changedByUser.current = true;
-    setSort(current => {
-      const next = {...current, ...update};
-      if (
-        String(next.mode) === String(current.mode) &&
-        next.reversed === current.reversed
-      ) {
-        return current;
-      }
-      return next;
-    });
-  };
-
-  // Saved at each change (not at the first display), then the list is told
-  const isFirstSort = useRef(true);
-  useEffect(() => {
-    if (isFirstSort.current) {
-      isFirstSort.current = false;
-      return;
-    }
-    if (changedByUser.current) {
-      SettingsManager.setListSort(key, sort.mode, sort.reversed);
-    }
-    onChangeRef.current?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort]);
 
   return {
     sortMode: sort.mode,
-    setSortMode: mode => change({mode}),
-    reversed: sort.reversed,
-    setReversed: reversed => change({reversed: !!reversed}),
+    setSortMode: mode => changeSort(current => ({...current, mode})),
+    reversed: !!sort.reversed,
+    setReversed: reversed =>
+      changeSort(current => ({...current, reversed: !!reversed})),
     showSortSheet,
     setShowSortSheet,
     isDefault: String(sort.mode) === String(defaultMode) && !sort.reversed,
