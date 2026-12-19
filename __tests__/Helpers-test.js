@@ -398,3 +398,13 @@ describe('series to complete sort', () => {
     expect(Helpers.getSerieSortLabel(values, series[0], 5)).toBe('');
   });
 });
+
+describe('current date', () => {
+  it('is given in local time, like the dates of the server', () => {
+    const spy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(new Date(2026, 0, 2, 0, 30, 5).getTime());
+    expect(Helpers.getNowDateString()).toBe('2026-01-02 00:30:05');
+    spy.mockRestore();
+  });
+});
