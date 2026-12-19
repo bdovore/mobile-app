@@ -26,13 +26,87 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React from 'react';
-import {Text, View} from 'react-native';
-import {Rating} from 'react-native-elements';
+import React, {useRef} from 'react';
+import {StyleSheet, Text, View} from 'react-native';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import Icons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import {CommonStyles} from '../styles/CommonStyles';
 import * as Helpers from '../api/Helpers';
 import Star from './Star';
+
+const STAR_COUNT = 5;
+const EDIT_STAR_COLOR = '#f1c40f';
+
+// Note (from 0.5 to 5, by half star) under the finger at the given position
+export function noteAtPosition(x, width) {
+  if (!(width > 0)) {
+    return 0.5;
+  }
+  const halfStars = Math.ceil((x / width) * STAR_COUNT * 2);
+  return Math.min(STAR_COUNT, Math.max(0.5, halfStars / 2));
+}
+
+// Stars to give a note by half star, by tapping or sliding the finger: the
+// note is updated while sliding. Drawn with the same icons as the view only
+// stars.
+function StarRatingInput({note, onChange, imageSize}) {
+  const width = useRef(0);
+  const current = useRef(note);
+  current.current = note;
+
+  const update = x => {
+    const value = noteAtPosition(x, width.current);
+    if (value !== current.current) {
+      current.current = value;
+      ReactNativeHapticFeedback.trigger('selection', {
+        enableVibrateFallback: false,
+      });
+      onChange?.(value);
+    }
+  };
+  const step = delta =>
+    onChange?.(Math.min(STAR_COUNT, Math.max(0.5, current.current + delta)));
+
+  return (
+    <View
+      style={styles.row}
+      onLayout={event => (width.current = event.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      // The sheet must not take the slide over (it closes on a right swipe)
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={event => update(event.nativeEvent.locationX)}
+      onResponderMove={event => update(event.nativeEvent.locationX)}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Note"
+      accessibilityValue={{text: note + ' étoiles sur 5'}}
+      accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
+      onAccessibilityAction={event =>
+        step(event.nativeEvent.actionName === 'increment' ? 0.5 : -0.5)
+      }>
+      {/* The positions are relative to the row only if the stars do not
+          receive the touches */}
+      <View style={styles.row} pointerEvents="none">
+        {Array.from({length: STAR_COUNT}, (_, i) => (
+          <Icons
+            key={i}
+            name={
+              note >= i + 1
+                ? 'star'
+                : note >= i + 0.5
+                ? 'star-half-full'
+                : 'star-outline'
+            }
+            size={imageSize * 1.25}
+            color={EDIT_STAR_COLOR}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export function RatingStars({
   note,
@@ -42,7 +116,6 @@ export function RatingStars({
   style,
   showRate,
   starColor = CommonStyles.ratingStarColor.color,
-  tintColor,
   imageSize = 20,
 }) {
   // Note: in view only mode we use the simple & fast Star component.
@@ -51,24 +124,17 @@ export function RatingStars({
     <View style={[{alignItems: 'baseline'}, style]}>
       {editable ? (
         <View style={{flexDirection: 'column'}}>
-          <View style={{flexDirection: 'row'}}>
-            <Rating
-              fractions={1}
-              jumpValue={0.5}
-              minValue={0.5}
-              ratingCount={5}
+          <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <StarRatingInput
+              note={note}
+              onChange={callback}
               imageSize={imageSize}
-              startingValue={note}
-              //tintColor={global.isDarkMode ? DarkTheme.colors.card : DefaultTheme.colors.card}
-              {...(tintColor ? {tintColor} : {})}
-              readonly={editable ? false : true}
-              onFinishRating={callback ? callback : rate => {}}
             />
             {showRate && (
               <Text
                 style={[
                   CommonStyles.defaultText,
-                  {marginLeft: 10, marginTop: 1},
+                  {marginLeft: 10, minWidth: 28},
                 ]}>
                 {Number.parseFloat(note).toFixed(1)}
               </Text>
@@ -116,3 +182,9 @@ export function RatingStars({
     </View>
   ) : null;
 }
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+  },
+});

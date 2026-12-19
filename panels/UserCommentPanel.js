@@ -193,7 +193,6 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
             editable={true}
             callback={setRate}
             showRate
-            tintColor={theme.card}
             imageSize={28}
           />
         </View>

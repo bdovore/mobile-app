@@ -4,7 +4,8 @@ import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 
-jest.mock('react-native-elements', () => ({Rating: 'Rating'}));
+jest.mock('react-native-haptic-feedback', () => ({trigger: jest.fn()}));
+jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icons');
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../components/Star', () => 'Star');
 jest.mock('../components/MenuSheet', () => ({
@@ -26,7 +27,7 @@ jest.mock('../api/CollectionManager', () => ({
 
 const APIManager = require('../api/APIManager');
 const CollectionManager = require('../api/CollectionManager');
-const {RatingStars} = require('../components/RatingStars');
+const {RatingStars, noteAtPosition} = require('../components/RatingStars');
 const UserCommentPanel = require('../panels/UserCommentPanel').default;
 
 const album = {ID_TOME: 1, ID_SERIE: 2, NUM_TOME: 1, TITRE_TOME: 'Album'};
@@ -45,12 +46,57 @@ beforeEach(() => {
 });
 
 describe('RatingStars', () => {
+  // The row of stars that follows the finger (150 pixels wide)
+  const starsRow = tree => {
+    const row = tree.root.find(node => node.props.onResponderMove);
+    act(() => row.props.onLayout({nativeEvent: {layout: {width: 150}}}));
+    return row;
+  };
+  const touch = (row, handler, x) =>
+    act(() => row.props[handler]({nativeEvent: {locationX: x}}));
+  const stars = tree =>
+    tree.root.findAllByType('Icons').map(icon => icon.props.name);
+
+  it('gives a note by half star, from a half star to 5 stars', () => {
+    expect(noteAtPosition(0, 150)).toBe(0.5);
+    expect(noteAtPosition(10, 150)).toBe(0.5);
+    expect(noteAtPosition(16, 150)).toBe(1);
+    expect(noteAtPosition(100, 150)).toBe(3.5);
+    expect(noteAtPosition(150, 150)).toBe(5);
+    expect(noteAtPosition(400, 150)).toBe(5);
+    expect(noteAtPosition(-20, 150)).toBe(0.5);
+  });
+
   it('shows the stars to give a note even without note', () => {
     const tree = render(<RatingStars note={0} editable callback={jest.fn()} />);
-    const rating = tree.root.findByType('Rating');
-    // Half stars, at least one half star (a note of 0 removes the rating)
-    expect(rating.props.jumpValue).toBe(0.5);
-    expect(rating.props.minValue).toBe(0.5);
+    expect(stars(tree)).toEqual(Array(5).fill('star-outline'));
+  });
+
+  it('updates the note while the finger slides, not only at the release', () => {
+    const callback = jest.fn();
+    const tree = render(
+      <RatingStars note={2.5} editable callback={callback} />,
+    );
+    const row = starsRow(tree);
+    // Not taken over by the sheet (which closes on a right swipe)
+    expect(row.props.onResponderTerminationRequest()).toBe(false);
+
+    touch(row, 'onResponderGrant', 40);
+    touch(row, 'onResponderMove', 70);
+    touch(row, 'onResponderMove', 71); // Same half star: no new note
+    touch(row, 'onResponderMove', 100);
+    expect(callback.mock.calls.map(call => call[0])).toEqual([1.5, 2.5, 3.5]);
+
+    act(() =>
+      tree.update(<RatingStars note={3.5} editable callback={callback} />),
+    );
+    expect(stars(tree)).toEqual([
+      'star',
+      'star',
+      'star',
+      'star-half-full',
+      'star-outline',
+    ]);
   });
 
   it('shows nothing in view only mode without note', () => {
@@ -75,7 +121,7 @@ describe('UserCommentPanel', () => {
       />,
     );
   const setRate = (tree, rate) =>
-    act(() => tree.root.findByType('Rating').props.onFinishRating(rate));
+    act(() => tree.root.findByType(RatingStars).props.callback(rate));
   const save = tree =>
     act(() =>
       tree.root
