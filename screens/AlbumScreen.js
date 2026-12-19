@@ -33,13 +33,13 @@ import {
   Image,
   Linking,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 import DateTimePicker, {
   DateTimePickerAndroid,
 } from '@react-native-community/datetimepicker';
@@ -571,7 +571,12 @@ function AlbumScreen({route, navigation}) {
 
   return (
     <View style={CommonStyles.screenStyle}>
-      <ScrollView style={{margin: 0}}>
+      {/* Scrolls the focused field (price, loan...) above the virtual keyboard,
+          also on Android 15+ where the window is no longer resized for it */}
+      <KeyboardAwareScrollView
+        style={{margin: 0}}
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled">
         {/* Header: cover over a blurred copy of itself, title, ratings and comment actions */}
         <View style={styles.hero}>
           {canShowCoverBackground ? (
@@ -1074,7 +1079,7 @@ function AlbumScreen({route, navigation}) {
           selectedKey={editionIndex}
           onSelect={onChooseEdition}
         />
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Comments */}
       <CommentsPanel
