@@ -687,6 +687,38 @@ export async function fetchSponsors(callback, params = {}) {
     });
 }
 
+// Timestamps of the changes of the collection made by the app
+const ownTimestamps = new Set();
+
+// After a change of the collection made by the app, the local collection is
+// still in sync with the server only if nothing changed it elsewhere (website,
+// other device) since the last sync: the server timestamp before the change
+// (previous_timestamp) must then be the local one, or the one of another
+// change made by the app. Otherwise the local timestamp is kept, so that the
+// collection is synchronized again.
+function onCollectionUpdated({timestamp, previous_timestamp: previous}) {
+  if (previous === undefined) {
+    // Servers before 2027 do not give it
+    AuthManager.saveCollectionTimestamp(timestamp);
+    Helpers.saveTimestamp();
+    return;
+  }
+  const wasInSync = global.localTimestamp == global.serverTimestamp;
+  const changedElsewhere =
+    previous != global.localTimestamp && !ownTimestamps.has(previous);
+  ownTimestamps.add(timestamp);
+  // Answers may arrive in any order: the server timestamp is the latest one
+  if (!global.serverTimestamp || timestamp > global.serverTimestamp) {
+    AuthManager.saveCollectionTimestamp(timestamp);
+  }
+  if (changedElsewhere) {
+    console.debug('Collection changed elsewhere since the last sync');
+    AuthManager.notifyCollectionChange(timestamp);
+  } else if (wasInSync) {
+    Helpers.saveTimestamp();
+  }
+}
+
 export async function updateCollection(func, callback, params = {}) {
   checkForToken();
   const url = concatParamsToURL(
@@ -699,8 +731,7 @@ export async function updateCollection(func, callback, params = {}) {
     .then(resp => resp.json())
     .then(response => {
       if (response.error == '') {
-        AuthManager.saveCollectionTimestamp(response.timestamp);
-        Helpers.saveTimestamp();
+        onCollectionUpdated(response);
       }
       // Some functions also return the albums they changed (e.g. wishlistSerie)
       callback(

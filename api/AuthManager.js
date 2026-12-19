@@ -297,6 +297,16 @@ export function addCollectionChangeListener(listener) {
   return () => collectionChangeListeners.delete(listener);
 }
 
+export function notifyCollectionChange(timestamp) {
+  collectionChangeListeners.forEach(listener => {
+    try {
+      listener(timestamp);
+    } catch (error) {
+      console.debug(error);
+    }
+  });
+}
+
 // The profile also gives the current server collection timestamp (servers
 // from December 2026): a change made from the website is then seen without
 // a new login.
@@ -323,13 +333,7 @@ export async function refreshProfile() {
     ...(timestamp ? {collection_timestamp: timestamp} : {}),
   });
   if (changed) {
-    collectionChangeListeners.forEach(listener => {
-      try {
-        listener(timestamp);
-      } catch (error) {
-        console.debug(error);
-      }
-    });
+    notifyCollectionChange(timestamp);
   }
   return user;
 }
