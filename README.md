@@ -2,7 +2,7 @@
 
 ![BDovore](assets/logo_v2.png)
 
-Coded by Joachim Pouderoux and Thomas Cohu, 2021-2025.
+Coded by Joachim Pouderoux and Thomas Cohu, 2021-2026.
 
 License: BSD-3-Clause License.
 
