@@ -63,6 +63,7 @@ import {OfflineBanner} from '../components/OfflineBanner';
 import {Icon} from '../components/Icon';
 import {SerieItem} from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
+import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
@@ -216,6 +217,12 @@ function CollectionScreen({route, navigation}) {
       );
     }
   };
+
+  // The server collection changed outside the app (e.g. from the website)
+  useEffect(
+    () => AuthManager.addCollectionChangeListener(() => refreshLatest()),
+    [refreshLatest],
+  );
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed

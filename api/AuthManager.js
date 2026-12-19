@@ -288,18 +288,76 @@ export async function saveCollectionTimestamp(timestamp) {
   }
 }
 
+// Listeners told when the server collection changed outside the app (e.g. an
+// album added from the website)
+const collectionChangeListeners = new Set();
+
+export function addCollectionChangeListener(listener) {
+  collectionChangeListeners.add(listener);
+  return () => collectionChangeListeners.delete(listener);
+}
+
+// The profile also gives the current server collection timestamp (servers
+// from December 2026): a change made from the website is then seen without
+// a new login.
 export async function refreshProfile() {
   const token = getToken();
   const started = generation;
-  const user = await request('/apicompte/me', {
-    method: 'GET',
-    authenticated: true,
-  });
+  const {collection_timestamp: timestamp, ...user} = await request(
+    '/apicompte/me',
+    {
+      method: 'GET',
+      authenticated: true,
+    },
+  );
   if (token !== getToken() || started !== generation) {
     throw new AccountError('La session a changé.', 'session_changed');
   }
-  await persist({...session, user});
+  const changed = !!timestamp && timestamp !== global.serverTimestamp;
+  if (changed) {
+    global.serverTimestamp = timestamp;
+  }
+  await persist({
+    ...session,
+    user,
+    ...(timestamp ? {collection_timestamp: timestamp} : {}),
+  });
+  if (changed) {
+    collectionChangeListeners.forEach(listener => {
+      try {
+        listener(timestamp);
+      } catch (error) {
+        console.debug(error);
+      }
+    });
+  }
   return user;
+}
+
+// Minimum delay between two automatic checks of the server collection
+export const CollectionCheckDelay = 30000;
+let lastCollectionCheck = null;
+
+// Checks whether the collection changed on the server (at startup and when
+// the app comes back to the foreground). Never throws: the screens handle
+// the session and connection errors themselves.
+export async function checkServerCollection() {
+  if (!hasSession() || global.forceOffline || global.isConnected === false) {
+    return;
+  }
+  const now = Date.now();
+  if (
+    lastCollectionCheck !== null &&
+    now - lastCollectionCheck < CollectionCheckDelay
+  ) {
+    return;
+  }
+  lastCollectionCheck = now;
+  try {
+    await refreshProfile();
+  } catch (error) {
+    console.debug(error);
+  }
 }
 
 export async function updateProfile(body) {
