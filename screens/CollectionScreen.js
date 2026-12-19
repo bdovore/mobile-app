@@ -59,7 +59,7 @@ import {IconButton} from '../components/IconButton';
 import {OptionSheet} from '../components/MenuSheet';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
-import {useAlbumSort} from '../hooks/useAlbumSort';
+import {useListSort} from '../hooks/useListSort';
 import {sortAlbums} from '../api/AlbumSort';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
@@ -145,13 +145,25 @@ function CollectionScreen({route, navigation}) {
   const [serieFilterMode, setSerieFilterMode] = useState(0);
   const [showFilterChooser, setShowFilterChooser] = useState(false);
   const [showSerieFilterChooser, setShowSerieFilterChooser] = useState(false);
-  const [showSerieSortChooser, setShowSerieSortChooser] = useState(false);
-  const [serieSortMode, setSerieSortMode] = useState(defaultSerieSortMode); // see serieSortModes
-  const [serieSortReversed, setSerieSortReversed] = useState(false); // kept when the criterion changes
   const [serieSortValues, setSerieSortValues] = useState(null); // ID_SERIE => value of the sort criterion
-  const albumSort = useAlbumSort(defaultAlbumSortMode);
   const [toggleElement, setToggleElement] = useState(0);
   const flatList = useRef();
+  // A new sort shows the beginning of the list
+  const scrollToTop = () =>
+    Helpers.safeScrollToOffset(flatList, {offset: 40, animated: false});
+  const albumSort = useListSort(
+    'collection.albums',
+    albumSortModes,
+    defaultAlbumSortMode,
+    scrollToTop,
+  );
+  const serieSort = useListSort(
+    'collection.series',
+    serieSortModes,
+    defaultSerieSortMode,
+    scrollToTop,
+  );
+  const serieSortMode = serieSort.sortMode; // see serieSortModes
   const collectionRequest = useRef(0);
   const stateRefKeywords = useRef();
   stateRefKeywords.current = keywords;
@@ -242,7 +254,7 @@ function CollectionScreen({route, navigation}) {
     albumSort.sortMode,
     albumSort.reversed,
     serieSortMode,
-    serieSortReversed,
+    serieSort.reversed,
     keywords,
     toggleElement,
   ]);
@@ -355,7 +367,7 @@ function CollectionScreen({route, navigation}) {
         series,
         serieSortMode,
         sortValues,
-        serieSortReversed,
+        serieSort.reversed,
       ),
     );
   };
@@ -363,9 +375,6 @@ function CollectionScreen({route, navigation}) {
   const fetchData = () => {
     if (!loading && global.isConnected) {
       setKeywords('');
-      albumSort.reset();
-      setSerieSortMode(defaultSerieSortMode);
-      setSerieSortReversed(false);
       setLoading(true);
       setErrortext('');
       setFilteredSeries(null);
@@ -458,10 +467,6 @@ function CollectionScreen({route, navigation}) {
 
   const onFilterModePress = () => {
     setShowFilterChooser(true);
-  };
-
-  const onSerieSortModePress = () => {
-    setShowSerieSortChooser(true);
   };
 
   const onSearchChanged = searchText => {
@@ -622,10 +627,8 @@ function CollectionScreen({route, navigation}) {
           <>
             <IconButton
               icon="sort"
-              active={
-                serieSortMode != defaultSerieSortMode || serieSortReversed
-              }
-              onPress={onSerieSortModePress}
+              active={!serieSort.isDefault}
+              onPress={() => serieSort.setShowSortSheet(true)}
               accessibilityLabel="Trier les séries"
             />
             <IconButton
@@ -834,15 +837,7 @@ function CollectionScreen({route, navigation}) {
       <AlbumSortSheet modes={albumSortModes} sort={albumSort} />
 
       {/* Serie sort chooser */}
-      <SerieSortSheet
-        modes={serieSortModes}
-        isVisible={showSerieSortChooser}
-        visibleSetter={setShowSerieSortChooser}
-        sortMode={serieSortMode}
-        onSelect={setSerieSortMode}
-        reversed={serieSortReversed}
-        onChangeReversed={setSerieSortReversed}
-      />
+      <SerieSortSheet modes={serieSortModes} sort={serieSort} />
     </View>
   );
 }

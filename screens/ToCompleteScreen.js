@@ -57,7 +57,7 @@ import {
 import {SerieItem} from '../components/SerieItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
-import {useAlbumSort} from '../hooks/useAlbumSort';
+import {useListSort} from '../hooks/useListSort';
 import {sortAlbums} from '../api/AlbumSort';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
@@ -99,10 +99,21 @@ function ToCompleteScreen({route, navigation}) {
   const [loading, setLoading] = useState(false);
   const [progressRate, setProgressRate] = useState(0);
   const [scrollPos, setScrollPos] = useState([0, 0]);
-  const albumSort = useAlbumSort('parution');
-  const [serieSortMode, setSerieSortMode] = useState(defaultSerieSortMode);
-  const [serieSortReversed, setSerieSortReversed] = useState(false); // kept when the criterion changes
-  const [showSerieSortSheet, setShowSerieSortSheet] = useState(false);
+  // A new sort shows the beginning of the list (scrollToTop is defined below)
+  const albumSort = useListSort(
+    'tocomplete.albums',
+    missingSortModes,
+    'parution',
+    () => scrollToTop(),
+  );
+  const serieSort = useListSort(
+    'tocomplete.series',
+    incompleteSortModes,
+    defaultSerieSortMode,
+    () => scrollToTop(),
+  );
+  const serieSortMode = serieSort.sortMode;
+  const serieSortReversed = serieSort.reversed;
   const flatList = useRef();
 
   useEffect(() => {
@@ -472,8 +483,8 @@ function ToCompleteScreen({route, navigation}) {
         {!isConnected ? null : collectionType === 0 ? (
           <IconButton
             icon="sort"
-            active={serieSortMode != defaultSerieSortMode || serieSortReversed}
-            onPress={() => setShowSerieSortSheet(true)}
+            active={!serieSort.isDefault}
+            onPress={() => serieSort.setShowSortSheet(true)}
             accessibilityLabel="Trier les séries"
           />
         ) : (
@@ -591,15 +602,7 @@ function ToCompleteScreen({route, navigation}) {
         />
       )}
       <AlbumSortSheet modes={missingSortModes} sort={albumSort} />
-      <SerieSortSheet
-        modes={incompleteSortModes}
-        isVisible={showSerieSortSheet}
-        visibleSetter={setShowSerieSortSheet}
-        sortMode={serieSortMode}
-        onSelect={setSerieSortMode}
-        reversed={serieSortReversed}
-        onChangeReversed={setSerieSortReversed}
-      />
+      <SerieSortSheet modes={incompleteSortModes} sort={serieSort} />
     </View>
   );
 }

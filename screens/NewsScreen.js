@@ -57,7 +57,7 @@ import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
-import {useAlbumSort} from '../hooks/useAlbumSort';
+import {useListSort} from '../hooks/useListSort';
 import {sortAlbums} from '../api/AlbumSort';
 
 const newsModeMap = {
@@ -110,9 +110,18 @@ function NewsScreen({route, navigation}) {
   const [trendAlbums, setTrendAlbums] = useState([]);
   const [userNewsAlbums, setUserNewsAlbums] = useState([]);
   // Sort of each tab
-  const userNewsSort = useAlbumSort(newsDefaultSortModes[0]);
-  const trendSort = useAlbumSort(newsDefaultSortModes[1]);
-  const forthcomingSort = useAlbumSort(newsDefaultSortModes[2]);
+  // Sort of each tab: a new sort shows the beginning of the list (scrollToTop
+  // is defined below)
+  const useTabSort = tab =>
+    useListSort(
+      'news.' + tab,
+      newsSortModes[tab],
+      newsDefaultSortModes[tab],
+      () => scrollToTop(),
+    );
+  const userNewsSort = useTabSort(0);
+  const trendSort = useTabSort(1);
+  const forthcomingSort = useTabSort(2);
   const currentSort = [userNewsSort, trendSort, forthcomingSort][newsMode];
   const flatList = useRef();
   // Identifies the last request of the genre news: the late answers of a

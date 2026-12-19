@@ -156,12 +156,14 @@ describe.each(Object.keys(expectedOrders))('sort mode %s', mode => {
   it('shows the order of the mode in the sort menu', () => {
     const sheet = SerieSortSheet({
       modes: [Number(mode)],
-      isVisible: true,
-      visibleSetter: jest.fn(),
-      sortMode: Number(mode),
-      onSelect: jest.fn(),
-      reversed: true,
-      onChangeReversed: jest.fn(),
+      sort: {
+        sortMode: Number(mode),
+        setSortMode: jest.fn(),
+        reversed: true,
+        setReversed: jest.fn(),
+        showSortSheet: true,
+        setShowSortSheet: jest.fn(),
+      },
     });
     expect(sheet.props.options).toEqual([
       expect.objectContaining({key: mode, label: SerieSortModes[mode].label}),

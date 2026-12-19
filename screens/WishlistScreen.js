@@ -46,7 +46,7 @@ import {useLatestCallback} from '../hooks/useLatestCallback';
 import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
-import {useAlbumSort} from '../hooks/useAlbumSort';
+import {useListSort} from '../hooks/useListSort';
 import {sortAlbums} from '../api/AlbumSort';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -67,7 +67,10 @@ function WishlistScreen({route, navigation}) {
   } = useAlbumPresentation();
 
   const [collectionGenre, setCollectionGenre] = useState(0);
-  const albumSort = useAlbumSort('ajout');
+  // A new sort shows the beginning of the list (scrollToTop is defined below)
+  const albumSort = useListSort('wishlist', wishSortModes, 'ajout', () =>
+    scrollToTop(),
+  );
   const [filteredData, setFilteredData] = useState(null);
   const [keywords, setKeywords] = useState('');
   const flatList = useRef();

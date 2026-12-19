@@ -32,7 +32,7 @@ import {OptionSheet, ReverseOrderCard} from './MenuSheet';
 import {AlbumSortModes} from '../api/AlbumSort';
 
 // Sort menu of an album list: the given sort modes (see AlbumSortModes), and
-// the reversed order switch. 'sort' is the state given by useAlbumSort.
+// the reversed order switch. 'sort' is the state given by useListSort.
 // 'orders' may replace the orders of some modes (ex: forthcoming albums).
 // The menu stays open when a mode is chosen, to also choose the order.
 export function AlbumSortSheet({modes, sort, orders, title = 'Trier'}) {

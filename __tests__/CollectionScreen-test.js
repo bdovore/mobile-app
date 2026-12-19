@@ -115,6 +115,7 @@ let albums;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.autoSync = false;
+  global.listSorts = null; // no saved sort
   global.albumGridMode = false;
   global.albumGridSize = 'medium';
   albums = [
@@ -876,7 +877,7 @@ describe('every sort mode', () => {
         choose(screen.root, 'Trier les séries', mode, reversed);
         const [items, sortMode, values, sortReversed] =
           lastCallArgs('sliceSortSeries');
-        expect([items, sortMode, sortReversed]).toEqual([
+        expect([items, String(sortMode), sortReversed]).toEqual([
           albums,
           mode,
           reversed,
@@ -972,7 +973,7 @@ describe('every sort mode', () => {
         choose(toComplete.root, 'Trier les séries', mode, reversed);
         const [items, sortMode, values, sortReversed] =
           lastCallArgs('sliceSortSeries');
-        expect([items, sortMode, sortReversed]).toEqual([
+        expect([items, String(sortMode), sortReversed]).toEqual([
           incomplete,
           mode,
           reversed,
@@ -1012,4 +1013,54 @@ it('gives a label and an icon to each series and album filter', () => {
     'Prêtés',
     'Numériques',
   ]);
+});
+
+it('keeps the sorts when the collection is downloaded again', () => {
+  global.isConnected = true;
+  CollectionManager.fetchCollection = jest.fn();
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  act(() => sheet('Trier').props.onSelect('titre'));
+  act(() => sheet('Trier les séries').props.onSelect('2'));
+  act(() =>
+    screen.root.findByType(FlatList).props.refreshControl.props.onRefresh(),
+  );
+  expect(CollectionManager.fetchCollection).toHaveBeenCalled();
+  expect(sheet('Trier').props.selectedKey).toBe('titre');
+  expect(sheet('Trier les séries').props.selectedKey).toBe('2');
+  delete CollectionManager.fetchCollection;
+});
+
+it('shows the beginning of the list after a change of sort', () => {
+  const Helpers = require('../api/Helpers');
+  const sheet = title =>
+    screen.root
+      .findAllByType('OptionSheet')
+      .find(sh => sh.props.title === title);
+  const expectAtTop = () =>
+    expect(Helpers.safeScrollToOffset).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {offset: 40, animated: false},
+    );
+  Helpers.safeScrollToOffset.mockClear();
+  act(() => sheet('Trier les séries').props.onSelect('1'));
+  expectAtTop();
+  Helpers.safeScrollToOffset.mockClear();
+  act(() =>
+    sheet('Trier les séries')
+      .findByType('ReverseOrderCard')
+      .props.onChange(true),
+  );
+  expectAtTop();
+
+  showAlbums();
+  Helpers.safeScrollToOffset.mockClear();
+  act(() => sheet('Trier').props.onSelect('note'));
+  expectAtTop();
+  // Same sort: the list does not move
+  Helpers.safeScrollToOffset.mockClear();
+  act(() => sheet('Trier').props.onSelect('note'));
+  expect(Helpers.safeScrollToOffset).not.toHaveBeenCalled();
 });

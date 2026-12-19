@@ -78,6 +78,7 @@ beforeEach(() => {
   global.isConnected = true;
   global.forceOffline = false;
   global.albumGridMode = false;
+  global.listSorts = null; // no saved sort
   jest.clearAllMocks();
 });
 

@@ -71,31 +71,23 @@ export const SerieSortModes = {
 // Sort menu of a serie list: the given sort modes (keys of SerieSortModes),
 // and the reversed order switch. The menu stays open when a mode is chosen, to
 // also choose the order.
-export function SerieSortSheet({
-  modes,
-  isVisible,
-  visibleSetter,
-  sortMode,
-  onSelect,
-  reversed,
-  onChangeReversed,
-}) {
+export function SerieSortSheet({modes, sort}) {
   return (
     <OptionSheet
-      isVisible={isVisible}
-      visibleSetter={visibleSetter}
+      isVisible={sort.showSortSheet}
+      visibleSetter={sort.setShowSortSheet}
       title="Trier les séries"
       options={modes.map(mode => ({
         key: String(mode),
         label: SerieSortModes[mode].label,
         icon: SerieSortModes[mode].icon,
       }))}
-      selectedKey={sortMode}
-      onSelect={onSelect}>
+      selectedKey={sort.sortMode}
+      onSelect={sort.setSortMode}>
       <ReverseOrderCard
-        orders={(SerieSortModes[sortMode] ?? SerieSortModes[0]).orders}
-        reversed={reversed}
-        onChange={onChangeReversed}
+        orders={(SerieSortModes[sort.sortMode] ?? SerieSortModes[0]).orders}
+        reversed={sort.reversed}
+        onChange={sort.setReversed}
       />
     </OptionSheet>
   );
