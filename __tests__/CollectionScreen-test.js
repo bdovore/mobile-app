@@ -86,6 +86,7 @@ jest.mock('../api/Helpers', () => ({
   SerieSortCriteria: {5: {fromSerie: true}},
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
+  showToast: jest.fn(),
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
   isValid: () => true,
   toDict: item => item,
@@ -1049,6 +1050,23 @@ it('keeps the sorts when the collection is downloaded again', () => {
   expect(CollectionManager.fetchCollection).toHaveBeenCalled();
   expect(sheet('Trier').props.selectedKey).toBe('titre');
   expect(sheet('Trier les séries').props.selectedKey).toBe('2');
+  delete CollectionManager.fetchCollection;
+});
+
+it('reports a failed download of the collection', () => {
+  const Helpers = require('../api/Helpers');
+  global.isConnected = true;
+  CollectionManager.fetchCollection = jest.fn();
+  act(() =>
+    screen.root.findByType(FlatList).props.refreshControl.props.onRefresh(),
+  );
+  const onFetched = CollectionManager.fetchCollection.mock.calls[0][1];
+  act(() => onFetched({items: [], done: true, error: 'Connexion perdue'}, 1));
+  expect(Helpers.showToast).toHaveBeenCalledWith(
+    true,
+    'Erreur lors de la synchronisation de la collection.',
+    'Connexion perdue',
+  );
   delete CollectionManager.fetchCollection;
 });
 

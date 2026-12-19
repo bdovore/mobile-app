@@ -23,6 +23,7 @@ jest.mock('../api/Helpers', () => ({
   sliceSortAlbumsBySerie: jest.fn(items => [...(items ?? [])]),
   safeScrollToOffset: jest.fn(),
   pluralWord: jest.fn(() => ''),
+  showToast: jest.fn(),
 }));
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {progressBarStyle: {color: 'red'}, iconStyle: {color: 'black'}},
