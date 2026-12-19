@@ -550,14 +550,11 @@ export async function fetchUserNews(context, callback, params = {}) {
   });
 }
 
+// The wishlist is fetched page by page like the collection: a single page
+// would truncate it, and the sync would then remove the missing albums.
 export async function fetchWishlist(context, callback, params = {}) {
-  fetchJSONData('Useralbum', context, callback, {
-    ...{
-      mode: 2,
-      page: 1,
-      length: 999,
-      flg_achat: 'O',
-    },
+  fetchCollectionData('Useralbum', context, callback, {
+    flg_achat: 'O',
     ...params,
   });
 }

@@ -179,4 +179,20 @@ describe('multipage fetch', () => {
     expect(requests.length).toBe(1);
     expect(results.map(r => r.done)).toEqual([true]);
   });
+
+  it('fetches every page of a wishlist of more than 1000 albums', async () => {
+    const results = [];
+    APIManager.fetchWishlist(null, result => results.push(result));
+    await flush();
+    expect(requests[0].url).toMatch(/flg_achat=O/);
+
+    respond(1, {nbTotal: '1200', data: items(1, 1000)});
+    await flush();
+    expect(requests.map(r => r.page)).toEqual([1, 2]);
+    respond(2, {data: items(2, 200)});
+    await flush();
+
+    expect(results.map(r => r.done)).toEqual([false, true]);
+    expect(results.reduce((n, r) => n + r.items.length, 0)).toBe(1200);
+  });
 });
