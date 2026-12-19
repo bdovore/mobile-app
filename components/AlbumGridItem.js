@@ -58,6 +58,7 @@ export function AlbumGridItem({
   showOwn = true,
   showMarkers = true,
   dontShowSerieScreen,
+  sortInfo = null,
   refreshCallback,
 }) {
   const theme = getMenuTheme();
@@ -177,6 +178,13 @@ export function AlbumGridItem({
             ) : (
               ' '
             )}
+          </CoverGridDetail>
+        ) : sortInfo ? (
+          // Value of the sort criterion (see getAlbumSortInfo): the line is
+          // always there, so that all the cards have the same height
+          <CoverGridDetail style={{color: theme.accent, fontWeight: '600'}}>
+            <Icon name={sortInfo.icon} size={14} color={theme.accent} />{' '}
+            {sortInfo.label || '–'}
           </CoverGridDetail>
         ) : null}
       </CoverGridItem>

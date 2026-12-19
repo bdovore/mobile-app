@@ -55,6 +55,7 @@ export function AlbumItem({
   showEditionDate = false,
   showExclude,
   showOwn = true,
+  sortInfo = null,
   refreshCallback,
 }) {
   const onPressAlbum = () => openAlbum(navigation, item, dontShowSerieScreen);
@@ -62,12 +63,26 @@ export function AlbumItem({
   const theme = getMenuTheme();
   const {note, isUserNote} = getAlbumNote(item);
 
+  const {date: albumDate, upcoming} = getAlbumEditionDate(item);
+  const showDate = !!albumDate && (upcoming || showEditionDate);
+
+  // Value of the sort criterion (see getAlbumSortInfo), unless the publication
+  // date is already displayed
+  const renderSortInfo = () =>
+    sortInfo?.label && !(sortInfo.isPublicationDate && showDate) ? (
+      <View
+        style={[styles.pill, {backgroundColor: theme.activeBg}]}
+        accessible
+        accessibilityLabel={sortInfo.label}>
+        <Icon name={sortInfo.icon} size={14} color={theme.accent} />
+        <Text style={[styles.pillText, {color: theme.accent}]}>
+          {sortInfo.label}
+        </Text>
+      </View>
+    ) : null;
+
   const renderDate = () => {
-    const {date: albumDate, upcoming} = getAlbumEditionDate(item);
-    if (!albumDate) {
-      return null;
-    }
-    if (!upcoming && !showEditionDate) {
+    if (!showDate) {
       return null;
     }
     return (
@@ -163,7 +178,10 @@ export function AlbumItem({
         </View>
 
         <View style={styles.spacer} />
-        {renderDate()}
+        <View style={styles.bottomPills}>
+          {renderSortInfo()}
+          {renderDate()}
+        </View>
       </View>
       {collectionMode ? null : (
         <AlbumMarkers
@@ -196,6 +214,11 @@ const styles = StyleSheet.create({
   serie: {
     fontSize: 13,
     marginTop: 2,
+  },
+  bottomPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   tags: {
     flexDirection: 'row',

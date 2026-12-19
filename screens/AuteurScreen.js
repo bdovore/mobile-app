@@ -47,7 +47,9 @@ import {
 } from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {OptionSheet} from '../components/MenuSheet';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {AlbumSortModes, sortAlbums} from '../api/AlbumSort';
+import {useListSort} from '../hooks/useListSort';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {SectionHeader, SectionHeaderButton} from '../components/SectionHeader';
 import {CommonStyles} from '../styles/CommonStyles';
@@ -67,22 +69,22 @@ const AuthorJobs = [
   {flag: 'FLG_COLOR', label: 'Coloriste', icon: 'palette-outline'},
 ];
 
+// Sort modes of the albums of the author (see AlbumSortModes), in the order of
+// the menu. By series, the albums are grouped in a section for each series.
+const auteurSortModes = ['titre', 'serie', 'parution'];
+
 function AuteurScreen({route, navigation}) {
   const {gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning} =
     useAlbumPresentation();
 
   const [auteurAlbumsBySeries, setAuteurAlbumsBySeries] = useState([]);
-  const [auteurAlbumsByDate, setAuteurAlbumsByDate] = useState([]);
-  const [displayMode, setDisplayMode] = useState('date');
-  const [descendingDateSort, setDescendingDateSort] = useState(true);
+  const albumSort = useListSort('auteur', auteurSortModes, 'parution');
   const [author] = useState(route.params.author);
   const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
   const [nbAlbums, setNbAlbums] = useState(-1);
   const [nbSeries, setNbSeries] = useState(-1);
   const [nbUserAlbums, setNbUserAlbums] = useState(0);
-  const [showPresentationModePanel, setShowPresentationModePanel] =
-    useState(false);
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
@@ -95,22 +97,9 @@ function AuteurScreen({route, navigation}) {
   const refreshLatest = useLatestCallback(() => refreshDataIfNeeded());
   const scrollToTopLatest = useLatestCallback(() => scrollToTop());
 
-  const setAuthorPresentationMode = mode => {
-    if (mode === 'series') {
-      setDisplayMode('series');
-      return;
-    }
-    setDisplayMode('date');
-    setDescendingDateSort(mode === 'latest');
-  };
-
+  const bySeries = albumSort.sortMode === 'serie';
   const onChangeAuthorPresentationMode = () => {
-    setShowPresentationModePanel(true);
-  };
-
-  const onPresentationModeSelected = mode => {
-    setAuthorPresentationMode(mode);
-    setShowPresentationModePanel(false);
+    albumSort.setShowSortSheet(true);
   };
 
   const scrollToTop = () => {
@@ -119,19 +108,7 @@ function AuteurScreen({route, navigation}) {
       return;
     }
 
-    const sections =
-      displayMode === 'series'
-        ? auteurAlbumsBySeries
-        : [
-            {
-              title: descendingDateSort
-                ? 'Dernières parutions'
-                : 'Premières parutions',
-              id: -1,
-              data: displayedAlbumsByDate,
-            },
-          ];
-
+    // Called after the render: the sections of the current sort are known
     const firstSection = sections.length > 0 ? sections[0] : null;
     const hasItem =
       firstSection &&
@@ -161,7 +138,7 @@ function AuteurScreen({route, navigation}) {
   useEffect(() => {
     const timer = setTimeout(scrollToTopLatest, 0);
     return () => clearTimeout(timer);
-  }, [displayMode, descendingDateSort, scrollToTopLatest]);
+  }, [albumSort.sortMode, albumSort.reversed, scrollToTopLatest]);
 
   const refreshDataIfNeeded = async () => {
     if (nbAlbums < 0) {
@@ -173,7 +150,6 @@ function AuteurScreen({route, navigation}) {
   const fetchData = () => {
     setLoading(true);
     setAuteurAlbumsBySeries([]);
-    setAuteurAlbumsByDate([]);
     setNbSeries(-1);
     setNbAlbums(-1);
     setErrortext('');
@@ -181,28 +157,6 @@ function AuteurScreen({route, navigation}) {
       Helpers.showToast(false, 'Téléchargement de la fiche auteur...');
     }
     APIManager.fetchAlbum(onAuteurAlbumsFetched, {id_auteur: author.ID_AUTEUR});
-  };
-
-  const publicationDateToTimestamp = album => {
-    const publicationDate = Helpers.getDateParutionAlbum(album);
-    if (!publicationDate) {
-      return 0;
-    }
-
-    const parts = publicationDate.split('/').map(value => parseInt(value, 10));
-    if (parts.length === 3) {
-      const [day, month, year] = parts;
-      return Date.UTC(year, month - 1, day);
-    }
-    if (parts.length === 2) {
-      const [month, year] = parts;
-      return Date.UTC(year, month - 1, 1);
-    }
-    if (parts.length === 1) {
-      return Date.UTC(parts[0], 0, 1);
-    }
-
-    return 0;
   };
 
   const onAuteurAlbumsFetched = async result => {
@@ -224,37 +178,23 @@ function AuteurScreen({route, navigation}) {
       }
     });
 
-    // Sort the series dictionnary by name
-    const sortObjectByKeys = o => {
-      return Object.keys(o)
-        .sort()
-        .reduce((r, k) => {
-          r[k] = o[k];
-          return r;
-        }, {});
-    };
-    albums = sortObjectByKeys(albums);
+    // Sort the series by name, regardless of case and accents
+    const albumsArray = Object.values(albums).sort((serie1, serie2) =>
+      Helpers.compareNames(serie1.title, serie2.title),
+    );
 
     // Sort each series by tome number
-    const albumsArray = Object.values(albums);
     albumsArray.forEach(album => {
       Helpers.sortByAscendingValue(album.data, 'NUM_TOME');
     });
 
     CollectionManager.refreshAlbumSeries(albumsArray);
 
-    const albumsByDate = data.slice().sort((album1, album2) => {
-      return (
-        publicationDateToTimestamp(album2) - publicationDateToTimestamp(album1)
-      );
-    });
-
     setNbUserAlbums(
       CollectionManager.getNbOfUserAlbumsByAuthor(author.ID_AUTEUR),
     );
 
     setAuteurAlbumsBySeries(albumsArray);
-    setAuteurAlbumsByDate(albumsByDate);
     setNbSeries(albumsArray.length);
     setNbAlbums(result.totalItems);
     setErrortext(result.error);
@@ -338,24 +278,27 @@ function AuteurScreen({route, navigation}) {
 
   const name =
     author.PRENOM && author.NOM ? author.PRENOM + ' ' + author.NOM : '';
-  const displayedAlbumsByDate = descendingDateSort
-    ? auteurAlbumsByDate
-    : auteurAlbumsByDate.slice().reverse();
-
+  const {sortMode, reversed} = albumSort;
   const sections = useMemo(() => {
-    const albumsByDate = descendingDateSort
-      ? auteurAlbumsByDate
-      : auteurAlbumsByDate.slice().reverse();
+    // By series: a section for each series (only the series are reversed, the
+    // volumes stay in ascending order). Otherwise: a single section, named
+    // after the order.
+    const order = AlbumSortModes[sortMode].orders[reversed ? 1 : 0];
     const baseSections =
-      displayMode === 'series'
-        ? auteurAlbumsBySeries
+      sortMode === 'serie'
+        ? reversed
+          ? auteurAlbumsBySeries.slice().reverse()
+          : auteurAlbumsBySeries
         : [
             {
-              title: descendingDateSort
-                ? "Par date (récent d'abord)"
-                : "Par date (ancien d'abord)",
+              title: order.label,
+              icon: order.icon,
               id: -1,
-              data: albumsByDate,
+              data: sortAlbums(
+                auteurAlbumsBySeries.flatMap(section => section.data),
+                sortMode,
+                reversed,
+              ),
             },
           ];
     return gridMode
@@ -367,14 +310,7 @@ function AuteurScreen({route, navigation}) {
           numColumns,
         )
       : baseSections;
-  }, [
-    displayMode,
-    descendingDateSort,
-    auteurAlbumsBySeries,
-    auteurAlbumsByDate,
-    gridMode,
-    numColumns,
-  ]);
+  }, [sortMode, reversed, auteurAlbumsBySeries, gridMode, numColumns]);
 
   // Albums of all the sections, in display order (rows in grid mode)
   const sectionAlbums = useMemo(
@@ -382,13 +318,6 @@ function AuteurScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
-
-  const selectedPresentationMode =
-    displayMode === 'series'
-      ? 'series'
-      : descendingDateSort
-      ? 'latest'
-      : 'oldest';
 
   const theme = getMenuTheme();
 
@@ -544,7 +473,7 @@ function AuteurScreen({route, navigation}) {
                 accessibilityLabel="Tri des albums"
               />
             ) : null;
-          return displayMode === 'series' ? (
+          return bySeries ? (
             <SectionHeader
               title={section.title}
               icon="book-open-variant"
@@ -556,14 +485,10 @@ function AuteurScreen({route, navigation}) {
               }}
             />
           ) : (
-            // En tri par date, tout le bandeau ouvre aussi le choix du tri
+            // Hors tri par série, tout le bandeau ouvre aussi le choix du tri
             <SectionHeader
               title={section.title}
-              icon={
-                descendingDateSort
-                  ? 'sort-calendar-descending'
-                  : 'sort-calendar-ascending'
-              }
+              icon={section.icon}
               right={sortButton}
               onPress={onChangeAuthorPresentationMode}
             />
@@ -574,29 +499,10 @@ function AuteurScreen({route, navigation}) {
         extraData={toggleElement}
       />
 
-      <OptionSheet
-        isVisible={showPresentationModePanel}
-        visibleSetter={setShowPresentationModePanel}
+      <AlbumSortSheet
+        modes={auteurSortModes}
+        sort={albumSort}
         title="Tri des albums"
-        options={[
-          {
-            key: 'latest',
-            label: "Par date (récent d'abord)",
-            icon: 'sort-calendar-descending',
-          },
-          {
-            key: 'oldest',
-            label: "Par date (ancien d'abord)",
-            icon: 'sort-calendar-ascending',
-          },
-          {
-            key: 'series',
-            label: 'Par série (A-Z)',
-            icon: 'sort-alphabetical-ascending',
-          },
-        ]}
-        selectedKey={selectedPresentationMode}
-        onSelect={onPresentationModeSelected}
       />
     </View>
   );

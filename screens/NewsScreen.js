@@ -56,12 +56,33 @@ import {
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {useListSort} from '../hooks/useListSort';
+import {sortAlbums} from '../api/AlbumSort';
 
 const newsModeMap = {
   0: '',
   1: 'BD',
   2: 'Mangas',
   3: 'Comics',
+};
+
+// Sort modes of each tab (see AlbumSortModes), in the order of the menu
+const newsSortModes = {
+  0: ['titre', 'serie', 'parution', 'moyenne'], // My news
+  1: ['titre', 'serie', 'parution', 'moyenne', 'popularite'], // Trends
+  2: ['titre', 'serie', 'parution'], // Forthcoming albums
+};
+
+// Default sort mode of each tab: the trends keep the order of the server
+const newsDefaultSortModes = {0: 'parution', 1: 'popularite', 2: 'parution'};
+
+// The forthcoming albums are not published yet
+const forthcomingOrders = {
+  parution: [
+    {label: "Les plus lointains d'abord", icon: 'sort-clock-ascending'},
+    {label: "Les plus proches d'abord", icon: 'sort-clock-descending'},
+  ],
 };
 
 let cachedToken = '';
@@ -78,7 +99,6 @@ function NewsScreen({route, navigation}) {
     getListTuning,
   } = useAlbumPresentation();
 
-  const [ascendingSort, setAscendingSort] = useState(true);
   const [collectionGenre, setCollectionGenre] = useState(1);
   const [errortext, setErrortext] = useState('');
   const [forthcomingAlbums, setForthcomingAlbums] = useState([]);
@@ -89,6 +109,20 @@ function NewsScreen({route, navigation}) {
   const [toggleElement, setToggleElement] = useState(Date.now());
   const [trendAlbums, setTrendAlbums] = useState([]);
   const [userNewsAlbums, setUserNewsAlbums] = useState([]);
+  // Sort of each tab
+  // Sort of each tab: a new sort shows the beginning of the list (scrollToTop
+  // is defined below)
+  const useTabSort = tab =>
+    useListSort(
+      'news.' + tab,
+      newsSortModes[tab],
+      newsDefaultSortModes[tab],
+      () => scrollToTop(),
+    );
+  const userNewsSort = useTabSort(0);
+  const trendSort = useTabSort(1);
+  const forthcomingSort = useTabSort(2);
+  const currentSort = [userNewsSort, trendSort, forthcomingSort][newsMode];
   const flatList = useRef();
   // Identifies the last request of the genre news: the late answers of a
   // previous genre are ignored
@@ -252,25 +286,35 @@ function NewsScreen({route, navigation}) {
     setLoading(false);
   };
 
-  const toggleAscendingSort = () => {
-    setAscendingSort(sort => !sort);
-    scrollToTop();
-  };
-
   // Displayed lists, derived from the lists received (kept in the server
-  // order): the user news are filtered by the current genre, and both lists
-  // are reversed for the ascending sort.
-  const filteredUserNewsAlbums = useMemo(() => {
-    const albums = Helpers.stripNewsByOrigin(
+  // order): the user news are filtered by the current genre, and each list is
+  // sorted according to the sort of its tab.
+  const filteredUserNewsAlbums = useMemo(
+    () =>
+      sortAlbums(
+        Helpers.stripNewsByOrigin(userNewsAlbums, newsModeMap[collectionGenre]),
+        userNewsSort.sortMode,
+        userNewsSort.reversed,
+      ),
+    [
       userNewsAlbums,
-      newsModeMap[collectionGenre],
-    );
-    return ascendingSort ? albums.reverse() : albums;
-  }, [userNewsAlbums, collectionGenre, ascendingSort]);
+      collectionGenre,
+      userNewsSort.sortMode,
+      userNewsSort.reversed,
+    ],
+  );
+  const sortedTrendAlbums = useMemo(
+    () => sortAlbums(trendAlbums, trendSort.sortMode, trendSort.reversed),
+    [trendAlbums, trendSort.sortMode, trendSort.reversed],
+  );
   const filteredForthcomingAlbums = useMemo(
     () =>
-      ascendingSort ? forthcomingAlbums.slice().reverse() : forthcomingAlbums,
-    [forthcomingAlbums, ascendingSort],
+      sortAlbums(
+        forthcomingAlbums,
+        forthcomingSort.sortMode,
+        forthcomingSort.reversed,
+      ),
+    [forthcomingAlbums, forthcomingSort.sortMode, forthcomingSort.reversed],
   );
 
   const onPressNewsMode = selectedIndex => {
@@ -341,7 +385,7 @@ function NewsScreen({route, navigation}) {
     newsMode === 0
       ? filteredUserNewsAlbums
       : newsMode === 1
-      ? trendAlbums
+      ? sortedTrendAlbums
       : filteredForthcomingAlbums,
     keywords,
   );
@@ -371,15 +415,12 @@ function NewsScreen({route, navigation}) {
           selectedIndex={newsMode}
           segments={['Mon actualité', 'Tendances', 'À paraître']}
         />
-        {newsMode == 0 || newsMode == 2 ? (
+        {isConnected ? (
           <IconButton
-            icon={
-              ascendingSort
-                ? 'sort-calendar-ascending'
-                : 'sort-calendar-descending'
-            }
-            onPress={toggleAscendingSort}
-            accessibilityLabel="Inverser le tri"
+            icon="sort"
+            active={!currentSort.isDefault}
+            onPress={() => currentSort.setShowSortSheet(true)}
+            accessibilityLabel="Trier"
           />
         ) : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
@@ -444,6 +485,11 @@ function NewsScreen({route, navigation}) {
           />
         )}
       </View>
+      <AlbumSortSheet
+        modes={newsSortModes[newsMode]}
+        sort={currentSort}
+        orders={newsMode === 2 ? forthcomingOrders : undefined}
+      />
     </View>
   );
 }

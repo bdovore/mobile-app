@@ -57,6 +57,18 @@ import {
 } from '../styles/CommonStyles';
 import {IconButton} from '../components/IconButton';
 import {OptionSheet} from '../components/MenuSheet';
+import {AlbumSortSheet} from '../components/AlbumSortSheet';
+import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
+import {useListSort} from '../hooks/useListSort';
+import {useSavedListState} from '../hooks/useSavedListState';
+import {
+  AlbumSortModes,
+  getAlbumSortInfo,
+  showsAlbumSortValue,
+  sortAlbums,
+} from '../api/AlbumSort';
+import {buildAlphabetIndex, getLetterAt} from '../api/AlphabetIndex';
+import {AlphabetIndexWheel} from '../components/AlphabetIndexWheel';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
@@ -67,54 +79,39 @@ import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
-const defaultSortMode = 1;
+// Sort modes of the albums (see AlbumSortModes), in the order of the menu
+const albumSortModes = ['titre', 'serie', 'ajout', 'achat', 'note'];
+const defaultAlbumSortMode = 'ajout';
 
-const sortModes = {
-  0: 'Tri par série',
-  1: "Tri par date d'ajout",
-  2: 'Tri par note',
-  3: "Tri par date d'achat",
-};
+const defaultSerieSortMode = 0;
 
-// Order of the sort modes in the sort chooser
-const sortModesOrder = [0, 2, 1, 3];
+// Sort modes of the series (see SerieSortModes), in the order of the menu
+const serieSortModes = [0, 1, 2, 3, 4];
 
-const sortAlbums = (albums, mode) => {
-  switch (parseInt(mode, 10)) {
-    case 1:
-      return Helpers.sliceSortByDate(albums);
-    case 2:
-      return Helpers.sliceSortByUserRating(albums);
-    case 3:
-      return Helpers.sliceSortByDate(albums, 'DATE_ACHAT');
-    default:
-      return null;
-  }
-};
-
-const sortIcons = {
-  0: 'sort-alphabetical-ascending',
-  1: 'calendar-clock',
-  2: 'star-outline',
-  3: 'cart-outline',
-};
-
+// Filters of the series and of the albums: label and icon in the menu (the
+// album icons are the ones of the album markers)
 const serieFilterModes = {
-  0: 'Toutes',
-  1: 'Complètes',
-  2: 'Incomplètes',
-  3: 'One shot',
-  4: 'Terminées',
-  5: 'En cours',
-  6: 'Interrompues',
+  0: {label: 'Toutes', icon: 'filter-off-outline'},
+  1: {label: 'Complètes', icon: 'check-all'},
+  2: {label: 'Incomplètes', icon: 'puzzle-outline'},
+  3: {label: 'One shot', icon: 'numeric-1-box-outline'},
+  4: {label: 'Terminées', icon: 'flag-checkered'},
+  5: {label: 'En cours', icon: 'progress-clock'},
+  6: {label: 'Interrompues', icon: 'pause-circle-outline'},
 };
 
 const filterModes = {
-  0: 'Tous',
-  1: 'Non lus',
-  2: 'Prêtés',
-  3: 'Numériques',
+  0: {label: 'Tous', icon: 'filter-off-outline'},
+  1: {label: 'Non lus', icon: 'book-outline'},
+  2: {label: 'Prêtés', icon: 'handshake'},
+  3: {label: 'Numériques', icon: 'devices'},
 };
+
+// Minimum number of items of a list to display its alphabetical index
+const MinIndexedItems = 50;
+
+// The menu gives the filter modes as strings
+const isSameFilter = (mode1, mode2) => String(mode1) === String(mode2);
 
 const filterModesAlbumsSearch = {
   0: 'Rechercher dans mes{0}...',
@@ -154,18 +151,47 @@ function CollectionScreen({route, navigation}) {
   const [errortext, setErrortext] = useState('');
   const [filteredAlbums, setFilteredAlbums] = useState(null);
   const [filteredSeries, setFilteredSeries] = useState(null);
-  const [filterMode, setFilterMode] = useState(0);
+  // Filters of the albums and of the series (see filterModes and
+  // serieFilterModes), restored at the next launch
+  const [filterMode, changeFilterMode] = useSavedListState(
+    'listFilters',
+    'collection.albums',
+    0,
+    {isValid: mode => mode in filterModes, isSame: isSameFilter},
+  );
+  const setFilterMode = mode => changeFilterMode(() => mode);
   const [keywords, setKeywords] = useState('');
   const [loading, setLoading] = useState(false);
   const [progressRate, setProgressRate] = useState(0);
   const [scrollPos, setScrollPos] = useState([40, 40]);
-  const [serieFilterMode, setSerieFilterMode] = useState(0);
+  const [serieFilterMode, changeSerieFilterMode] = useSavedListState(
+    'listFilters',
+    'collection.series',
+    0,
+    {isValid: mode => mode in serieFilterModes, isSame: isSameFilter},
+  );
+  const setSerieFilterMode = mode => changeSerieFilterMode(() => mode);
   const [showFilterChooser, setShowFilterChooser] = useState(false);
   const [showSerieFilterChooser, setShowSerieFilterChooser] = useState(false);
-  const [showSortChooser, setShowSortChooser] = useState(false);
-  const [sortMode, setSortMode] = useState(defaultSortMode); // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
+  const [serieSortValues, setSerieSortValues] = useState(null); // ID_SERIE => value of the sort criterion
   const [toggleElement, setToggleElement] = useState(0);
   const flatList = useRef();
+  // A new sort shows the beginning of the list
+  const scrollToTop = () =>
+    Helpers.safeScrollToOffset(flatList, {offset: 40, animated: false});
+  const albumSort = useListSort(
+    'collection.albums',
+    albumSortModes,
+    defaultAlbumSortMode,
+    scrollToTop,
+  );
+  const serieSort = useListSort(
+    'collection.series',
+    serieSortModes,
+    defaultSerieSortMode,
+    scrollToTop,
+  );
+  const serieSortMode = serieSort.sortMode; // see serieSortModes
   const collectionRequest = useRef(0);
   const stateRefKeywords = useRef();
   stateRefKeywords.current = keywords;
@@ -253,7 +279,10 @@ function CollectionScreen({route, navigation}) {
     collectionType,
     filterMode,
     serieFilterMode,
-    sortMode,
+    albumSort.sortMode,
+    albumSort.reversed,
+    serieSortMode,
+    serieSort.reversed,
     keywords,
     toggleElement,
   ]);
@@ -322,38 +351,76 @@ function CollectionScreen({route, navigation}) {
     });
   };
 
+  // Values of the serie sort criterion, computed from all the albums: kept
+  // while the collection does not change (e.g. while typing a search). A
+  // change made from a row or from another screen bumps toggleElement (focus);
+  // a download changes the number of albums.
+  const serieSortValuesCache = useRef(null);
+  const getCachedSerieSortValues = () => {
+    const key = [
+      serieSortMode,
+      toggleElement,
+      CollectionManager.numberOfAlbums(),
+    ].join('|');
+    if (serieSortValuesCache.current?.key !== key) {
+      serieSortValuesCache.current = {
+        key,
+        values: Helpers.getSerieSortValues(
+          CollectionManager.getAlbums(),
+          serieSortMode,
+        ),
+      };
+    }
+    return serieSortValuesCache.current.values;
+  };
+
   const applyFilters = () => {
     if (
       stateRefKeywords.current === '' &&
       collectionGenre == 0 &&
       filterMode == 0
     ) {
-      setFilteredAlbums(sortAlbums(CollectionManager.getAlbums(), sortMode));
+      setFilteredAlbums(
+        sortAlbums(
+          CollectionManager.getAlbums(),
+          albumSort.sortMode,
+          albumSort.reversed,
+        ),
+      );
     } else {
       const albums = filterCollection(
         CollectionManager.getAlbums(collectionGenre),
         1,
       );
-      setFilteredAlbums(sortAlbums(albums, sortMode) ?? albums);
+      setFilteredAlbums(
+        sortAlbums(albums, albumSort.sortMode, albumSort.reversed),
+      );
     }
 
-    if (
+    // The series are always sorted: the local database keeps them in their
+    // order of insertion (a serie added from the app is at the end)
+    const series =
       stateRefKeywords.current === '' &&
       collectionGenre == 0 &&
       serieFilterMode == 0
-    ) {
-      setFilteredSeries(null);
-    } else {
-      setFilteredSeries(
-        filterCollection(CollectionManager.getSeries(collectionGenre), 0),
-      );
-    }
+        ? CollectionManager.getSeries()
+        : filterCollection(CollectionManager.getSeries(collectionGenre), 0);
+    const sortValues =
+      serieSortMode != defaultSerieSortMode ? getCachedSerieSortValues() : null;
+    setSerieSortValues(sortValues);
+    setFilteredSeries(
+      Helpers.sliceSortSeries(
+        series,
+        serieSortMode,
+        sortValues,
+        serieSort.reversed,
+      ),
+    );
   };
 
   const fetchData = () => {
     if (!loading && global.isConnected) {
       setKeywords('');
-      setSortMode(defaultSortMode);
       setLoading(true);
       setErrortext('');
       setFilteredSeries(null);
@@ -448,13 +515,25 @@ function CollectionScreen({route, navigation}) {
     setShowFilterChooser(true);
   };
 
-  const onSortModePress = () => {
-    setShowSortChooser(true);
-  };
-
   const onSearchChanged = searchText => {
     setKeywords(searchText);
   };
+
+  // Value of the sort criterion displayed on a serie (null when sorted by title)
+  const getSerieSortInfo = useCallback(
+    serie =>
+      serieSortValues
+        ? {
+            icon: SerieSortModes[serieSortMode]?.icon,
+            label: Helpers.getSerieSortLabel(
+              serieSortValues,
+              serie,
+              serieSortMode,
+            ),
+          }
+        : null,
+    [serieSortMode, serieSortValues],
+  );
 
   const renderItem = useCallback(
     ({item, index}) => {
@@ -467,6 +546,7 @@ function CollectionScreen({route, navigation}) {
                 item={Helpers.toDict(item)}
                 index={index}
                 collectionMode={true}
+                sortInfo={getSerieSortInfo(item)}
               />
             );
           case 1:
@@ -476,6 +556,7 @@ function CollectionScreen({route, navigation}) {
                 item={Helpers.toDict(item)}
                 index={index}
                 collectionMode={true}
+                sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
                 refreshCallback={toggle}
               />
             );
@@ -483,7 +564,7 @@ function CollectionScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType, navigation, toggle],
+    [collectionType, navigation, toggle, getSerieSortInfo, albumSort.sortMode],
   );
 
   const renderGridItem = useCallback(
@@ -498,21 +579,33 @@ function CollectionScreen({route, navigation}) {
           index={index}
           collectionMode={true}
           gridWidth={itemWidth}
+          sortInfo={getSerieSortInfo(item)}
         />
       ) : (
         <AlbumGridItem
           {...props}
           width={itemWidth}
           showMarkers={false}
+          sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
           refreshCallback={toggle}
         />
       );
     },
-    [collectionType, navigation, itemWidth, toggle],
+    [
+      collectionType,
+      navigation,
+      itemWidth,
+      toggle,
+      getSerieSortInfo,
+      albumSort.sortMode,
+    ],
   );
 
+  // The value of the album sort criterion takes a detail line
   const gridDetails =
-    collectionType === 0 ? serieGridDetailCount() : albumGridDetailCount(false);
+    collectionType === 0
+      ? serieGridDetailCount()
+      : albumGridDetailCount(showsAlbumSortValue(albumSort.sortMode));
   const gridItemLayout = useMemo(
     () => getGridItemLayout(gridDetails, ListSearchHeaderHeight),
     [getGridItemLayout, gridDetails],
@@ -528,6 +621,74 @@ function CollectionScreen({route, navigation}) {
       : CollectionManager.getAlbums();
   const coverPrefetch = useCoverPrefetch(listData, collectionType, gridMode);
 
+  const getItemLayout = useCallback(
+    (data, index) => ({
+      length: AlbumItemHeight,
+      offset: 40 + AlbumItemHeight * index,
+      index,
+    }),
+    [],
+  );
+
+  // Alphabetical index of the long lists sorted by a name, without search:
+  // sort key of an item (title or value of the criterion), null otherwise
+  const indexKeyOf = useMemo(() => {
+    if (collectionType === 0) {
+      if (!SerieSortModes[serieSortMode]?.alphabetical) {
+        return null;
+      }
+      return String(serieSortMode) === String(defaultSerieSortMode)
+        ? serie => serie.NOM_SERIE
+        : serieSortValues
+        ? serie => serieSortValues.get(parseInt(serie.ID_SERIE, 10))
+        : null;
+    }
+    return AlbumSortModes[albumSort.sortMode]?.indexKey ?? null;
+  }, [collectionType, serieSortMode, serieSortValues, albumSort.sortMode]);
+  const showIndex =
+    !!indexKeyOf && keywords === '' && listData.length >= MinIndexedItems;
+  const indexPositions = useMemo(
+    () =>
+      showIndex
+        ? buildAlphabetIndex(listData, item =>
+            Helpers.isValid(item) ? indexKeyOf(item) : null,
+          )
+        : new Map(),
+    [showIndex, listData, indexKeyOf],
+  );
+  // Letters of the index wheel: the ones with items, in the order of the list
+  const indexLetters = useMemo(
+    () => [...indexPositions.keys()],
+    [indexPositions],
+  );
+  const indexWheel = useRef(null);
+  // Letter of the items at the top of the list for a scroll offset
+  const indexLetterAt = useCallback(
+    offset => {
+      const first = (gridMode ? gridItemLayout : getItemLayout)(null, 0);
+      const row = Math.max(
+        0,
+        Math.floor((offset - first.offset + 1) / first.length),
+      );
+      return getLetterAt(indexPositions, gridMode ? row * numColumns : row);
+    },
+    [gridMode, gridItemLayout, getItemLayout, indexPositions, numColumns],
+  );
+  // Shows the first item of the letter at the top of the list
+  const onIndexLetter = letter => {
+    const position = indexPositions.get(letter);
+    if (position === undefined) {
+      return;
+    }
+    const layout = gridMode
+      ? gridItemLayout(null, Math.floor(position / numColumns))
+      : getItemLayout(null, position);
+    Helpers.safeScrollToOffset(flatList, {
+      offset: layout.offset,
+      animated: false,
+    });
+  };
+
   const keyExtractor = useCallback(
     (item, index) =>
       String(
@@ -540,18 +701,14 @@ function CollectionScreen({route, navigation}) {
     [collectionType],
   );
 
-  const getItemLayout = useCallback(
-    (data, index) => ({
-      length: AlbumItemHeight,
-      offset: 40 + AlbumItemHeight * index,
-      index,
-    }),
-    [],
-  );
-
   const onScrollEvent = event => {
     if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
       const curPos = event.nativeEvent.contentOffset.y;
+      indexWheel.current?.onScroll({
+        offset: curPos,
+        contentHeight: event.nativeEvent.contentSize?.height ?? 0,
+        viewHeight: event.nativeEvent.layoutMeasurement?.height ?? 0,
+      });
       setScrollPos(pos => {
         pos.splice(collectionType, 1, curPos);
         return pos;
@@ -588,6 +745,37 @@ function CollectionScreen({route, navigation}) {
             ),
           ]}
         />
+        {CollectionManager.isCollectionEmpty() ? null : collectionType === 0 ? (
+          <>
+            <IconButton
+              icon="sort"
+              active={!serieSort.isDefault}
+              onPress={() => serieSort.setShowSortSheet(true)}
+              accessibilityLabel="Trier les séries"
+            />
+            <IconButton
+              icon="filter-variant"
+              active={serieFilterMode != 0}
+              onPress={onSerieFilterModePress}
+              accessibilityLabel="Filtrer les séries"
+            />
+          </>
+        ) : (
+          <>
+            <IconButton
+              icon="sort"
+              active={!albumSort.isDefault}
+              onPress={() => albumSort.setShowSortSheet(true)}
+              accessibilityLabel="Trier"
+            />
+            <IconButton
+              icon="filter-variant"
+              active={filterMode != 0}
+              onPress={onFilterModePress}
+              accessibilityLabel="Filtrer les albums"
+            />
+          </>
+        )}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {!global.autoSync && global.serverTimestamp != global.localTimestamp ? (
           <IconButton
@@ -700,6 +888,8 @@ function CollectionScreen({route, navigation}) {
                 gridMode ? undefined : Helpers.renderSeparator
               }
               getItemLayout={gridMode ? gridItemLayout : getItemLayout}
+              // The handle of the index shows the position in the list
+              showsVerticalScrollIndicator={!showIndex}
               refreshControl={refreshControl}
               onScroll={onScrollEvent}
               ListHeaderComponent={
@@ -728,33 +918,19 @@ function CollectionScreen({route, navigation}) {
                     onClear={() => setKeywords('')}
                     value={keywords}
                   />
-                  {collectionType === 0 ? (
-                    <IconButton
-                      icon="filter-variant"
-                      active={serieFilterMode != 0}
-                      onPress={onSerieFilterModePress}
-                      accessibilityLabel="Filtrer les séries"
-                    />
-                  ) : (
-                    <>
-                      <IconButton
-                        icon="sort"
-                        active={sortMode != defaultSortMode}
-                        onPress={onSortModePress}
-                        accessibilityLabel="Trier"
-                      />
-                      <IconButton
-                        icon="filter-variant"
-                        active={filterMode != 0}
-                        onPress={onFilterModePress}
-                        accessibilityLabel="Filtrer les albums"
-                      />
-                    </>
-                  )}
                 </View>
               }
             />
           }
+          {showIndex ? (
+            <AlphabetIndexWheel
+              ref={indexWheel}
+              letters={indexLetters}
+              letterAt={indexLetterAt}
+              onSelect={onIndexLetter}
+              top={ListSearchHeaderHeight}
+            />
+          ) : null}
         </View>
       )}
 
@@ -763,9 +939,9 @@ function CollectionScreen({route, navigation}) {
         isVisible={showSerieFilterChooser}
         visibleSetter={setShowSerieFilterChooser}
         title="Filtrer les séries"
-        options={Object.entries(serieFilterModes).map(([mode, title]) => ({
+        options={Object.entries(serieFilterModes).map(([mode, filter]) => ({
           key: mode,
-          label: title,
+          ...filter,
         }))}
         selectedKey={serieFilterMode}
         onSelect={mode => {
@@ -779,9 +955,9 @@ function CollectionScreen({route, navigation}) {
         isVisible={showFilterChooser}
         visibleSetter={setShowFilterChooser}
         title="Filtrer les albums"
-        options={Object.entries(filterModes).map(([mode, title]) => ({
+        options={Object.entries(filterModes).map(([mode, filter]) => ({
           key: mode,
-          label: title,
+          ...filter,
         }))}
         selectedKey={filterMode}
         onSelect={mode => {
@@ -790,22 +966,11 @@ function CollectionScreen({route, navigation}) {
         }}
       />
 
-      {/* Sort chooser */}
-      <OptionSheet
-        isVisible={showSortChooser}
-        visibleSetter={setShowSortChooser}
-        title="Trier"
-        options={sortModesOrder.map(mode => ({
-          key: String(mode),
-          label: sortModes[mode],
-          icon: sortIcons[mode],
-        }))}
-        selectedKey={sortMode}
-        onSelect={mode => {
-          setSortMode(mode);
-          setShowSortChooser(false);
-        }}
-      />
+      {/* Album sort chooser */}
+      <AlbumSortSheet modes={albumSortModes} sort={albumSort} />
+
+      {/* Serie sort chooser */}
+      <SerieSortSheet modes={serieSortModes} sort={serieSort} />
     </View>
   );
 }

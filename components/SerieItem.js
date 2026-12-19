@@ -52,6 +52,7 @@ export function SerieItem({
   collectionMode,
   showExclude,
   gridWidth,
+  sortInfo, // {icon, label}: value of the criterion the list is sorted by
 }) {
   const onPressSerie = () => {
     const nbtomes = Math.max(item.NB_TOME, item.NB_ALBUM);
@@ -81,8 +82,17 @@ export function SerieItem({
           ? ' · ' + Helpers.pluralWord(item.NB_TOME, 'tome')
           : '')
       : null;
-    const details = [
-      status ? <CoverGridDetail>{status}</CoverGridDetail> : null,
+    // The value of the sort criterion replaces the status (same card height),
+    // and is always kept
+    const sortDetail = sortInfo ? (
+      <CoverGridDetail style={{color: theme.accent, fontWeight: '600'}}>
+        {sortInfo.label || '–'}
+      </CoverGridDetail>
+    ) : null;
+    let details = [
+      sortDetail ? null : status ? (
+        <CoverGridDetail>{status}</CoverGridDetail>
+      ) : null,
       item.NB_ALBUM > 0 ? (
         <CoverGridProgress owned={nbUserAlbums} total={item.NB_ALBUM} />
       ) : (
@@ -97,9 +107,13 @@ export function SerieItem({
             Helpers.pluralize(item.nb_album, 'manquant')}
         </CoverGridDetail>
       ) : null,
-    ]
-      .filter(Boolean)
-      .slice(-serieGridDetailCount());
+    ].filter(Boolean);
+    // The most relevant lines are the last ones
+    const room = Math.max(0, serieGridDetailCount() - (sortDetail ? 1 : 0));
+    details = details.slice(Math.max(0, details.length - room));
+    if (sortDetail) {
+      details = [sortDetail, ...details];
+    }
     while (details.length < serieGridDetailCount()) {
       details.push(<CoverGridDetail> </CoverGridDetail>);
     }
@@ -145,9 +159,10 @@ export function SerieItem({
             <RatingStars note={item.NOTE_SERIE} style={styles.rating} />
           ) : null}
 
-          <View style={styles.tags}>
+          <View style={[styles.tags, sortInfo && styles.tagsSingleLine]}>
             {item.LIB_FLG_FINI_SERIE ? (
               <Text
+                numberOfLines={1}
                 style={[
                   styles.tag,
                   {backgroundColor: theme.chip, color: theme.text},
@@ -169,6 +184,22 @@ export function SerieItem({
                   ' ' +
                   Helpers.pluralize(item.nb_album, 'manquant')}
               </Text>
+            ) : null}
+            {sortInfo && sortInfo.label ? (
+              // On the tags line, shrunk if needed: the row keeps its height
+              <View
+                style={[
+                  styles.tag,
+                  styles.sortTag,
+                  {backgroundColor: theme.activeBg},
+                ]}>
+                <Icon name={sortInfo.icon} size={12} color={theme.accent} />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.sortTagText, {color: theme.accent}]}>
+                  {sortInfo.label}
+                </Text>
+              </View>
             ) : null}
           </View>
 
@@ -256,6 +287,20 @@ const styles = StyleSheet.create({
   },
   tagStrong: {
     fontWeight: '700',
+  },
+  tagsSingleLine: {
+    flexWrap: 'nowrap',
+  },
+  sortTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 4,
+  },
+  sortTagText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   progress: {
     marginTop: 10,
