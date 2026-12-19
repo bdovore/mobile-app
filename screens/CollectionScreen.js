@@ -99,6 +99,25 @@ const sortIcons = {
   3: 'cart-outline',
 };
 
+const defaultSerieSortMode = 0;
+
+// Sort modes of the series (criteria in Helpers.SerieSortCriteria)
+const serieSortModes = {
+  0: 'Tri par titre',
+  1: 'Tri par scénariste',
+  2: 'Tri par dessinateur',
+  3: 'Tri par éditeur',
+  4: "Tri par date d'ajout",
+};
+
+const serieSortIcons = {
+  0: 'sort-alphabetical-ascending',
+  1: 'fountain-pen-tip',
+  2: 'brush',
+  3: 'domain',
+  4: 'calendar-clock',
+};
+
 const serieFilterModes = {
   0: 'Toutes',
   1: 'Complètes',
@@ -163,6 +182,8 @@ function CollectionScreen({route, navigation}) {
   const [showFilterChooser, setShowFilterChooser] = useState(false);
   const [showSerieFilterChooser, setShowSerieFilterChooser] = useState(false);
   const [showSortChooser, setShowSortChooser] = useState(false);
+  const [showSerieSortChooser, setShowSerieSortChooser] = useState(false);
+  const [serieSortMode, setSerieSortMode] = useState(defaultSerieSortMode); // see serieSortModes
   const [sortMode, setSortMode] = useState(defaultSortMode); // 0: By serie, 1: By added date, 2: By rating, 3: By purchase date
   const [toggleElement, setToggleElement] = useState(0);
   const flatList = useRef();
@@ -254,6 +275,7 @@ function CollectionScreen({route, navigation}) {
     filterMode,
     serieFilterMode,
     sortMode,
+    serieSortMode,
     keywords,
     toggleElement,
   ]);
@@ -337,23 +359,30 @@ function CollectionScreen({route, navigation}) {
       setFilteredAlbums(sortAlbums(albums, sortMode) ?? albums);
     }
 
-    if (
+    // The series are always sorted: the local database keeps them in their
+    // order of insertion (a serie added from the app is at the end)
+    const series =
       stateRefKeywords.current === '' &&
       collectionGenre == 0 &&
       serieFilterMode == 0
-    ) {
-      setFilteredSeries(null);
-    } else {
-      setFilteredSeries(
-        filterCollection(CollectionManager.getSeries(collectionGenre), 0),
-      );
-    }
+        ? CollectionManager.getSeries()
+        : filterCollection(CollectionManager.getSeries(collectionGenre), 0);
+    setFilteredSeries(
+      Helpers.sliceSortSeries(
+        series,
+        serieSortMode,
+        serieSortMode != defaultSerieSortMode
+          ? CollectionManager.getAlbums()
+          : [],
+      ),
+    );
   };
 
   const fetchData = () => {
     if (!loading && global.isConnected) {
       setKeywords('');
       setSortMode(defaultSortMode);
+      setSerieSortMode(defaultSerieSortMode);
       setLoading(true);
       setErrortext('');
       setFilteredSeries(null);
@@ -450,6 +479,10 @@ function CollectionScreen({route, navigation}) {
 
   const onSortModePress = () => {
     setShowSortChooser(true);
+  };
+
+  const onSerieSortModePress = () => {
+    setShowSerieSortChooser(true);
   };
 
   const onSearchChanged = searchText => {
@@ -729,12 +762,20 @@ function CollectionScreen({route, navigation}) {
                     value={keywords}
                   />
                   {collectionType === 0 ? (
-                    <IconButton
-                      icon="filter-variant"
-                      active={serieFilterMode != 0}
-                      onPress={onSerieFilterModePress}
-                      accessibilityLabel="Filtrer les séries"
-                    />
+                    <>
+                      <IconButton
+                        icon="sort"
+                        active={serieSortMode != defaultSerieSortMode}
+                        onPress={onSerieSortModePress}
+                        accessibilityLabel="Trier les séries"
+                      />
+                      <IconButton
+                        icon="filter-variant"
+                        active={serieFilterMode != 0}
+                        onPress={onSerieFilterModePress}
+                        accessibilityLabel="Filtrer les séries"
+                      />
+                    </>
                   ) : (
                     <>
                       <IconButton
@@ -804,6 +845,23 @@ function CollectionScreen({route, navigation}) {
         onSelect={mode => {
           setSortMode(mode);
           setShowSortChooser(false);
+        }}
+      />
+
+      {/* Serie sort chooser */}
+      <OptionSheet
+        isVisible={showSerieSortChooser}
+        visibleSetter={setShowSerieSortChooser}
+        title="Trier les séries"
+        options={Object.entries(serieSortModes).map(([mode, title]) => ({
+          key: mode,
+          label: title,
+          icon: serieSortIcons[mode],
+        }))}
+        selectedKey={serieSortMode}
+        onSelect={mode => {
+          setSerieSortMode(mode);
+          setShowSerieSortChooser(false);
         }}
       />
     </View>

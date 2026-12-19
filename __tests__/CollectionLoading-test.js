@@ -18,6 +18,7 @@ jest.mock('../api/APIManager', () => ({
 }));
 jest.mock('../api/Helpers', () => ({
   sliceSortByDate: jest.fn(() => []),
+  sliceSortSeries: jest.fn(items => [...(items ?? [])]),
   safeScrollToOffset: jest.fn(),
   pluralWord: jest.fn(() => ''),
 }));

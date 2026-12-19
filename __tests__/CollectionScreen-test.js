@@ -8,6 +8,7 @@ import NewsScreen from '../screens/NewsScreen';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {PresentationToggle} from '../components/PresentationToggle';
+import {IconButton} from '../components/IconButton';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
@@ -61,6 +62,9 @@ jest.mock('../api/Helpers', () => ({
   },
   lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
   sliceSortByDate: jest.fn(items => [...items].reverse()),
+  sliceSortSeries: jest.fn((items, mode) =>
+    mode == 0 ? [...items] : [...items].reverse(),
+  ),
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
@@ -200,6 +204,41 @@ it('sorts albums by purchase date and keeps it on focus', () => {
     albums,
     'DATE_ACHAT',
   );
+});
+
+it('sorts the series by title by default', () => {
+  const Helpers = require('../api/Helpers');
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, 0, []);
+  expect(data()).toEqual(albums);
+});
+
+it('sorts the series by scenarist and keeps it with filter and focus', () => {
+  const Helpers = require('../api/Helpers');
+  selectFilter(3, 1);
+  // The criteria values are taken from the albums of the collection
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(albums, '1', albums);
+  expect(data()).toEqual([albums[1], albums[0]]);
+  act(() => focus());
+  expect(data()).toEqual([albums[1], albums[0]]);
+  // Combined with a filter
+  selectFilter(0, 2);
+  expect(Helpers.sliceSortSeries).toHaveBeenLastCalledWith(
+    [albums[1]],
+    '1',
+    albums,
+  );
+  expect(data()).toEqual([albums[1]]);
+});
+
+it('shows the series sort button only for series', () => {
+  const labels = () =>
+    screen.root
+      .findAllByType(IconButton)
+      .map(button => button.props.accessibilityLabel);
+  expect(labels()).toContain('Trier les séries');
+  showAlbums();
+  expect(labels()).not.toContain('Trier les séries');
+  expect(labels()).toContain('Trier');
 });
 
 it('reapplies filters when a row requests a refresh', () => {

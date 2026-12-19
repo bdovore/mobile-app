@@ -226,6 +226,127 @@ export function sortByAscendingValue(data, field = 'NUM_TOME') {
   return data;
 }
 
+// Compares names regardless of case and accents, numbers in natural order
+// ('Tome 2' before 'Tome 10'). The collator is created once: much faster than
+// localeCompare with options on large collections.
+let nameCollator = null;
+export function compareNames(name1, name2) {
+  if (!nameCollator) {
+    nameCollator =
+      typeof Intl !== 'undefined' && Intl.Collator
+        ? new Intl.Collator('fr', {sensitivity: 'base', numeric: true})
+        : {
+            compare: (a, b) => {
+              const s1 = lowerCaseNoAccentuatedChars(a);
+              const s2 = lowerCaseNoAccentuatedChars(b);
+              return s1 < s2 ? -1 : s1 > s2 ? 1 : 0;
+            },
+          };
+  }
+  return nameCollator.compare(name1 ?? '', name2 ?? '');
+}
+
+// Sort criteria of the series of the collection: album field of the criterion
+// and whether its most recent value is used (instead of the most frequent one)
+export const SerieSortCriteria = {
+  0: null, // Title
+  1: {field: 'scpseudo'}, // Scenarist
+  2: {field: 'depseudo'}, // Artist
+  3: {field: 'NOM_EDITEUR'}, // Publisher
+  4: {field: 'DATE_AJOUT', mostRecent: true}, // Last addition in the collection
+};
+
+// Value of a field for each serie (ID_SERIE => value) among the given albums:
+// the most recent one (dates), or else the most frequent one. Empty values and
+// placeholders (ex: '<n&b>') are skipped; ties are broken alphabetically.
+export function getSeriesAlbumValues(albums, field, mostRecent = false) {
+  const counts = new Map(); // ID_SERIE => Map(value => count)
+  const values = new Map();
+  for (const album of albums ?? []) {
+    if (!isValid(album)) {
+      continue;
+    }
+    const value = album[field];
+    if (!value || typeof value !== 'string' || /<.*>/.test(value)) {
+      continue;
+    }
+    const idSerie = parseInt(album.ID_SERIE, 10);
+    if (mostRecent) {
+      const current = values.get(idSerie);
+      // Dates are 'YYYY-MM-DD HH:MM:SS' strings: they compare as strings
+      if (current === undefined || value > current) {
+        values.set(idSerie, value);
+      }
+    } else {
+      let serieCounts = counts.get(idSerie);
+      if (!serieCounts) {
+        serieCounts = new Map();
+        counts.set(idSerie, serieCounts);
+      }
+      serieCounts.set(value, (serieCounts.get(value) ?? 0) + 1);
+    }
+  }
+  counts.forEach((serieCounts, idSerie) => {
+    let best = null;
+    let bestCount = 0;
+    serieCounts.forEach((count, value) => {
+      if (
+        count > bestCount ||
+        (count === bestCount && compareNames(value, best) < 0)
+      ) {
+        best = value;
+        bestCount = count;
+      }
+    });
+    values.set(idSerie, best);
+  });
+  return values;
+}
+
+// Returns a sorted copy of the series according to the sort mode (see
+// SerieSortCriteria), the values of the criteria being taken from the albums of
+// the collection. Names are in ascending order, dates in descending order (most
+// recent first). Series without value are put at the end, and series with the
+// same value are sorted by title.
+export function sliceSortSeries(series, mode = 0, albums = []) {
+  const items = Array.from(series ?? []).filter(isValid);
+  const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
+  const byTitle = (serie1, serie2) =>
+    compareNames(serie1.NOM_SERIE, serie2.NOM_SERIE);
+  if (!criterion) {
+    return items.sort(byTitle);
+  }
+  const values = getSeriesAlbumValues(
+    albums,
+    criterion.field,
+    criterion.mostRecent,
+  );
+  // Read the values once, not at each comparison
+  const entries = items.map(serie => ({
+    serie,
+    value: values.get(parseInt(serie.ID_SERIE, 10)),
+  }));
+  entries.sort((entry1, entry2) => {
+    const valid1 = entry1.value !== undefined;
+    const valid2 = entry2.value !== undefined;
+    if (!valid1 || !valid2) {
+      if (valid1 !== valid2) {
+        return valid1 ? -1 : 1;
+      }
+    } else if (entry1.value !== entry2.value) {
+      if (criterion.mostRecent) {
+        return entry1.value > entry2.value ? -1 : 1;
+      }
+      const order = compareNames(entry1.value, entry2.value);
+      if (order !== 0) {
+        return order;
+      }
+    }
+    return byTitle(entry1.serie, entry2.serie);
+  });
+  return entries.map(entry => entry.serie);
+}
+
 export function stripNewsByOrigin(data, origine) {
   return data.filter(item => item.ORIGINE == origine);
 }

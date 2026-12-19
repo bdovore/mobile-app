@@ -102,3 +102,143 @@ describe('search filters', () => {
     expect(Helpers.filterSeriesWithSearchKeywords(null, 'tintin')).toBeNull();
   });
 });
+
+describe('series sort', () => {
+  const series = [
+    {ID_SERIE: 1, NOM_SERIE: 'Lucky Luke'},
+    {ID_SERIE: 2, NOM_SERIE: 'astérix'},
+    {ID_SERIE: 3, NOM_SERIE: 'Blake et Mortimer'},
+    {ID_SERIE: 4, NOM_SERIE: 'Aldebaran'},
+  ];
+  const albums = [
+    // Lucky Luke: Goscinny is the most frequent scenarist
+    {
+      ID_SERIE: 1,
+      scpseudo: 'Goscinny, René',
+      depseudo: 'Morris',
+      NOM_EDITEUR: 'Dupuis',
+      DATE_AJOUT: '2020-01-01 10:00:00',
+    },
+    {
+      ID_SERIE: 1,
+      scpseudo: 'Goscinny, René',
+      depseudo: 'Morris',
+      NOM_EDITEUR: 'Dargaud',
+      DATE_AJOUT: '2024-06-01 10:00:00',
+    },
+    {
+      ID_SERIE: 1,
+      scpseudo: 'Morris',
+      depseudo: 'Morris',
+      NOM_EDITEUR: 'Dargaud',
+      DATE_AJOUT: '2021-01-01 10:00:00',
+    },
+    // Astérix: the placeholder is skipped
+    {
+      ID_SERIE: 2,
+      scpseudo: '<Indéterminé>',
+      depseudo: 'Uderzo, Albert',
+      NOM_EDITEUR: 'Hachette',
+      DATE_AJOUT: '2023-01-01 10:00:00',
+    },
+    {
+      ID_SERIE: 2,
+      scpseudo: 'Goscinny, René',
+      depseudo: '<n&b>',
+      NOM_EDITEUR: 'Dargaud',
+      DATE_AJOUT: '2019-01-01 10:00:00',
+    },
+    // Blake et Mortimer: the scenarist is unknown
+    {
+      ID_SERIE: 3,
+      scpseudo: '<n&b>',
+      depseudo: 'Jacobs, Edgar P.',
+      NOM_EDITEUR: 'Blake et Mortimer',
+      DATE_AJOUT: '2025-01-01 10:00:00',
+    },
+    // Aldebaran: no album in the collection
+  ];
+  const titles = (mode, items = albums) =>
+    Helpers.sliceSortSeries(series, mode, items).map(s => s.NOM_SERIE);
+
+  it('sorts by title regardless of case and accents', () => {
+    expect(titles(0)).toEqual([
+      'Aldebaran',
+      'astérix',
+      'Blake et Mortimer',
+      'Lucky Luke',
+    ]);
+    // The given list is not modified
+    expect(series[0].NOM_SERIE).toBe('Lucky Luke');
+  });
+
+  it('sorts numbers in natural order', () => {
+    const tomes = [
+      {ID_SERIE: 1, NOM_SERIE: 'XIII 10'},
+      {ID_SERIE: 2, NOM_SERIE: 'XIII 2'},
+    ];
+    expect(Helpers.sliceSortSeries(tomes).map(s => s.ID_SERIE)).toEqual([2, 1]);
+  });
+
+  it('sorts by most frequent scenarist, series without one at the end', () => {
+    // Goscinny for both Astérix and Lucky Luke: sorted by title
+    expect(titles(1)).toEqual([
+      'astérix',
+      'Lucky Luke',
+      'Aldebaran',
+      'Blake et Mortimer',
+    ]);
+  });
+
+  it('sorts by artist and by publisher', () => {
+    expect(titles(2)).toEqual([
+      'Blake et Mortimer',
+      'Lucky Luke',
+      'astérix',
+      'Aldebaran',
+    ]);
+    // Lucky Luke: Dargaud (2) before Dupuis (1); Astérix: Dargaud and
+    // Hachette (1 each), Dargaud first alphabetically
+    expect(titles(3)).toEqual([
+      'Blake et Mortimer',
+      'astérix',
+      'Lucky Luke',
+      'Aldebaran',
+    ]);
+  });
+
+  it('breaks frequency ties alphabetically', () => {
+    const values = Helpers.getSeriesAlbumValues(
+      [
+        {ID_SERIE: 1, NOM_EDITEUR: 'Dupuis'},
+        {ID_SERIE: 1, NOM_EDITEUR: 'Casterman'},
+      ],
+      'NOM_EDITEUR',
+    );
+    expect(values.get(1)).toBe('Casterman');
+  });
+
+  it('sorts by last addition, most recent first', () => {
+    expect(titles(4)).toEqual([
+      'Blake et Mortimer',
+      'Lucky Luke',
+      'astérix',
+      'Aldebaran',
+    ]);
+  });
+
+  it('skips the series and albums deleted from the database meanwhile', () => {
+    const kept = realmObject({ID_SERIE: 1, NOM_SERIE: 'Tintin'});
+    const removed = realmObject({ID_SERIE: 2, NOM_SERIE: 'Spirou'});
+    removed.delete();
+    const album = realmObject({ID_SERIE: 1, scpseudo: 'Hergé'});
+    album.delete();
+    expect(Helpers.sliceSortSeries([kept, removed], 1, [album])).toEqual([
+      kept,
+    ]);
+  });
+
+  it('accepts a list that is not loaded yet', () => {
+    expect(Helpers.sliceSortSeries(null, 1, null)).toEqual([]);
+  });
+});
