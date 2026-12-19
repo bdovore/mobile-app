@@ -15,6 +15,8 @@ import renderer, {act} from 'react-test-renderer';
 import {useCodeScanner} from 'react-native-vision-camera';
 import BarcodeScanner from '../screens/BarcodeScanner';
 import * as APIManager from '../api/APIManager';
+import CollectionManager from '../api/CollectionManager';
+import * as Helpers from '../api/Helpers';
 
 jest.mock('react-native-vision-camera', () => ({
   Camera: Object.assign(() => null, {
@@ -209,4 +211,81 @@ it('searches the EAN when a CODE_128 label is also in view', async () => {
   await scan([libraryLabel, ean, priceLabel]);
   expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(1);
   expect(APIManager.fetchAlbum.mock.calls[0][1]).toEqual({EAN: ean.value});
+});
+
+// ── Adding mode ──
+
+describe('adding mode', () => {
+  const albumOf = code => ({
+    ID_TOME: Number(code.slice(-4)),
+    ID_EDITION: 1,
+    TITRE_TOME: 'Album ' + code,
+    NOM_SERIE: 'Série',
+  });
+  const eanA = {type: 'ean-13', value: '9782505000123'};
+  const eanB = {type: 'ean-13', value: '9782505000456'};
+  let answers;
+
+  const scanAndWait = async codes => {
+    await scan(codes);
+    await act(async () => jest.advanceTimersByTime(2000));
+  };
+
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    global.isConnected = true;
+    jest.spyOn(Helpers, 'showToast').mockImplementation(() => {});
+    APIManager.fetchAlbum.mockImplementation((callback, params) =>
+      callback({error: '', items: [albumOf(params.EAN)]}),
+    );
+    answers = [];
+    CollectionManager.addAlbumToCollection.mockImplementation(
+      (album, callback) => answers.push({album, callback}),
+    );
+    const addButton = tree.root
+      .findAll(node => node.props.onPress && node.props.style)
+      .find(
+        node => node.findAll(t => t.props.children === 'Ajouter').length > 0,
+      );
+    await act(async () => addButton.props.onPress());
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    Helpers.showToast.mockRestore();
+  });
+
+  const addedToasts = () =>
+    Helpers.showToast.mock.calls.filter(
+      call => call[1] === 'Nouvel album ajouté à la collection',
+    );
+
+  it('reports the album as added only once the server confirmed it', async () => {
+    await scanAndWait([eanA]);
+    expect(answers.length).toBe(1);
+    expect(addedToasts().length).toBe(0);
+
+    await act(async () => answers[0].callback({error: ''}));
+    expect(addedToasts().length).toBe(1);
+  });
+
+  it('does not report an album that could not be added', async () => {
+    await scanAndWait([eanA]);
+    await act(async () => answers[0].callback({error: 'Erreur serveur'}));
+    expect(addedToasts().length).toBe(0);
+
+    // The code can be scanned again
+    await scanAndWait([eanA]);
+    expect(answers.length).toBe(2);
+  });
+
+  it('does not add twice an album scanned again before the server answer', async () => {
+    await scanAndWait([eanA]);
+    await scanAndWait([eanB]);
+    await scanAndWait([eanA]);
+    expect(answers.map(a => a.album.ID_TOME)).toEqual([123, 456]);
+
+    await act(async () => answers.forEach(a => a.callback({error: ''})));
+    expect(addedToasts().length).toBe(2);
+  });
 });
