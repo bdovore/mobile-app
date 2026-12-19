@@ -28,6 +28,7 @@
 
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
+import * as ReviewManager from '../api/ReviewManager';
 
 const Realm = require('realm');
 
@@ -768,8 +769,11 @@ class CCollectionManager {
             "Erreur inattendue lors de l'ajout.",
             result.error,
           );
-        } else if (global.verbose) {
-          Helpers.showToast(false, 'Album ajouté à la collection.');
+        } else {
+          if (global.verbose) {
+            Helpers.showToast(false, 'Album ajouté à la collection.');
+          }
+          ReviewManager.recordPositiveAction();
         }
       },
       {

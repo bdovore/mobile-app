@@ -34,6 +34,7 @@ import {Icon} from '../components/Icon';
 import {MenuCard, MenuRow, MenuSheet} from '../components/MenuSheet';
 import {getMenuTheme} from '../styles/MenuTheme';
 import * as Helpers from '../api/Helpers';
+import * as ReviewManager from '../api/ReviewManager';
 
 const pkg = require('../app.json');
 
@@ -97,6 +98,17 @@ function AboutPanel({isVisible, visibleSetter}) {
           title="Discord"
           subtitle="Rejoindre la communauté"
           onPress={() => Linking.openURL('https://discord.gg/NJVptrR9y9')}
+          right={openIcon}
+        />
+        <MenuRow
+          icon="star-outline"
+          title="Noter l'application"
+          subtitle={
+            Platform.OS === 'ios'
+              ? "Laisser un avis sur l'App Store"
+              : 'Laisser un avis sur le Play Store'
+          }
+          onPress={ReviewManager.openStorePage}
           right={openIcon}
           isLast
         />
