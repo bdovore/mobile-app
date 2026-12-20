@@ -127,6 +127,8 @@ beforeEach(() => {
   global.albumGridSize = 'medium';
   albums = [
     {
+      ID_TOME: 1,
+      ID_EDITION: 10,
       ID_SERIE: 1,
       NOM_SERIE: 'Alpha',
       TITRE_TOME: 'Premier',
@@ -135,6 +137,8 @@ beforeEach(() => {
       FLG_NUM: 'O',
     },
     {
+      ID_TOME: 2,
+      ID_EDITION: 20,
       ID_SERIE: 2,
       NOM_SERIE: 'Beta',
       TITRE_TOME: 'Second',
@@ -1215,6 +1219,8 @@ describe('alphabetical index', () => {
     });
     names.push('Zz', 'Zz 2', 'Zz 3');
     return names.map((name, i) => ({
+      ID_TOME: i + 1,
+      ID_EDITION: i + 1,
       ID_SERIE: i + 1,
       NOM_SERIE: name,
       TITRE_TOME: name,
