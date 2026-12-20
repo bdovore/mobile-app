@@ -263,22 +263,19 @@ function SerieScreen({route, navigation}) {
   const onPressAuteur = auteur => openAuthor(navigation, auteur);
 
   const renderAlbum = useCallback(
-    ({item, index}) =>
-      Helpers.isValid(item) &&
-      (global.showExcludedAlbums ||
-        (!global.showExcludedAlbums &&
-          !CollectionManager.isAlbumExcluded(item))) && (
-        <AlbumItem
-          navigation={navigation}
-          item={Helpers.toDict(
-            CollectionManager.getFirstAlbumEditionOfSerieInCollection(item),
-          )}
-          index={index}
-          dontShowSerieScreen={true}
-          showExclude={true}
-          refreshCallback={toggle}
-        />
-      ),
+    // The sections hold only the albums to display (see sections)
+    ({item, index}) => (
+      <AlbumItem
+        navigation={navigation}
+        item={Helpers.toDict(
+          CollectionManager.getFirstAlbumEditionOfSerieInCollection(item),
+        )}
+        index={index}
+        dontShowSerieScreen={true}
+        showExclude={true}
+        refreshCallback={toggle}
+      />
+    ),
     [navigation, toggle],
   );
 
@@ -320,30 +317,32 @@ function SerieScreen({route, navigation}) {
   );
 
   // Sections are only rebuilt when their content may have changed (toggleElement
-  // is bumped whenever an album flag changes, e.g. excluded)
+  // is bumped whenever an album flag changes, e.g. excluded). The hidden
+  // excluded albums are filtered beforehand: they must not be counted, nor
+  // leave holes in the grid or shift the rows of the list (getItemLayout).
   const sections = useMemo(() => {
-    const nonEmpty = serieAlbums
-      .filter(s => s.data.length > 0)
-      .map((section, index) => ({
-        ...section,
-        index,
-        count: section.data.length,
-      }));
-    if (!gridMode) {
-      return nonEmpty;
-    }
-    // Excluded albums are filtered beforehand so that they do not leave holes in the grid
-    return chunkSections(
-      nonEmpty.map(section => ({
+    const nonEmpty = serieAlbums.filter(s => s.data.length > 0);
+    let visible = nonEmpty
+      .map(section => ({
         ...section,
         data: section.data.filter(
           album =>
             Helpers.isValid(album) &&
             (showExcludedAlbums || !CollectionManager.isAlbumExcluded(album)),
         ),
-      })),
-      numColumns,
-    );
+      }))
+      .filter(section => section.data.length > 0);
+    if (visible.length === 0 && nonEmpty.length > 0) {
+      // All the albums are hidden: the first header is kept, with the switch
+      // that shows them again
+      visible = [{...nonEmpty[0], data: []}];
+    }
+    visible = visible.map((section, index) => ({
+      ...section,
+      index,
+      count: section.data.length,
+    }));
+    return gridMode ? chunkSections(visible, numColumns) : visible;
     // toggleElement is not read but bumped when an album flag changes: the
     // excluded albums are read from the database
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -306,7 +306,7 @@ class CSettingsManager {
 
   // Returns true if device is detected as a tablet (empirical guess for Android!)
   isTablet() {
-    if (Platform.os === 'ios') {
+    if (Platform.OS === 'ios') {
       return Platform.isPad;
     }
 

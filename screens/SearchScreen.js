@@ -387,6 +387,15 @@ function CatalogueList({params, open, onWiden}) {
   const theme = getMenuTheme();
   const {page, busy, error, load} = useCatalogue(params);
   const [expanded, setExpanded] = useState(null);
+  // The list is kept while the search is typed (no flicker): a new search
+  // shows its results from the top, with no series expanded
+  const list = useRef(null);
+  useEffect(() => {
+    setExpanded(null);
+    list.current
+      ?.getScrollResponder?.()
+      ?.scrollTo?.({x: 0, y: 0, animated: false});
+  }, [params]);
   const sections = Object.entries(page?.groups || {})
     .filter(([, group]) => group.rows.length)
     .map(([kind, group]) => ({
@@ -398,6 +407,7 @@ function CatalogueList({params, open, onWiden}) {
 
   return (
     <SectionList
+      ref={list}
       sections={sections}
       keyboardShouldPersistTaps="handled"
       stickySectionHeadersEnabled={false}
@@ -638,7 +648,6 @@ export default function SearchScreen({navigation}) {
       </View>
       {!!query && (
         <CatalogueList
-          key={JSON.stringify(search)}
           params={search}
           open={open}
           onWiden={() => setGenre('0')}

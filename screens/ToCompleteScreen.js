@@ -129,6 +129,9 @@ function ToCompleteScreen({route, navigation}) {
   // Identifies the last fetch: the results of a fetch superseded by a new one
   // (refresh, reconnection) are ignored, so that they are not added twice
   const fetchRequest = useRef(0);
+  // Error of the series of the current fetch: the albums are fetched next,
+  // and their success must not hide it
+  const seriesError = useRef('');
 
   const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
@@ -265,6 +268,7 @@ function ToCompleteScreen({route, navigation}) {
   };
 
   const fetchSeries = requestId => {
+    seriesError.current = '';
     series = [];
     loadedSeries = 0;
     APIManager.fetchSeriesManquants(
@@ -279,6 +283,9 @@ function ToCompleteScreen({route, navigation}) {
     console.debug('series ' + (result.done ? 'done' : 'in progress'));
     console.debug(result.items.length + ' series to complete fetched');
     series.push(...result.items);
+    if (result.error) {
+      seriesError.current = result.error;
+    }
     setErrortext(result.error);
     loadedSeries += result.items.length;
 
@@ -308,7 +315,8 @@ function ToCompleteScreen({route, navigation}) {
     console.debug('albums ' + (result.done ? 'done' : 'in progress'));
     console.debug(result.items.length + ' albums fetched so far');
     albums.push(...result.items);
-    setErrortext(result.error);
+    const error = result.error || seriesError.current;
+    setErrortext(error);
     loadedAlbums += result.items.length;
 
     applyAlbumsFilters();
@@ -320,7 +328,10 @@ function ToCompleteScreen({route, navigation}) {
     if (result.done) {
       setLoading(false);
       // On error, the fetch will be done again next time
-      fetchedToken.current = result.error ? '' : global.token;
+      fetchedToken.current = error ? '' : global.token;
+      if (error) {
+        global.collectionManquantsUpdated = false;
+      }
     }
   };
 

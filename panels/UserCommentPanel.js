@@ -63,6 +63,16 @@ function MakeComment(album, comment, rate) {
   };
 }
 
+// Message of an error given by the server request (a boolean for an HTTP error)
+function errorMessage(error) {
+  if (!error) {
+    return '';
+  }
+  return error === true
+    ? "Le serveur n'a pas pu traiter la demande. Réessayez plus tard."
+    : String(error);
+}
+
 function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
   const theme = getMenuTheme();
 
@@ -107,13 +117,17 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
     initForm();
   }, [isVisible, initForm]);
 
+  // Note sent to the server: an integer from 1 to 10 (half stars). A note of
+  // 0 would remove the rating.
+  const serverNote = Math.min(10, Math.max(1, Math.round(rate * 2)));
+
   const onSaveComment = () => {
     setLoading('save');
     setErrortext('');
     APIManager.sendAlbumComment(
       album.ID_TOME,
       onCommentSaved,
-      rate * 2,
+      serverNote,
       comment,
     )
       .then(() => {})
@@ -121,20 +135,20 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
   };
 
   const onCommentSaved = result => {
-    setErrortext(result.error);
+    setErrortext(errorMessage(result.error));
     setLoading(null);
     if (!result.error) {
-      CollectionManager.setUserRating(album, rate * 2, comment);
+      CollectionManager.setUserRating(album, serverNote, comment);
       // Add the updated or new comment into the local/temporary copy of album comments
       const existingComment = comments.find(
         item => item.username == global.login,
       );
       if (existingComment) {
         existingComment.COMMENT = comment;
-        existingComment.NOTE = rate * 2;
+        existingComment.NOTE = serverNote;
         existingComment.DTE_POST = Helpers.getNowDateString();
       } else {
-        comments.unshift(MakeComment(album, comment, rate * 2));
+        comments.unshift(MakeComment(album, comment, serverNote));
       }
       visibleSetter(false);
     }
@@ -149,7 +163,7 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
   };
 
   const onDeleteCommentSaved = result => {
-    setErrortext(result.error);
+    setErrortext(errorMessage(result.error));
     setLoading(null);
     if (!result.error) {
       CollectionManager.setUserRating(album, 0, '');
@@ -179,7 +193,6 @@ function UserCommentPanel({album, comments, isVisible, visibleSetter}) {
             editable={true}
             callback={setRate}
             showRate
-            tintColor={theme.card}
             imageSize={28}
           />
         </View>

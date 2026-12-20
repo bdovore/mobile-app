@@ -100,10 +100,12 @@ function NewsScreen({route, navigation}) {
   } = useAlbumPresentation();
 
   const [collectionGenre, setCollectionGenre] = useState(1);
-  const [errortext, setErrortext] = useState('');
+  // Error and loading state of each tab (my news, trends, forthcoming): the
+  // three lists are fetched at once, and one must not hide the state of another
+  const [errors, setErrors] = useState(['', '', '']);
   const [forthcomingAlbums, setForthcomingAlbums] = useState([]);
   const [keywords, setKeywords] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoadingTabs] = useState([false, false, false]);
   const [newsMode, setNewsMode] = useState(0);
   const [scrollPos, setScrollPos] = useState([40, 40, 40]);
   const [toggleElement, setToggleElement] = useState(Date.now());
@@ -124,6 +126,10 @@ function NewsScreen({route, navigation}) {
   const forthcomingSort = useTabSort(2);
   const currentSort = [userNewsSort, trendSort, forthcomingSort][newsMode];
   const flatList = useRef();
+  const setTabState = (setter, tab, value) =>
+    setter(values => values.map((current, i) => (i === tab ? value : current)));
+  const setError = (tab, error) => setTabState(setErrors, tab, error ?? '');
+  const setLoading = (tab, value) => setTabState(setLoadingTabs, tab, value);
   // Identifies the last request of the genre news: the late answers of a
   // previous genre are ignored
   const newsRequest = useRef(0);
@@ -203,7 +209,7 @@ function NewsScreen({route, navigation}) {
       if (global.verbose) {
         Helpers.showToast(false, 'Téléchargement des news...');
       }
-      setLoading(true);
+      setLoading(0, true);
       setUserNewsAlbums([]);
       setScrollPos([40, 40, 40]);
       APIManager.fetchUserNews({navigation: navigation}, onUserNewsFetched, {
@@ -211,7 +217,8 @@ function NewsScreen({route, navigation}) {
       })
         .then()
         .catch(error => {
-          setLoading(false);
+          setLoading(0, false);
+          cachedToken = '';
           console.debug(error);
         });
     } else if (userNewsAlbums.length === 0) {
@@ -235,15 +242,20 @@ function NewsScreen({route, navigation}) {
         }
       };
       setTrendAlbums([]);
+      setLoading(1, true);
       APIManager.fetchNews(
         newsModeMap[collectionGenre],
         {navigation: navigation},
         ifCurrent(onTrendFetched),
       )
         .then()
-        .catch(error => console.debug(error));
+        .catch(error => {
+          setLoading(1, false);
+          console.debug(error);
+        });
 
       setForthcomingAlbums([]);
+      setLoading(2, true);
       APIManager.fetchNews(
         newsModeMap[collectionGenre],
         {navigation: navigation},
@@ -252,7 +264,7 @@ function NewsScreen({route, navigation}) {
       )
         .then()
         .catch(error => {
-          setLoading(false);
+          setLoading(2, false);
           console.debug(error);
         });
     } else if (trendAlbums.length === 0) {
@@ -266,24 +278,25 @@ function NewsScreen({route, navigation}) {
   const onUserNewsFetched = async result => {
     console.debug('user news fetched!');
     setUserNewsAlbums(result.items);
-    setErrortext(result.error);
-    setLoading(false);
-    cachedToken = global.token;
+    setError(0, result.error);
+    setLoading(0, false);
+    // After a failure, the news are fetched again when the screen is shown again
+    cachedToken = result.error ? '' : global.token;
     scrollToTop();
   };
 
   const onForthcomingAlbumsFetched = async result => {
     console.debug('User forthcoming albums fetched!');
     setForthcomingAlbums(result.items);
-    setErrortext(result.error);
-    setLoading(false);
+    setError(2, result.error);
+    setLoading(2, false);
   };
 
   const onTrendFetched = async result => {
     console.debug('Trend albums fetched!');
     setTrendAlbums(result.items);
-    setErrortext(result.error);
-    setLoading(false);
+    setError(1, result.error);
+    setLoading(1, false);
   };
 
   // Displayed lists, derived from the lists received (kept in the server
@@ -426,8 +439,8 @@ function NewsScreen({route, navigation}) {
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       <View style={{flex: 1, marginLeft: 1}} onLayout={onLayout}>
-        {errortext ? (
-          <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
+        {errors[newsMode] ? (
+          <Text style={CommonStyles.errorTextStyle}>{errors[newsMode]}</Text>
         ) : null}
         {isConnected ? (
           <FlatList
@@ -450,7 +463,7 @@ function NewsScreen({route, navigation}) {
               <RefreshControl
                 colors={[bdovorlightred, bdovored]}
                 tintColor={bdovored}
-                refreshing={loading}
+                refreshing={loading[newsMode]}
                 onRefresh={() => {
                   fetchUserNewsData();
                   fetchNewsData();

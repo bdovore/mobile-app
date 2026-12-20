@@ -94,6 +94,13 @@ const GETHeaders = new Headers({
   'Content-Type': 'application/json',
 });
 
+// A request whose answer (body included) is not received within this delay is
+// aborted: on a network that no longer answers, fetch may never end, and the
+// screens waiting for it (e.g. the collection sync) would load forever.
+export const REQUEST_TIMEOUT = 45000;
+export const TIMEOUT_ERROR =
+  'Le serveur ne répond pas. Vérifiez votre connexion et réessayez.';
+
 const fetchZIP = async (url, signal) => {
   await AuthManager.initialize();
   if (global.forceOffline) {
@@ -104,12 +111,41 @@ const fetchZIP = async (url, signal) => {
   if (token) {
     headers.set('Authorization', 'Bearer ' + token);
   }
-  const response = await fetch(url, {
-    method: 'GET',
-    headers,
-    credentials: 'omit',
-    ...(signal ? {signal} : {}),
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT);
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort);
+  if (signal?.aborted) {
+    controller.abort();
+  }
+  const done = () => {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
+  };
+  // Not retried: the network already did not answer for REQUEST_TIMEOUT
+  const timeoutError = error =>
+    timedOut
+      ? Object.assign(new Error(TIMEOUT_ERROR), {code: 'timeout'})
+      : error;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers,
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+  } catch (error) {
+    done();
+    throw timeoutError(error);
+  }
+  if (!response.ok) {
+    done();
+  }
   if (response.status === 401) {
     if (token) {
       await AuthManager.clearSession(token);
@@ -121,6 +157,7 @@ const fetchZIP = async (url, signal) => {
     );
   }
   if (token !== AuthManager.getToken()) {
+    done();
     throw new AuthManager.AccountError(
       'La session a changé.',
       'session_changed',
@@ -131,7 +168,14 @@ const fetchZIP = async (url, signal) => {
   }
   const parseJSON = response.json.bind(response);
   response.json = async () => {
-    const data = await parseJSON();
+    let data;
+    try {
+      data = await parseJSON();
+    } catch (error) {
+      throw timeoutError(error);
+    } finally {
+      done();
+    }
     if (token !== AuthManager.getToken()) {
       throw new AuthManager.AccountError(
         'La session a changé.',
@@ -350,7 +394,11 @@ export async function fetchJSON(
                     ': ' +
                     error,
                 );
-                if (pageRetry > 0 && global.isConnected) {
+                if (
+                  pageRetry > 0 &&
+                  global.isConnected &&
+                  error.code !== 'timeout'
+                ) {
                   setTimeout(() => loadPage(page, pageRetry - 1), 1000);
                 } else {
                   showConnectionError(
@@ -385,7 +433,11 @@ export async function fetchJSON(
               context.navigation.navigate('Login');
             }
             onFailure(error.message);
-          } else if (retry > 0 && global.isConnected) {
+          } else if (
+            retry > 0 &&
+            global.isConnected &&
+            error.code !== 'timeout'
+          ) {
             console.debug(error);
             if (global.verbose) {
               Helpers.showToast(
@@ -550,14 +602,11 @@ export async function fetchUserNews(context, callback, params = {}) {
   });
 }
 
+// The wishlist is fetched page by page like the collection: a single page
+// would truncate it, and the sync would then remove the missing albums.
 export async function fetchWishlist(context, callback, params = {}) {
-  fetchJSONData('Useralbum', context, callback, {
-    ...{
-      mode: 2,
-      page: 1,
-      length: 999,
-      flg_achat: 'O',
-    },
+  fetchCollectionData('Useralbum', context, callback, {
+    flg_achat: 'O',
     ...params,
   });
 }
@@ -572,7 +621,7 @@ export async function fetchMyCollection(context, callback) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: {}});
+      callback({error: error.message ?? String(error), items: {}});
     });
 }
 
@@ -586,7 +635,7 @@ export async function fetchCollectionStat(by, context, callback) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: {}});
+      callback({error: error.message ?? String(error), items: {}});
     });
 }
 export async function fetchSimilAlbums(id_tome, callback) {
@@ -601,7 +650,7 @@ export async function fetchSimilAlbums(id_tome, callback) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: [], nbItems: 0});
+      callback({error: error.message ?? String(error), items: [], nbItems: 0});
     });
 }
 
@@ -618,7 +667,7 @@ export async function fetchAlbumComments(id_tome, callback, all = 0) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: [], nbItems: 0});
+      callback({error: error.message ?? String(error), items: [], nbItems: 0});
     });
 }
 
@@ -644,7 +693,7 @@ export async function sendAlbumComment(
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString()});
+      callback({error: error.message ?? String(error)});
     });
 }
 
@@ -686,8 +735,40 @@ export async function fetchSponsors(callback, params = {}) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString(), items: [], nbItems: 0});
+      callback({error: error.message ?? String(error), items: [], nbItems: 0});
     });
+}
+
+// Timestamps of the changes of the collection made by the app
+const ownTimestamps = new Set();
+
+// After a change of the collection made by the app, the local collection is
+// still in sync with the server only if nothing changed it elsewhere (website,
+// other device) since the last sync: the server timestamp before the change
+// (previous_timestamp) must then be the local one, or the one of another
+// change made by the app. Otherwise the local timestamp is kept, so that the
+// collection is synchronized again.
+function onCollectionUpdated({timestamp, previous_timestamp: previous}) {
+  if (previous === undefined) {
+    // Servers before 2027 do not give it
+    AuthManager.saveCollectionTimestamp(timestamp);
+    Helpers.saveTimestamp();
+    return;
+  }
+  const wasInSync = global.localTimestamp == global.serverTimestamp;
+  const changedElsewhere =
+    previous != global.localTimestamp && !ownTimestamps.has(previous);
+  ownTimestamps.add(timestamp);
+  // Answers may arrive in any order: the server timestamp is the latest one
+  if (!global.serverTimestamp || timestamp > global.serverTimestamp) {
+    AuthManager.saveCollectionTimestamp(timestamp);
+  }
+  if (changedElsewhere) {
+    console.debug('Collection changed elsewhere since the last sync');
+    AuthManager.notifyCollectionChange(timestamp);
+  } else if (wasInSync) {
+    Helpers.saveTimestamp();
+  }
 }
 
 export async function updateCollection(func, callback, params = {}) {
@@ -702,8 +783,7 @@ export async function updateCollection(func, callback, params = {}) {
     .then(resp => resp.json())
     .then(response => {
       if (response.error == '') {
-        AuthManager.saveCollectionTimestamp(response.timestamp);
-        Helpers.saveTimestamp();
+        onCollectionUpdated(response);
       }
       // Some functions also return the albums they changed (e.g. wishlistSerie)
       callback(
@@ -714,7 +794,7 @@ export async function updateCollection(func, callback, params = {}) {
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
-      callback({error: error.toString()});
+      callback({error: error.message ?? String(error)});
     });
 }
 

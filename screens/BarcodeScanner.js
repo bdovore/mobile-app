@@ -114,6 +114,8 @@ function BarcodeScanner({route, navigation}) {
   // FIX 1 - Écran noir : délai d'activation + état "caméra prête"
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  // UIDs of the albums being added (waiting for the server answer)
+  const addingAlbums = useRef(new Set());
 
   const device = useCameraDevice('back');
 
@@ -203,15 +205,30 @@ function BarcodeScanner({route, navigation}) {
         let albumName = Helpers.getAlbumName(album);
         albumName +=
           albumName != album.NOM_SERIE ? ' / ' + album.NOM_SERIE : '';
-        if (!CollectionManager.isAlbumInCollection(album)) {
-          CollectionManager.addAlbumToCollection(album);
-          Helpers.showToast(
-            false,
-            'Nouvel album ajouté à la collection',
-            albumName,
-          );
-          setNbAddedAlbums(count => count + 1);
-          setLastAddedAlbum(albumName);
+        const albumUID = Helpers.getAlbumUID(album);
+        if (
+          !CollectionManager.isAlbumInCollection(album) &&
+          !addingAlbums.current.has(albumUID)
+        ) {
+          // The album is reported as added once the server has confirmed it
+          // (an error is shown by the CollectionManager otherwise). Until then
+          // it is not added again if it is scanned again.
+          addingAlbums.current.add(albumUID);
+          CollectionManager.addAlbumToCollection(album, addResult => {
+            addingAlbums.current.delete(albumUID);
+            if (addResult.error) {
+              // The same code can be scanned again
+              setLastEan(current => (current === ean ? '' : current));
+              return;
+            }
+            Helpers.showToast(
+              false,
+              'Nouvel album ajouté à la collection',
+              albumName,
+            );
+            setNbAddedAlbums(count => count + 1);
+            setLastAddedAlbum(albumName);
+          });
         } else {
           Helpers.showToast(
             true,

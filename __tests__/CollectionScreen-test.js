@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Dimensions, FlatList} from 'react-native';
+import {Dimensions, FlatList, Text} from 'react-native';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionScreen from '../screens/CollectionScreen';
@@ -86,6 +86,7 @@ jest.mock('../api/Helpers', () => ({
   SerieSortCriteria: {5: {fromSerie: true}},
   safeScrollToOffset: jest.fn(),
   pluralWord: () => '',
+  showToast: jest.fn(),
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
   isValid: () => true,
   toDict: item => item,
@@ -126,6 +127,8 @@ beforeEach(() => {
   global.albumGridSize = 'medium';
   albums = [
     {
+      ID_TOME: 1,
+      ID_EDITION: 10,
       ID_SERIE: 1,
       NOM_SERIE: 'Alpha',
       TITRE_TOME: 'Premier',
@@ -134,6 +137,8 @@ beforeEach(() => {
       FLG_NUM: 'O',
     },
     {
+      ID_TOME: 2,
+      ID_EDITION: 20,
       ID_SERIE: 2,
       NOM_SERIE: 'Beta',
       TITRE_TOME: 'Second',
@@ -649,6 +654,42 @@ it('ignores the late results of a missing albums fetch superseded by a refresh',
   }
 });
 
+it('keeps the error of the missing series when the missing albums are fetched', () => {
+  global.isConnected = true;
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  const ERROR = 'Erreur de connexion au serveur.';
+  const shown = () =>
+    toComplete.root
+      .findAllByType(Text)
+      .some(text => text.props.children === ERROR);
+  try {
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    act(() => onSeries({items: [], error: ERROR, totalItems: 0, done: true}));
+    // The albums are fetched next, and succeed
+    const onAlbums = APIManager.fetchAlbumsManquants.mock.calls.slice(-1)[0][1];
+    act(() =>
+      onAlbums({items: [albums[0]], error: '', totalItems: 1, done: true}),
+    );
+
+    // The series failed: an error, not an empty list of series
+    expect(shown()).toBe(true);
+    // ... and they are fetched again next time
+    expect(global.collectionManquantsUpdated).toBe(false);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
 it.each([false, true])(
   'hides ownership only in forthcoming news (grid=%s)',
   gridMode => {
@@ -1052,6 +1093,23 @@ it('keeps the sorts when the collection is downloaded again', () => {
   delete CollectionManager.fetchCollection;
 });
 
+it('reports a failed download of the collection', () => {
+  const Helpers = require('../api/Helpers');
+  global.isConnected = true;
+  CollectionManager.fetchCollection = jest.fn();
+  act(() =>
+    screen.root.findByType(FlatList).props.refreshControl.props.onRefresh(),
+  );
+  const onFetched = CollectionManager.fetchCollection.mock.calls[0][1];
+  act(() => onFetched({items: [], done: true, error: 'Connexion perdue'}, 1));
+  expect(Helpers.showToast).toHaveBeenCalledWith(
+    true,
+    'Erreur lors de la synchronisation de la collection.',
+    'Connexion perdue',
+  );
+  delete CollectionManager.fetchCollection;
+});
+
 it('shows the beginning of the list after a change of sort', () => {
   const Helpers = require('../api/Helpers');
   const sheet = title =>
@@ -1161,6 +1219,8 @@ describe('alphabetical index', () => {
     });
     names.push('Zz', 'Zz 2', 'Zz 3');
     return names.map((name, i) => ({
+      ID_TOME: i + 1,
+      ID_EDITION: i + 1,
       ID_SERIE: i + 1,
       NOM_SERIE: name,
       TITRE_TOME: name,

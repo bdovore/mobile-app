@@ -163,23 +163,24 @@ function AuteurScreen({route, navigation}) {
     console.debug('author albums fetched');
 
     // Sort the albums by serie by putting them in a dictionnary of series
+    // (by id: two series may have the same name)
     let data = result.items;
-    let albums = {};
+    let albums = new Map();
     data.forEach(album => {
-      var key = album.NOM_SERIE;
-      if (key in albums) {
-        albums[key].data.push(album);
+      const key = album.ID_SERIE;
+      if (albums.has(key)) {
+        albums.get(key).data.push(album);
       } else {
-        albums[key] = {
+        albums.set(key, {
           title: album.NOM_SERIE,
           id: album.ID_SERIE,
           data: [album],
-        };
+        });
       }
     });
 
     // Sort the series by name, regardless of case and accents
-    const albumsArray = Object.values(albums).sort((serie1, serie2) =>
+    const albumsArray = [...albums.values()].sort((serie1, serie2) =>
       Helpers.compareNames(serie1.title, serie2.title),
     );
 

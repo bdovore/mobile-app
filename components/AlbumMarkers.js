@@ -339,6 +339,7 @@ export function AlbumMarkers({
             icon={m.icon}
             label={m.label}
             color={m.checked ? m.color : GridColors.off}
+            checked={m.checked}
             processing={isProcessing(m.name)}
             onPress={compact ? undefined : m.onPress}
           />
@@ -355,6 +356,9 @@ export function AlbumMarkers({
           onLongPress={switchExpandMarkers}
           onPress={switchExpandMarkers}
           title="..."
+          accessibilityRole="button"
+          accessibilityLabel="Plus d'informations sur l'album"
+          accessibilityState={{expanded: !!showMore}}
           style={[
             {
               paddingVertical: 8,

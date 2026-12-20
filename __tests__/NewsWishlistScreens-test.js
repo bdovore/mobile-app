@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {FlatList} from 'react-native';
+import {FlatList, RefreshControl, Text} from 'react-native';
 import NewsScreen from '../screens/NewsScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {IconButton} from '../components/IconButton';
@@ -236,6 +236,81 @@ describe('Actualité', () => {
 
     act(() => tree.root.findByType(SegmentedControl).props.onPress(2));
     expect(displayed()).toEqual([30]);
+  });
+
+  describe('errors', () => {
+    const ERROR = 'Erreur de connexion au serveur.';
+    const shownError = () =>
+      tree.root
+        .findAllByType(Text)
+        .map(text => text.props.children)
+        .find(children => children === ERROR) ?? null;
+    const refreshing = () =>
+      tree.root.findByType(RefreshControl).props.refreshing;
+    const selectTab = tab =>
+      act(() => tree.root.findByType(SegmentedControl).props.onPress(tab));
+    const answerNews = (mode, result) => {
+      const call = APIManager.fetchNews.mock.calls
+        .filter(c => (c[3]?.mode === 2) === (mode === 'forthcoming'))
+        .slice(-1)[0];
+      act(() => {
+        call[2](result);
+      });
+    };
+
+    it('shows the error of each tab on its own tab', () => {
+      global.token = 'token-errors';
+      render(renderNews(1));
+      act(() => onFocus());
+      // My news fail, then the trends and the forthcoming albums succeed
+      act(() => {
+        APIManager.fetchUserNews.mock.calls.slice(-1)[0][1]({
+          items: [],
+          error: ERROR,
+        });
+      });
+      answerNews('trends', {items: [album(5)], error: ''});
+      answerNews('forthcoming', {items: [album(6)], error: ''});
+
+      expect(shownError()).toBe(ERROR);
+      selectTab(1);
+      expect(shownError()).toBeNull();
+      selectTab(0);
+      expect(shownError()).toBe(ERROR);
+    });
+
+    it('shows the loading of each tab on its own tab', () => {
+      global.token = 'token-loading';
+      render(renderNews(1));
+      act(() => onFocus());
+      // The trends arrive first: my news are still loading
+      answerNews('trends', {items: [album(5)], error: ''});
+      expect(refreshing()).toBe(true);
+      selectTab(1);
+      expect(refreshing()).toBe(false);
+      selectTab(0);
+      answerUserNews();
+      expect(refreshing()).toBe(false);
+    });
+
+    it('fetches my news again on the next focus after a failure', () => {
+      global.token = 'token-retry';
+      render(renderNews(1));
+      act(() => onFocus());
+      expect(APIManager.fetchUserNews).toHaveBeenCalledTimes(1);
+      act(() => {
+        APIManager.fetchUserNews.mock.calls[0][1]({items: [], error: ERROR});
+      });
+
+      act(() => onFocus());
+      expect(APIManager.fetchUserNews).toHaveBeenCalledTimes(2);
+      answerUserNews();
+      expect(shownError()).toBeNull();
+
+      // Once fetched, they are not fetched again at each focus
+      act(() => onFocus());
+      expect(APIManager.fetchUserNews).toHaveBeenCalledTimes(2);
+    });
   });
 });
 

@@ -63,3 +63,19 @@ it('une synchronisation valide enchaîne toujours les trois étapes', () => {
     true,
   );
 });
+it('une perte de connexion pendant la synchronisation ne la marque pas comme réussie', () => {
+  CollectionManager.fetchSeries.mockRestore();
+  CollectionManager.fetchAlbums.mockRestore();
+  global.db = {};
+  global.isConnected = false;
+  const callback = jest.fn();
+  CollectionManager.fetchCollection({}, callback);
+  expect(callback).toHaveBeenCalledTimes(1);
+  const [result, step] = callback.mock.calls[0];
+  expect(step).toBe(0);
+  expect(result.done).toBe(true);
+  expect(result.error).not.toBe('');
+  expect(Helpers.saveTimestamp).not.toHaveBeenCalled();
+  expect(Helpers.setAndSaveGlobal).not.toHaveBeenCalled();
+  delete global.db;
+});

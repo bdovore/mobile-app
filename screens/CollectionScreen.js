@@ -445,9 +445,15 @@ function CollectionScreen({route, navigation}) {
   const onFetchCollection = (result, type) => {
     setErrortext(result.error);
     if (result.error) {
+      // The sync is aborted on error (the local collection is kept)
       loadingSteps = 0;
       cachedToken = null;
       setLoading(false);
+      Helpers.showToast(
+        true,
+        'Erreur lors de la synchronisation de la collection.',
+        result.error,
+      );
       return;
     }
 
@@ -473,17 +479,7 @@ function CollectionScreen({route, navigation}) {
     if (loadedItems == result.totalItems) {
       loadedItems = 0;
     }
-    if (result.done && result.error) {
-      // The sync is aborted on error (the local collection is kept)
-      loadingSteps = 0;
-      Helpers.showToast(
-        true,
-        'Erreur lors de la synchronisation de la collection.',
-        result.error,
-      );
-    } else {
-      loadingSteps -= result.done ? 1 : 0;
-    }
+    loadingSteps -= result.done ? 1 : 0;
     setLoading(loadingSteps > 0);
     if (loadingSteps === 0) {
       const millis = Date.now() - loadTime;

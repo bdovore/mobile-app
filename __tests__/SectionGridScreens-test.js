@@ -261,6 +261,27 @@ describe('SerieScreen', () => {
     ).not.toContain(101);
   });
 
+  it('does not count nor lay out the hidden excluded albums in list mode', () => {
+    CollectionManager.isAlbumExcluded.mockImplementation(
+      album => album.ID_TOME === 102,
+    );
+    renderSerie();
+    // The rows follow the displayed albums only (getItemLayout counts them)
+    expect(sections()[0].data.map(a => a.ID_TOME)).not.toContain(102);
+    expect(sections()[0].data).toHaveLength(albums.length - 1);
+    const header = list().props.renderSectionHeader({section: sections()[0]});
+    expect(header.props.count).toBe(albums.length - 1);
+  });
+
+  it('keeps the switch of the excluded albums when all are hidden', () => {
+    CollectionManager.isAlbumExcluded.mockImplementation(() => true);
+    renderSerie();
+    expect(sections()).toHaveLength(1);
+    expect(sections()[0].data).toHaveLength(0);
+    const header = list().props.renderSectionHeader({section: sections()[0]});
+    expect(header.props.right).not.toBeNull();
+  });
+
   it('switches between list and grid without losing albums', () => {
     renderSerie();
     setGridMode(true);
@@ -320,6 +341,21 @@ describe('AuteurScreen', () => {
     expect(list().props.onViewableItemsChanged).toEqual(expect.any(Function));
     // Also called for the visible section headers
     expect(list().props.keyExtractor(sections()[0], null)).toBe('null');
+  });
+
+  it('does not merge two series with the same name', () => {
+    albums = [
+      ...makeAlbums(2, 1).map(a => ({...a, NOM_SERIE: 'Spirou'})),
+      ...makeAlbums(3, 2).map(a => ({...a, NOM_SERIE: 'Spirou'})),
+    ];
+    renderAuthor();
+    selectSort('serie');
+    expect(
+      sections().map(section => section.data.map(a => a.ID_SERIE)),
+    ).toEqual([
+      [1, 1],
+      [2, 2, 2],
+    ]);
   });
 
   it('opens the serie from a grid section header', () => {

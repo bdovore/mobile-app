@@ -37,3 +37,22 @@ describe('settings loading', () => {
     expect(global.collectionFetched).toBe(true);
   });
 });
+
+describe('tablet detection', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('uses the iPad flag on iOS, whatever the screen size', () => {
+    const {SettingsManager} = loadSettings();
+    const {Dimensions, Platform} = require('react-native');
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    // Small screen (a phone by its size)
+    jest
+      .spyOn(Dimensions, 'get')
+      .mockReturnValue({width: 375, height: 667, scale: 2, fontScale: 1});
+    const isPad = jest.spyOn(Platform, 'isPad', 'get');
+    isPad.mockReturnValue(true);
+    expect(SettingsManager.isTablet()).toBe(true);
+    isPad.mockReturnValue(false);
+    expect(SettingsManager.isTablet()).toBe(false);
+  });
+});

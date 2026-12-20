@@ -172,6 +172,15 @@ const SyncedTables = {
   Wishes: '_id',
 };
 
+// Result of a sync step when the connection is lost during the sync: it is an
+// error, so that the sync stops and the local timestamp is not updated (the
+// collection would otherwise be considered up to date while incomplete)
+const ConnectionLostResult = Object.freeze({
+  items: [],
+  done: true,
+  error: 'Connexion perdue pendant la synchronisation de la collection.',
+});
+
 // Values of the personal attributes of an album that is not owned
 const ResetAlbumValues = {
   comment: '',
@@ -478,7 +487,7 @@ class CCollectionManager {
         isCurrent,
       );
     } else {
-      callback({done: true, items: this.getSeries()});
+      callback(ConnectionLostResult);
     }
   }
 
@@ -499,7 +508,7 @@ class CCollectionManager {
         isCurrent,
       );
     } else {
-      callback({done: true, items: this.getAlbums()});
+      callback(ConnectionLostResult);
     }
   }
 
@@ -514,7 +523,7 @@ class CCollectionManager {
         isCurrent,
       );
     } else {
-      callback({done: true, items: this.getWishes()});
+      callback(ConnectionLostResult);
     }
   }
 
@@ -621,21 +630,43 @@ class CCollectionManager {
     });
   }
 
+  // Add to the collection the regular albums of a serie that are not owned yet.
+  // The callback is called once, when all the albums have been added (or failed).
   addSerieAlbumsToCollection(serie, serieAlbums, callback) {
-    const cb = () => {
-      let nbalbums = 0;
-      for (let i = 0; i < serieAlbums.length; i++) {
-        const album = serieAlbums[i];
-        if (this.getAlbumType(album) === 0) {
-          nbalbums++;
-          this.addAlbumToCollection(album, callback);
-        }
+    const done = (error = '') => {
+      if (callback) {
+        callback({error});
       }
+    };
+
+    const addAlbums = () => {
+      // Only the regular albums, and not the owned ones (whose date of add
+      // would be reset)
+      const albums = serieAlbums.filter(
+        album =>
+          this.getAlbumType(album) === 0 && !this.getAlbumInCollection(album),
+      );
+      if (albums.length === 0) {
+        done();
+        return;
+      }
+      let nbPending = albums.length;
+      let firstError = '';
+      albums.forEach(album =>
+        this.addAlbumToCollection(album, result => {
+          if (result.error && !firstError) {
+            firstError = result.error;
+          }
+          if (--nbPending === 0) {
+            done(firstError);
+          }
+        }),
+      );
       console.debug(
         'série ' +
           serie.ID_SERIE +
           ' (' +
-          nbalbums +
+          albums.length +
           ' albums seulement) added to collection',
       );
     };
@@ -646,32 +677,41 @@ class CCollectionManager {
         'serie ' + serie.ID_SERIE + " not found in collection, let's add it",
       );
       APIManager.fetchSerie(serie.ID_SERIE, result => {
-        if (result.error == '') {
-          const fetchedSerie = result.items[0];
-          try {
-            global.db.write(() => {
-              fetchedSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
-                fetchedSerie.ID_SERIE,
-              );
-              global.db.create(
-                'Series',
-                createEntry(SerieSchema, fetchedSerie),
-                'modified',
-              );
-              console.debug(
-                'serie ' + fetchedSerie.ID_SERIE + ' added to collection',
-              );
-            });
-            cb();
-          } catch (error) {
-            console.log(error);
-          }
+        if (result.error != '') {
+          Helpers.showToast(
+            true,
+            "Erreur lors de l'ajout de la série.",
+            result.error,
+          );
+          done(result.error);
+          return;
         }
+        try {
+          const fetchedSerie = result.items[0];
+          global.db.write(() => {
+            fetchedSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
+              fetchedSerie.ID_SERIE,
+            );
+            global.db.create(
+              'Series',
+              createEntry(SerieSchema, fetchedSerie),
+              'modified',
+            );
+            console.debug(
+              'serie ' + fetchedSerie.ID_SERIE + ' added to collection',
+            );
+          });
+        } catch (error) {
+          console.log(error);
+          done(String(error?.message ?? error));
+          return;
+        }
+        addAlbums();
       });
       return;
     }
 
-    cb();
+    addAlbums();
   }
 
   addAlbumToCollection(album, callback = null) {

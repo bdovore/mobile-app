@@ -270,8 +270,24 @@ export function filterSeriesWithSearchKeywords(series, keywords = '') {
   );
 }
 
+// Current date and time, in local time, as given by the server
+// ('YYYY-MM-DD HH:MM:SS')
 export function getNowDateString() {
-  return replaceAt(new Date(Date.now()).toISOString(), 10, ' ');
+  const now = new Date(Date.now());
+  const pad = value => String(value).padStart(2, '0');
+  return (
+    now.getFullYear() +
+    '-' +
+    pad(now.getMonth() + 1) +
+    '-' +
+    pad(now.getDate()) +
+    ' ' +
+    pad(now.getHours()) +
+    ':' +
+    pad(now.getMinutes()) +
+    ':' +
+    pad(now.getSeconds())
+  );
 }
 
 export function sliceSortByDate(data, field = 'DATE_AJOUT', reversed = false) {

@@ -13,7 +13,9 @@ jest.mock('../api/Helpers', () => ({
   setAndSaveGlobal: jest.fn((name, value) => {
     global[name] = value;
   }),
-  saveTimestamp: jest.fn(),
+  saveTimestamp: jest.fn(() => {
+    global.localTimestamp = global.serverTimestamp;
+  }),
 }));
 jest.mock('../api/SettingsManager', () => ({
   __esModule: true,
@@ -29,6 +31,7 @@ jest.mock('../api/AuthManager', () => ({
   saveCollectionTimestamp: jest.fn(timestamp => {
     global.serverTimestamp = timestamp;
   }),
+  notifyCollectionChange: jest.fn(),
   AccountError: class extends Error {
     constructor(message, code) {
       super(message);
@@ -373,6 +376,54 @@ describe('fetchJSON', () => {
   });
 });
 
+describe('request timeout', () => {
+  // A network that no longer answers: the request ends only when aborted
+  const hangingFetch = () =>
+    jest.fn(
+      (url, {signal}) =>
+        new Promise((resolve, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('Aborted'))),
+        ),
+    );
+
+  it('ends a request without answer with a readable error', async () => {
+    global.fetch = hangingFetch();
+    const callback = jest.fn();
+    APIManager.updateCollection('majcollection', callback, {id_tome: 1});
+    await flush();
+    jest.advanceTimersByTime(APIManager.REQUEST_TIMEOUT - 1);
+    await flush();
+    expect(callback).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1);
+    await flush();
+    expect(callback).toHaveBeenCalledWith({error: APIManager.TIMEOUT_ERROR});
+  });
+
+  it('ends the collection sync instead of loading forever', async () => {
+    global.fetch = hangingFetch();
+    const callback = jest.fn();
+    APIManager.fetchCollectionData('Useralbum', null, callback);
+    await flush();
+    jest.advanceTimersByTime(APIManager.REQUEST_TIMEOUT);
+    await flush();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0][0]).toMatchObject({
+      done: true,
+      error: APIManager.TIMEOUT_ERROR,
+    });
+  });
+
+  it('does not abort a request answered in time', async () => {
+    server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+    const callback = jest.fn();
+    APIManager.updateCollection('majcollection', callback, {id_tome: 1});
+    await flush();
+    expect(callback).toHaveBeenCalledWith({error: ''});
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
 describe('updateCollection', () => {
   it('reports HTTP errors instead of a JSON parse error', async () => {
     server.dataResponses = [jsonResponse(null, 401)];
@@ -391,5 +442,49 @@ describe('updateCollection', () => {
     expect(callback).toHaveBeenCalledWith({error: ''});
     expect(global.serverTimestamp).toBe(77);
     expect(Helpers.saveTimestamp).toHaveBeenCalled();
+  });
+
+  describe('change made elsewhere meanwhile (previous_timestamp)', () => {
+    const T0 = '2026-12-20 10:00:00';
+    const update = async (previous, timestamp) => {
+      server.dataResponses = [
+        jsonResponse({error: '', timestamp, previous_timestamp: previous}),
+      ];
+      APIManager.updateCollection('majcollection', jest.fn(), {id_tome: 1});
+      await flush();
+    };
+
+    beforeEach(() => {
+      global.localTimestamp = T0;
+      global.serverTimestamp = T0;
+    });
+
+    it('stays in sync after a change of the app alone', async () => {
+      await update(T0, '2026-12-20 10:05:00');
+      expect(global.localTimestamp).toBe('2026-12-20 10:05:00');
+      expect(global.serverTimestamp).toBe('2026-12-20 10:05:00');
+      expect(AuthManager.notifyCollectionChange).not.toHaveBeenCalled();
+    });
+
+    it('needs a sync when the collection was changed on the website before', async () => {
+      // An album added on the website at 10:02, unknown to the app
+      await update('2026-12-20 10:02:00', '2026-12-20 10:05:00');
+      expect(global.serverTimestamp).toBe('2026-12-20 10:05:00');
+      expect(global.localTimestamp).toBe(T0);
+      expect(AuthManager.notifyCollectionChange).toHaveBeenCalledTimes(1);
+
+      // A later change of the app does not hide it
+      await update('2026-12-20 10:05:00', '2026-12-20 10:06:00');
+      expect(global.localTimestamp).toBe(T0);
+      expect(global.serverTimestamp).toBe('2026-12-20 10:06:00');
+    });
+
+    it('stays in sync after several changes of the app in a row', async () => {
+      await update(T0, '2026-12-20 10:05:00');
+      await update('2026-12-20 10:05:00', '2026-12-20 10:05:00');
+      await update('2026-12-20 10:05:00', '2026-12-20 10:06:00');
+      expect(global.localTimestamp).toBe('2026-12-20 10:06:00');
+      expect(AuthManager.notifyCollectionChange).not.toHaveBeenCalled();
+    });
   });
 });

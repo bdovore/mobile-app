@@ -187,6 +187,7 @@ export function SerieMarkers({
           icon="cancel"
           label="Ignorer"
           color={isSerieExcluded ? GridColors.excluded : GridColors.off}
+          checked={isSerieExcluded}
           processing={isProcessing('excluding')}
           onPress={onExcludeIt}
         />
