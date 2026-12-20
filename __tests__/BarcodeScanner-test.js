@@ -11,9 +11,15 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import React from 'react';
+import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {useCodeScanner} from 'react-native-vision-camera';
-import BarcodeScanner from '../screens/BarcodeScanner';
+import BarcodeScanner, {
+  CONFIRMATION_DELAY,
+  REQUIRED_READS,
+  confirmRead,
+} from '../screens/BarcodeScanner';
+import {Camera} from 'react-native-vision-camera';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
@@ -26,7 +32,10 @@ jest.mock('react-native-vision-camera', () => ({
   useCameraDevice: () => ({hasTorch: false}),
   useCodeScanner: jest.fn(() => ({})),
 }));
-jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
+let mockIsFocused = true;
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockIsFocused,
+}));
 jest.mock('react-native-toast-message', () => () => null);
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {},
@@ -172,9 +181,16 @@ let tree;
 const scanner = () =>
   useCodeScanner.mock.calls[useCodeScanner.mock.calls.length - 1][0];
 const scan = async codes => act(async () => scanner().onCodeScanned(codes));
+// A code is used once read several times (several frames of the camera)
+const scanConfirmed = async codes => {
+  for (let i = 0; i < REQUIRED_READS; i++) {
+    await scan(codes);
+  }
+};
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockIsFocused = true;
   const navigation = {
     addListener: jest.fn(() => jest.fn()),
     goBack: jest.fn(),
@@ -208,7 +224,7 @@ it('ignores a CODE_128 label alone', async () => {
 });
 
 it('searches the EAN when a CODE_128 label is also in view', async () => {
-  await scan([libraryLabel, ean, priceLabel]);
+  await scanConfirmed([libraryLabel, ean, priceLabel]);
   expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(1);
   expect(APIManager.fetchAlbum.mock.calls[0][1]).toEqual({EAN: ean.value});
 });
@@ -227,7 +243,7 @@ describe('adding mode', () => {
   let answers;
 
   const scanAndWait = async codes => {
-    await scan(codes);
+    await scanConfirmed(codes);
     await act(async () => jest.advanceTimersByTime(2000));
   };
 
@@ -287,5 +303,124 @@ describe('adding mode', () => {
 
     await act(async () => answers.forEach(a => a.callback({error: ''})));
     expect(addedToasts().length).toBe(2);
+  });
+});
+
+// ── Confirmation of the codes read ──
+
+describe('confirmation of a code', () => {
+  const other = {type: 'ean-13', value: '9782505000456'};
+
+  it('uses a code only once read several times', async () => {
+    for (let i = 1; i < REQUIRED_READS; i++) {
+      await scan([ean]);
+    }
+    expect(APIManager.fetchAlbum).not.toHaveBeenCalled();
+    await scan([ean]);
+    expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(1);
+    expect(APIManager.fetchAlbum.mock.calls[0][1]).toEqual({EAN: ean.value});
+  });
+
+  it('ignores a misreading read twice in a row', async () => {
+    // Sequence seen with a real photo: the right code, then twice the valid
+    // code of another album, between other reads of the right code
+    for (const code of [ean, other, other, ean, ean, ean]) {
+      await scan([code]);
+    }
+    expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(1);
+    expect(APIManager.fetchAlbum.mock.calls[0][1]).toEqual({EAN: ean.value});
+  });
+
+  it('confirms a code despite some misreadings among its reads', () => {
+    let reads = [];
+    const read = (code, time) => {
+      const result = confirmRead(reads, code, time);
+      reads = result.reads;
+      return result.confirmed;
+    };
+    expect(read(ean.value, 0)).toBe(false);
+    expect(read(other.value, 100)).toBe(false);
+    expect(read(ean.value, 200)).toBe(false);
+    expect(read(ean.value, 300)).toBe(false);
+    expect(read(other.value, 400)).toBe(false);
+    expect(read(ean.value, 500)).toBe(true);
+    expect(reads).toEqual([]);
+  });
+
+  it('ignores the misreadings of a real photo', () => {
+    // Reads reported by the camera of the emulator aimed at test_isbn.jpg
+    // (EAN 9782205048568, a slanted barcode): one in three is wrong, often
+    // the valid EAN of another album
+    const raw = fs
+      .readFileSync(fixture('test_isbn-reads.txt'), 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => {
+        const [clock, code] = line.split(' ');
+        const [h, m, sec] = clock.split(':').map(Number);
+        const [type, value] = code.split(':');
+        return {time: ((h * 60 + m) * 60 + sec) * 1000, type, value};
+      })
+      .filter(read => ['ean-13', 'ean-8'].includes(read.type));
+    // The scanner ignores the reads for 2 s after a code it uses
+    const used = [];
+    let reads = [];
+    let lockedUntil = 0;
+    for (const {time, value} of raw) {
+      if (time < lockedUntil) {
+        continue;
+      }
+      const result = confirmRead(reads, value, time);
+      reads = result.reads;
+      if (result.confirmed) {
+        used.push(value);
+        lockedUntil = time + 2000;
+      }
+    }
+    expect(raw.filter(read => read.value !== '9782205048568').length).toBe(97);
+    expect(used.length).toBeGreaterThan(0);
+    expect(new Set(used)).toEqual(new Set(['9782205048568']));
+  });
+
+  it('needs all the reads within the delay', () => {
+    const reads = [0, 100, 200].map(time => ({code: ean.value, time}));
+    expect(
+      confirmRead(reads, ean.value, CONFIRMATION_DELAY + 1).confirmed,
+    ).toBe(false);
+    expect(confirmRead(reads, ean.value, CONFIRMATION_DELAY).confirmed).toBe(
+      true,
+    );
+  });
+});
+
+// ── Camera back on the screen ──
+
+describe('camera', () => {
+  const initializing = () =>
+    tree.root
+      .findAllByType(Text)
+      .some(text => text.props.children === 'Initialisation de la caméra…');
+  const rerender = async () =>
+    act(async () =>
+      tree.update(
+        <BarcodeScanner
+          navigation={{addListener: () => () => {}, goBack: jest.fn()}}
+        />,
+      ),
+    );
+
+  it('is shown again when the screen is focused again', async () => {
+    const camera = () => tree.root.findByType(Camera);
+    await act(async () => camera().props.onInitialized());
+    expect(initializing()).toBe(false);
+
+    // Another tab, then back: the camera only restarts (no new initialization)
+    mockIsFocused = false;
+    await rerender();
+    expect(initializing()).toBe(true);
+    mockIsFocused = true;
+    await rerender();
+    await act(async () => camera().props.onStarted?.());
+    expect(initializing()).toBe(false);
   });
 });

@@ -73,11 +73,33 @@ const SCANNED_CODE_TYPES = [
   'itf',
 ];
 
+// A code is used once read REQUIRED_READS times among the last RECENT_READS
+// reads, all within CONFIRMATION_DELAY ms. The camera misreads often a blurred
+// or slanted barcode, and a misreading may be the valid code of another album,
+// even read twice in a row: a majority of the recent reads avoids it.
+export const REQUIRED_READS = 4;
+export const RECENT_READS = 6;
+export const CONFIRMATION_DELAY = 2000;
+
+// Given the recent reads ([{code, time}], oldest first), tells if the code
+// read now is confirmed, and gives the reads to keep for the next one
+export function confirmRead(reads, code, now) {
+  const recent = [...(reads ?? []), {code, time: now}]
+    .slice(-RECENT_READS)
+    .filter(read => now - read.time <= CONFIRMATION_DELAY);
+  if (recent.filter(read => read.code === code).length >= REQUIRED_READS) {
+    return {confirmed: true, reads: []};
+  }
+  return {confirmed: false, reads: recent};
+}
+
 function BarcodeScanner({route, navigation}) {
   const [autoAddMode, setAutoAddMode] = useState(false);
   const [lastEan, setLastEan] = useState('');
   const isFocused = useIsFocused();
   const isScanning = useRef(false);
+  // Recent codes read and not yet confirmed (see confirmRead)
+  const recentReads = useRef([]);
   const [loading, setLoading] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [nbAddedAlbums, setNbAddedAlbums] = useState(0);
@@ -245,6 +267,15 @@ function BarcodeScanner({route, navigation}) {
         if (!ean) {
           return;
         }
+        const {confirmed, reads} = confirmRead(
+          recentReads.current,
+          ean,
+          Date.now(),
+        );
+        recentReads.current = reads;
+        if (!confirmed) {
+          return;
+        }
 
         ReactNativeHapticFeedback.trigger('impactLight', options);
         isScanning.current = true;
@@ -388,6 +419,9 @@ function BarcodeScanner({route, navigation}) {
         // Devices without a flash (some tablets, emulators) refuse any torch mode
         torch={device.hasTorch ? (torchOn ? 'on' : 'off') : undefined}
         onInitialized={() => setCameraReady(true)}
+        // onInitialized is not called again when the camera only restarts
+        // (back on the screen): the stream start shows the camera again
+        onStarted={() => setCameraReady(true)}
         onError={error => console.warn('Camera error:', error)}
       />
 
