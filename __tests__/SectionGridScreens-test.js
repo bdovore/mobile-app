@@ -343,6 +343,21 @@ describe('AuteurScreen', () => {
     expect(list().props.keyExtractor(sections()[0], null)).toBe('null');
   });
 
+  it('does not merge two series with the same name', () => {
+    albums = [
+      ...makeAlbums(2, 1).map(a => ({...a, NOM_SERIE: 'Spirou'})),
+      ...makeAlbums(3, 2).map(a => ({...a, NOM_SERIE: 'Spirou'})),
+    ];
+    renderAuthor();
+    selectSort('serie');
+    expect(
+      sections().map(section => section.data.map(a => a.ID_SERIE)),
+    ).toEqual([
+      [1, 1],
+      [2, 2, 2],
+    ]);
+  });
+
   it('opens the serie from a grid section header', () => {
     setGridMode(true);
     renderAuthor();
