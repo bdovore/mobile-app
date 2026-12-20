@@ -87,15 +87,27 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
   // in the dark theme)
   const placeholderStyle = {backgroundColor: getMenuTheme().chip};
 
+  // Not shown in the white text of the dark theme on a light grey: the colors
+  // of the current theme
+  const theme = getMenuTheme();
   return nodownload && notCached ? (
-    <View style={[{width, height, backgroundColor: 'lightgrey'}, style]}>
+    <View style={[{width, height, backgroundColor: theme.chip}, style]}>
       <Text
         style={[
           CommonStyles.defaultText,
           CommonStyles.evenSmallerText,
-          {textAlign: 'center', height: '100%', textAlignVertical: 'center'},
+          {
+            textAlign: 'center',
+            height: '100%',
+            textAlignVertical: 'center',
+            color: theme.muted,
+          },
         ]}>
-        <Icon name="MaterialIcons/image-not-supported" size={20} />
+        <Icon
+          name="MaterialIcons/image-not-supported"
+          size={20}
+          color={theme.muted}
+        />
         {'\n'}
         Image{'\n'}non disponible{'\n'}hors{' '}
         {!global.isConnected ? 'connexion' : 'WiFi'}

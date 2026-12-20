@@ -98,3 +98,27 @@ it('only uses the cache without WiFi when images are limited to WiFi', async () 
   await render();
   expect(image().props.source.cache).toBe('only-if-cached');
 });
+
+it('shows the placeholder with the colors of the dark theme', async () => {
+  global.isDarkMode = true;
+  try {
+    global.isConnected = false;
+    await render();
+    await act(async () => image().props.onError());
+    const text = tree.root
+      .findAllByType(Text)
+      .find(node =>
+        [].concat(node.props.children).join('').includes('non disponible'),
+      );
+    const textColor = Object.assign({}, ...[].concat(text.props.style)).color;
+    const background = Object.assign(
+      {},
+      ...[].concat(text.parent.props.style),
+    ).backgroundColor;
+    // Light text on a dark background (not on light grey)
+    expect(textColor).toBe('#9a9a9a');
+    expect(background).toBe('rgba(255,255,255,0.07)');
+  } finally {
+    global.isDarkMode = false;
+  }
+});
