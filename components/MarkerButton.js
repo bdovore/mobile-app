@@ -49,9 +49,16 @@ export function MarkerButton({
   const isRed = tone === 'accent';
   const color = checked ? (isRed ? theme.accent : theme.success) : theme.text;
 
+  // A marker is a check box for screen readers: its text and whether it is
+  // checked (or being changed)
   if (processing) {
     return (
-      <View style={CommonStyles.markerStyle}>
+      <View
+        style={CommonStyles.markerStyle}
+        accessible
+        accessibilityRole="checkbox"
+        accessibilityLabel={text}
+        accessibilityState={{checked, busy: true}}>
         <View
           style={[CommonStyles.markerChipStyle, {backgroundColor: theme.chip}]}>
           <ActivityIndicator size="small" color={theme.accent} />
@@ -65,6 +72,9 @@ export function MarkerButton({
     <TouchableOpacity
       onPress={onPress}
       title={text}
+      accessibilityRole="checkbox"
+      accessibilityLabel={text}
+      accessibilityState={{checked}}
       style={CommonStyles.markerStyle}>
       <View
         style={[

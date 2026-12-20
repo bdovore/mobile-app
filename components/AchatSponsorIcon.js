@@ -115,6 +115,8 @@ export function AchatSponsorIcon({album, style}) {
     <TouchableOpacity
       onPress={() => Linking.openURL(item.url)}
       title={item.title}
+      accessibilityRole="link"
+      accessibilityLabel={item.title}
       style={{marginRight: 16}}>
       <Image source={{uri: item.logo}} style={CommonStyles.sponsorIcon} />
     </TouchableOpacity>

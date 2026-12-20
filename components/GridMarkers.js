@@ -64,6 +64,8 @@ export function GridMarkerButton({
   label,
   onPress,
   processing: isProcessing = false,
+  // Toggled marker (undefined for a simple button): told to screen readers
+  checked,
 }) {
   // Callers may pass a bitmask value: native props require a real boolean.
   const processing = Boolean(isProcessing);
@@ -75,7 +77,13 @@ export function GridMarkerButton({
   if (!onPress) {
     // Status badge only
     return (
-      <View style={styles.button} accessible accessibilityLabel={label}>
+      <View
+        style={styles.button}
+        accessible
+        accessibilityLabel={label}
+        accessibilityState={
+          checked === undefined ? undefined : {checked: Boolean(checked)}
+        }>
         {content}
       </View>
     );
@@ -86,8 +94,13 @@ export function GridMarkerButton({
       onPress={onPress}
       disabled={processing}
       hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={label}>
+      accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
+      accessibilityLabel={label}
+      accessibilityState={{
+        disabled: processing,
+        busy: processing,
+        ...(checked === undefined ? {} : {checked: Boolean(checked)}),
+      }}>
       {content}
     </TouchableOpacity>
   );

@@ -75,6 +75,8 @@ export function MenuSheet({
             <Pressable
               onPress={close}
               hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Fermer"
               style={({pressed}) => [
                 styles.closeButton,
                 {backgroundColor: theme.chip},
