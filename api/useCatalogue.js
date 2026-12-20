@@ -108,6 +108,10 @@ export function useCatalogue(params) {
         }
       } catch (e) {
         if (!controller.signal.aborted) {
+          if (!offset) {
+            // The results of the previous params are no longer valid
+            setPage(null);
+          }
           setError(e.message || 'Recherche indisponible.');
         }
       } finally {
@@ -119,8 +123,9 @@ export function useCatalogue(params) {
     [params],
   );
 
+  // The results of the previous params stay displayed until the new ones
+  // arrive: clearing them at each typed letter makes the list flicker
   useEffect(() => {
-    setPage(null);
     setError('');
     setBusy(true);
     const timer = setTimeout(load, params.q && !isbnParams(params.q) ? 300 : 0);

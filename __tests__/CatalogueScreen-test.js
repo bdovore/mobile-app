@@ -455,3 +455,56 @@ it('rappelle le filtre et propose de chercher dans tous les rayons', async () =>
     jest.useRealTimers();
   }
 });
+
+it('garde les résultats affichés pendant la frappe, sans recréer la liste', async () => {
+  jest.useFakeTimers();
+  global.isConnected = true;
+  const group = rows => ({rows, more: false});
+  let answer;
+  API.catalogueRequest.mockImplementation(
+    (resource, params) =>
+      new Promise(resolve => {
+        answer = () =>
+          resolve({
+            groups: {ser: group([{id: params.q.length, label: params.q}])},
+            genres: [],
+          });
+      }),
+  );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(<SearchScreen navigation={{push: jest.fn()}} />);
+    });
+    const advance = async ms => act(async () => jest.advanceTimersByTime(ms));
+    const change = async text =>
+      act(async () => tree.root.findByType(TextInput).props.onChangeText(text));
+    const results = () =>
+      tree.root.findAll(
+        node =>
+          typeof node.props.children === 'string' &&
+          node.props.children.startsWith('Black'),
+      ).length > 0;
+    const searchList = () =>
+      tree.root.findAll(node => node.type?.name === 'SectionList').slice(-1)[0];
+
+    await change('Black');
+    await advance(300);
+    await act(async () => answer());
+    expect(results()).toBe(true);
+    const list = searchList().instance;
+
+    // A letter more: the previous results stay until the new ones arrive
+    await change('Blacks');
+    await advance(100);
+    expect(results()).toBe(true);
+    await advance(200);
+    await act(async () => answer());
+    expect(results()).toBe(true);
+    // Same list (not mounted again: no flicker, no reset of its state)
+    expect(searchList().instance).toBe(list);
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+  }
+});
