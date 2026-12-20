@@ -221,12 +221,18 @@ function AlbumScreen({route, navigation}) {
   const onSaveBorrower = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (borrower != colAlb.NOM_PRET) {
+      // Not saved: the field shows the saved value again
+      const prevBorrower = colAlb.NOM_PRET;
       if (!Helpers.checkConnection()) {
+        setBorrower(prevBorrower);
         return;
       }
       setSavingBit('borrower', true);
       CollectionManager.setAlbumBorrower(album, borrower, result => {
         setSavingBit('borrower', false);
+        if (result.error) {
+          setBorrower(prevBorrower);
+        }
       });
     }
   };
@@ -234,18 +240,25 @@ function AlbumScreen({route, navigation}) {
   const onSaveBorrowerEmail = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (borrowerEmail != colAlb.EMAIL_PRET) {
+      const prevEmail = colAlb.EMAIL_PRET;
       if (!Helpers.checkConnection()) {
+        setBorrowerEmail(prevEmail);
         return;
       }
       setSavingBit('borrowerEmail', true);
       CollectionManager.setAlbumBorrowerEmail(album, borrowerEmail, result => {
         setSavingBit('borrowerEmail', false);
+        if (result.error) {
+          setBorrowerEmail(prevEmail);
+        }
       });
     }
   };
 
   const onSaveComment = () => {
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
+    // Not saved, the comment typed is kept (it may be long): it is sent again
+    // at the next end of editing
     if (comment != colAlb.comment) {
       if (!Helpers.checkConnection()) {
         return;
@@ -308,6 +321,7 @@ function AlbumScreen({route, navigation}) {
     setPrice(Helpers.priceToString(newPrice));
     if (newPrice != prevPrice) {
       if (!Helpers.checkConnection()) {
+        setPrice(Helpers.priceToString(colAlb.cote));
         return;
       }
       setSavingBit('price', true);
