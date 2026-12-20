@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Dimensions, FlatList} from 'react-native';
+import {Dimensions, FlatList, Text} from 'react-native';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionScreen from '../screens/CollectionScreen';
@@ -645,6 +645,42 @@ it('ignores the late results of a missing albums fetch superseded by a refresh',
     );
 
     expect(list().props.data).toHaveLength(2);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
+it('keeps the error of the missing series when the missing albums are fetched', () => {
+  global.isConnected = true;
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  const ERROR = 'Erreur de connexion au serveur.';
+  const shown = () =>
+    toComplete.root
+      .findAllByType(Text)
+      .some(text => text.props.children === ERROR);
+  try {
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    act(() => onSeries({items: [], error: ERROR, totalItems: 0, done: true}));
+    // The albums are fetched next, and succeed
+    const onAlbums = APIManager.fetchAlbumsManquants.mock.calls.slice(-1)[0][1];
+    act(() =>
+      onAlbums({items: [albums[0]], error: '', totalItems: 1, done: true}),
+    );
+
+    // The series failed: an error, not an empty list of series
+    expect(shown()).toBe(true);
+    // ... and they are fetched again next time
+    expect(global.collectionManquantsUpdated).toBe(false);
   } finally {
     act(() => toComplete.unmount());
   }
