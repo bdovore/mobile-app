@@ -104,6 +104,8 @@ jest.mock('../api/CollectionManager', () => ({
   getWishes: jest.fn(() => []),
   numberOfWishAlbums: () => 2,
   getFirstAlbumEditionOfSerieInCollection: item => item,
+  getSerieInCollection: jest.fn(() => null),
+  isTomeInWishlist: jest.fn(() => false),
   CollectionGenres: [['BD', '', '', '']],
 }));
 
@@ -860,6 +862,128 @@ it('provides the grid layout of the wishlist', () => {
     act(() => SettingsManager.toggleAlbumGridMode());
     act(() => wishlist.unmount());
   }
+});
+
+describe('filters of ToComplete', () => {
+  const lastYear = new Date();
+  lastYear.setMonth(lastYear.getMonth() - 3);
+  const recent = lastYear.toISOString().slice(0, 10);
+  const incomplete = [
+    {ID_SERIE: 1, NOM_SERIE: 'Série en cours'},
+    {ID_SERIE: 2, NOM_SERIE: 'Série finie'},
+    {ID_SERIE: 3, NOM_SERIE: 'Série interrompue'},
+  ];
+  const status = {1: 'En cours', 2: 'Fini', 3: 'Interrompue'};
+  const missing = [
+    // FLG_FINI of the serie: 0 finished, 1 ongoing
+    {ID_TOME: 11, ID_SERIE: 1, FLG_FINI: '1', DTE_PARUTION: recent},
+    {ID_TOME: 12, ID_SERIE: 1, FLG_FINI: '1', DTE_PARUTION: '2010-05-01'},
+    {ID_TOME: 21, ID_SERIE: 2, FLG_FINI: '0', DTE_PARUTION: '2001-01-01'},
+    {ID_TOME: 99, ID_SERIE: 9, FLG_FINI: '0', DTE_PARUTION: null},
+  ].map(album => ({
+    ...album,
+    ID_EDITION: 1,
+    TITRE_TOME: 'Album ' + album.ID_TOME,
+    NOM_SERIE: 'Série ' + album.ID_SERIE,
+  }));
+  let toComplete;
+  const list = () => toComplete.root.findByType(FlatList);
+  const sheet = () =>
+    toComplete.root
+      .findAllByType('OptionSheet')
+      .find(node => /^Filtrer/.test(node.props.title));
+  const filterButton = () =>
+    toComplete.root.find(
+      node =>
+        /^Filtrer les/.test(node.props.accessibilityLabel) &&
+        node.props.onPress,
+    );
+  const choose = mode => act(() => sheet().props.onSelect(mode));
+
+  beforeEach(() => {
+    global.isConnected = true;
+    CollectionManager.getSerieInCollection.mockImplementation(id =>
+      status[id] ? {LIB_FLG_FINI_SERIE: status[id]} : null,
+    );
+    CollectionManager.isTomeInWishlist.mockImplementation(
+      album => album.ID_TOME === 12,
+    );
+    act(() => {
+      toComplete = renderer.create(
+        <ToCompleteScreen
+          route={{params: {collectionGenre: 0}}}
+          navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+        />,
+      );
+    });
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    act(() => {
+      onSeries({items: incomplete, error: '', totalItems: 3, done: true});
+    });
+    const onAlbums = APIManager.fetchAlbumsManquants.mock.calls.slice(-1)[0][1];
+    act(() => {
+      onAlbums({items: missing, error: '', totalItems: 4, done: true});
+    });
+  });
+
+  afterEach(() => {
+    act(() => toComplete.unmount());
+    CollectionManager.getSerieInCollection.mockReset();
+    CollectionManager.isTomeInWishlist.mockReset();
+  });
+
+  it('keeps the series of the chosen status', () => {
+    const ids = () =>
+      list()
+        .props.data.map(serie => serie.ID_SERIE)
+        .sort();
+    expect(ids()).toEqual([1, 2, 3]);
+    expect(filterButton().props.active).toBe(false);
+    act(() => filterButton().props.onPress());
+    expect(sheet().props.isVisible).toBe(true);
+    expect(sheet().props.title).toBe('Filtrer les séries');
+
+    choose('1');
+    expect(sheet().props.isVisible).toBe(false);
+    expect(ids()).toEqual([1]);
+    expect(filterButton().props.active).toBe(true);
+    choose('2');
+    expect(ids()).toEqual([2]);
+    choose('3');
+    expect(ids()).toEqual([3]);
+  });
+
+  it.each([
+    ['0', [11, 12, 21, 99]],
+    ['1', [12]],
+    ['2', [11, 21, 99]],
+    ['3', [11]],
+    ['4', [11, 12]],
+    ['5', [21, 99]],
+  ])('keeps the missing albums of the filter %s', (mode, tomes) => {
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
+    expect(sheet().props.title).toBe('Filtrer les albums');
+    choose(mode);
+    expect(
+      list()
+        .props.data.map(album => album.ID_TOME)
+        .sort(),
+    ).toEqual(tomes);
+  });
+
+  it('keeps a filter for the series and another for the albums, saved', () => {
+    choose('2');
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
+    expect(sheet().props.selectedKey).toBe(0);
+    choose('1');
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(0));
+    expect(String(sheet().props.selectedKey)).toBe('2');
+    expect(JSON.parse(global.listFilters)).toEqual({
+      'tocomplete.series': '2',
+      'tocomplete.albums': '1',
+    });
+  });
 });
 
 describe('every sort mode', () => {

@@ -59,6 +59,8 @@ import {SerieItem} from '../components/SerieItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
 import {useListSort} from '../hooks/useListSort';
+import {useSavedListState} from '../hooks/useSavedListState';
+import {OptionSheet} from '../components/MenuSheet';
 import {
   getAlbumSortInfo,
   showsAlbumSortValue,
@@ -83,6 +85,76 @@ const missingSortModes = ['titre', 'serie', 'parution', 'moyenne'];
 // the local collection, which has albums of all these series.
 const incompleteSortModes = [0, 1, 2, 3, 5, 4];
 const defaultSerieSortMode = 0;
+
+// Status of a serie (see LIB_FLG_FINI_SERIE): the series to complete are in
+// the collection, the missing albums give the flag of their serie
+const SerieStatusLabels = ['Fini', 'En cours', 'One Shot', 'Interrompue'];
+const serieStatus = item =>
+  CollectionManager.getSerieInCollection(item.ID_SERIE)?.LIB_FLG_FINI_SERIE ??
+  SerieStatusLabels[parseInt(item.FLG_FINI, 10)];
+
+// Albums published in the last year (the newest missing albums)
+const isRecent = album => {
+  const date = /^\d{4}-\d{2}-\d{2}/.exec(album.DTE_PARUTION ?? '')?.[0];
+  if (!date) {
+    return false;
+  }
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  return new Date(date + 'T00:00:00') >= oneYearAgo;
+};
+
+// Filters of the missing albums and of the series to complete
+export const missingFilterModes = {
+  0: {label: 'Tous', icon: 'filter-off-outline', test: () => true},
+  1: {
+    label: 'Dans ma wishlist',
+    icon: 'heart-outline',
+    test: album => CollectionManager.isTomeInWishlist(album),
+  },
+  2: {
+    label: 'Hors wishlist',
+    icon: 'heart-off-outline',
+    test: album => !CollectionManager.isTomeInWishlist(album),
+  },
+  3: {
+    label: "Parus depuis moins d'un an",
+    icon: 'new-box',
+    test: isRecent,
+  },
+  4: {
+    label: 'Séries en cours',
+    icon: 'progress-clock',
+    test: album => serieStatus(album) === 'En cours',
+  },
+  5: {
+    label: 'Séries terminées',
+    icon: 'flag-checkered',
+    test: album => serieStatus(album) === 'Fini',
+  },
+};
+
+export const incompleteFilterModes = {
+  0: {label: 'Toutes', icon: 'filter-off-outline', test: () => true},
+  1: {
+    label: 'En cours',
+    icon: 'progress-clock',
+    test: serie => serieStatus(serie) === 'En cours',
+  },
+  2: {
+    label: 'Terminées',
+    icon: 'flag-checkered',
+    test: serie => serieStatus(serie) === 'Fini',
+  },
+  3: {
+    label: 'Interrompues',
+    icon: 'pause-circle-outline',
+    test: serie => serieStatus(serie) === 'Interrompue',
+  },
+};
+
+// The settings give the filter modes as strings
+const isSameFilter = (mode1, mode2) => String(mode1) === String(mode2);
 
 function ToCompleteScreen({route, navigation}) {
   const {
@@ -117,6 +189,20 @@ function ToCompleteScreen({route, navigation}) {
     defaultSerieSortMode,
     () => scrollToTop(),
   );
+  // Filters of the albums and of the series, restored at the next launch
+  const [albumFilter, changeAlbumFilter] = useSavedListState(
+    'listFilters',
+    'tocomplete.albums',
+    0,
+    {isValid: mode => mode in missingFilterModes, isSame: isSameFilter},
+  );
+  const [serieFilter, changeSerieFilter] = useSavedListState(
+    'listFilters',
+    'tocomplete.series',
+    0,
+    {isValid: mode => mode in incompleteFilterModes, isSame: isSameFilter},
+  );
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
   const serieSortMode = serieSort.sortMode;
   const serieSortReversed = serieSort.reversed;
   const flatList = useRef();
@@ -364,6 +450,22 @@ function ToCompleteScreen({route, navigation}) {
     }
   };
 
+  // Series and albums kept by the chosen filters
+  const shownSeries = useMemo(
+    () =>
+      filteredSeries.filter(
+        (incompleteFilterModes[serieFilter] ?? incompleteFilterModes[0]).test,
+      ),
+    [filteredSeries, serieFilter],
+  );
+  const shownAlbums = useMemo(
+    () =>
+      filteredAlbums.filter(
+        (missingFilterModes[albumFilter] ?? missingFilterModes[0]).test,
+      ),
+    [filteredAlbums, albumFilter],
+  );
+
   // Sorted series, and values of the sort criterion (null when sorted by title)
   const {sortedSeries, serieSortValues} = useMemo(() => {
     const values =
@@ -371,19 +473,19 @@ function ToCompleteScreen({route, navigation}) {
         ? Helpers.getSerieSortValues(
             CollectionManager.getAlbums(),
             serieSortMode,
-            filteredSeries,
+            shownSeries,
           )
         : null;
     return {
       serieSortValues: values,
       sortedSeries: Helpers.sliceSortSeries(
-        filteredSeries,
+        shownSeries,
         serieSortMode,
         values,
         serieSortReversed,
       ),
     };
-  }, [filteredSeries, serieSortMode, serieSortReversed]);
+  }, [shownSeries, serieSortMode, serieSortReversed]);
 
   // Value of the sort criterion displayed on a serie: none when sorted by title,
   // nor by number of missing albums (already displayed)
@@ -460,9 +562,14 @@ function ToCompleteScreen({route, navigation}) {
   );
 
   const sortedAlbums = useMemo(
-    () => sortAlbums(filteredAlbums, albumSort.sortMode, albumSort.reversed),
-    [filteredAlbums, albumSort.sortMode, albumSort.reversed],
+    () => sortAlbums(shownAlbums, albumSort.sortMode, albumSort.reversed),
+    [shownAlbums, albumSort.sortMode, albumSort.reversed],
   );
+  // Filter of the list shown
+  const filterModes =
+    collectionType === 0 ? incompleteFilterModes : missingFilterModes;
+  const currentFilter = collectionType === 0 ? serieFilter : albumFilter;
+
   const listData =
     collectionType === 0
       ? Helpers.filterSeriesWithSearchKeywords(sortedSeries, keywords)
@@ -498,14 +605,8 @@ function ToCompleteScreen({route, navigation}) {
           onPress={onPressCollectionType}
           selectedIndex={collectionType}
           segments={[
-            Helpers.pluralWord(
-              isConnected ? filteredSeries.length : 0,
-              'série',
-            ),
-            Helpers.pluralWord(
-              isConnected ? filteredAlbums.length : 0,
-              'album',
-            ),
+            Helpers.pluralWord(isConnected ? shownSeries.length : 0, 'série'),
+            Helpers.pluralWord(isConnected ? shownAlbums.length : 0, 'album'),
           ]}
         />
         {!isConnected ? null : collectionType === 0 ? (
@@ -523,6 +624,16 @@ function ToCompleteScreen({route, navigation}) {
             accessibilityLabel="Trier"
           />
         )}
+        {isConnected ? (
+          <IconButton
+            icon="filter-variant"
+            active={!isSameFilter(currentFilter, 0)}
+            onPress={() => setShowFilterSheet(true)}
+            accessibilityLabel={
+              collectionType === 0 ? 'Filtrer les séries' : 'Filtrer les albums'
+            }
+          />
+        ) : null}
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
         {!global.autoSync &&
         (!global.collectionManquantsUpdated || albums.length === 0) ? (
@@ -631,6 +742,26 @@ function ToCompleteScreen({route, navigation}) {
       )}
       <AlbumSortSheet modes={missingSortModes} sort={albumSort} />
       <SerieSortSheet modes={incompleteSortModes} sort={serieSort} />
+      <OptionSheet
+        isVisible={showFilterSheet}
+        visibleSetter={setShowFilterSheet}
+        title={
+          collectionType === 0 ? 'Filtrer les séries' : 'Filtrer les albums'
+        }
+        options={Object.entries(filterModes).map(([mode, filter]) => ({
+          key: mode,
+          label: filter.label,
+          icon: filter.icon,
+        }))}
+        selectedKey={currentFilter}
+        onSelect={mode => {
+          (collectionType === 0 ? changeSerieFilter : changeAlbumFilter)(
+            () => mode,
+          );
+          setShowFilterSheet(false);
+          scrollToTop();
+        }}
+      />
     </View>
   );
 }
