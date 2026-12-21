@@ -229,3 +229,70 @@ describe('text typed and not saved yet', () => {
     expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('saving feedback of the price', () => {
+  const message = () =>
+    tree.root.findAllByProps({testID: 'price-message'})[0]?.props.children;
+  const isShown = props => tree.root.findAllByProps(props).length > 0;
+
+  it('shows a spinner while saving, then a check that disappears', () => {
+    jest.useFakeTimers();
+    type('0,00', '12,5');
+    expect(input('0,00').props.value).toBe('12,50');
+    expect(input('0,00').props.editable).toBe(false);
+    expect(isShown({testID: 'price-saving'})).toBe(true);
+
+    const callback = CollectionManager.setAlbumPrice.mock.calls[0][2];
+    saved.cote = '12.50';
+    act(() => callback({error: ''}));
+    expect(isShown({testID: 'price-saving'})).toBe(false);
+    expect(isShown({name: 'check-circle'})).toBe(true);
+    expect(input('0,00').props.editable).toBe(true);
+
+    act(() => jest.advanceTimersByTime(2000));
+    expect(isShown({name: 'check-circle'})).toBe(false);
+    jest.useRealTimers();
+  });
+
+  it('keeps an invalid price typed and tells how to fix it', () => {
+    type('0,00', '12,5x');
+    expect(CollectionManager.setAlbumPrice).not.toHaveBeenCalled();
+    expect(input('0,00').props.value).toBe('12,5x');
+    expect(message()).toBe('Prix invalide, exemple : 12,50');
+
+    // The message disappears as soon as the price is fixed
+    act(() => input('0,00').props.onChangeText('12,5'));
+    expect(message()).toBeUndefined();
+    act(() => input('0,00').props.onEndEditing());
+    expect(CollectionManager.setAlbumPrice).toHaveBeenCalledWith(
+      album,
+      '12.50',
+      expect.any(Function),
+    );
+  });
+
+  it('does not replace an invalid price typed on refresh', () => {
+    type('0,00', '12,5x');
+    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    expect(input('0,00').props.value).toBe('12,5x');
+  });
+
+  it('shows the saved price again and tells it when the server refuses it', () => {
+    type('0,00', '12,50');
+    const callback = CollectionManager.setAlbumPrice.mock.calls[0][2];
+    act(() => callback({error: 'Erreur de connexion au serveur.'}));
+    expect(input('0,00').props.value).toBe('');
+    expect(message()).toBe("Le prix n'a pas pu être enregistré");
+    expect(isShown({name: 'check-circle'})).toBe(false);
+  });
+
+  it('keeps the spinner when the end of editing is reported twice', () => {
+    // onEndEditing and onSubmitEditing are both called by the "done" key
+    act(() => input('0,00').props.onChangeText('12,50'));
+    act(() => input('0,00').props.onSubmitEditing());
+    saved.cote = '12.50';
+    act(() => input('0,00').props.onEndEditing());
+    expect(CollectionManager.setAlbumPrice).toHaveBeenCalledTimes(1);
+    expect(isShown({testID: 'price-saving'})).toBe(true);
+  });
+});

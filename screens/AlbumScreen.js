@@ -37,7 +37,6 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -54,6 +53,8 @@ import {
   CopyDetailsToggle,
   getCopySummary,
 } from '../components/CopyDetailsToggle';
+import {PriceField, PriceFieldMessages} from '../components/PriceField';
+import {AttributeInput} from '../components/AttributeInput';
 import {CommonStyles, bdovored, bdovorlightred} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
@@ -124,6 +125,9 @@ function AlbumScreen({route, navigation}) {
   const [showMore, setShowMore] = useState(false);
   const [isBorrowed, setIsBorrowed] = useState(false);
   const [showBorrowerInfos, setShowBorrowerInfos] = useState(false);
+  // Enregistrement du prix : 'saving', 'saved', 'invalid', 'error' ou null
+  const [priceStatus, setPriceStatus] = useState(null);
+  const priceStatusTimer = useRef(null);
   // Fields being saved on the server (a spinner is shown next to them)
   const [isSavingBit, setSavingBit] = useProcessingFlags();
   // Text fields typed in and not saved yet: a refresh (e.g. after a marker
@@ -356,6 +360,17 @@ function AlbumScreen({route, navigation}) {
     });
   };
 
+  // Shows the result of the price saving; the "saved" check disappears after a while
+  const showPriceStatus = status => {
+    clearTimeout(priceStatusTimer.current);
+    setPriceStatus(status);
+    if (status === 'saved') {
+      priceStatusTimer.current = setTimeout(() => setPriceStatus(null), 2000);
+    }
+  };
+
+  useEffect(() => () => clearTimeout(priceStatusTimer.current), []);
+
   const onSavePrice = () => {
     editedFields.current.delete('price');
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
@@ -363,21 +378,25 @@ function AlbumScreen({route, navigation}) {
       Helpers.parsePrice(Helpers.priceToString(colAlb.cote)) ?? '';
     const newPrice = Helpers.parsePrice(price);
     if (newPrice == null) {
-      Helpers.showToast(true, 'Prix invalide', 'Exemple : 12,50', 2000);
-      setPrice(Helpers.priceToString(colAlb.cote));
+      // Keeps the text typed to let the user fix it (a refresh does not replace it)
+      editedFields.current.add('price');
+      showPriceStatus('invalid');
       return;
     }
     setPrice(Helpers.priceToString(newPrice));
     if (newPrice != prevPrice) {
       if (!Helpers.checkConnection()) {
         setPrice(Helpers.priceToString(colAlb.cote));
+        showPriceStatus(null);
         return;
       }
-      setSavingBit('price', true);
+      showPriceStatus('saving');
       CollectionManager.setAlbumPrice(album, newPrice, result => {
-        setSavingBit('price', false);
         if (result.error) {
           setPrice(Helpers.priceToString(colAlb.cote));
+          showPriceStatus('error');
+        } else {
+          showPriceStatus('saved');
         }
       });
     }
@@ -792,12 +811,12 @@ function AlbumScreen({route, navigation}) {
           {showMore &&
           isBorrowed &&
           (borrower || borrowerEmail || showBorrowerInfos) ? (
-            <View style={{flexDirection: 'row', marginTop: 10}}>
-              <Text style={[CommonStyles.defaultText, {}]}>Emprunteur :</Text>
+            <View style={styles.attributeRow}>
+              <Text style={CommonStyles.defaultText}>Emprunteur :</Text>
               {isSavingBit('borrower') ? (
                 renderBitLoadingIndicator({})
               ) : (
-                <TextInput
+                <AttributeInput
                   multiline={false}
                   placeholder="Nom"
                   numberOfLines={1}
@@ -805,16 +824,7 @@ function AlbumScreen({route, navigation}) {
                   autoComplete="name"
                   textContentType="none"
                   autoCapitalize="sentences"
-                  style={[
-                    CommonStyles.attributeTextInputStyle,
-                    {
-                      flex: 1,
-                      marginLeft: 5,
-                      padding: 2,
-                      textAlignVertical: 'center',
-                      height: 20,
-                    },
-                  ]}
+                  style={styles.attributeInput}
                   onChangeText={name => {
                     onEdited('borrower');
                     setBorrower(name);
@@ -829,7 +839,7 @@ function AlbumScreen({route, navigation}) {
               {isSavingBit('borrowerEmail') ? (
                 renderBitLoadingIndicator({})
               ) : (
-                <TextInput
+                <AttributeInput
                   multiline={false}
                   placeholder="Email / Tel"
                   numberOfLines={1}
@@ -838,16 +848,7 @@ function AlbumScreen({route, navigation}) {
                   keyboardType="email-address"
                   textContentType="emailAddress"
                   autoCapitalize="none"
-                  style={[
-                    CommonStyles.attributeTextInputStyle,
-                    {
-                      flex: 1,
-                      marginLeft: 5,
-                      padding: 2,
-                      textAlignVertical: 'center',
-                      height: 20,
-                    },
-                  ]}
+                  style={styles.attributeInput}
                   onChangeText={email => {
                     onEdited('borrowerEmail');
                     setBorrowerEmail(email);
@@ -920,64 +921,43 @@ function AlbumScreen({route, navigation}) {
               <Text style={[CommonStyles.defaultText, {marginLeft: 20}]}>
                 Prix/cote :
               </Text>
-              {isSavingBit('price') ? (
-                renderBitLoadingIndicator({})
-              ) : (
-                <TextInput
-                  multiline={false}
-                  placeholder="0,00"
-                  numberOfLines={1}
-                  editable
-                  maxLength={7}
-                  keyboardType="decimal-pad"
-                  textContentType="none"
-                  style={[
-                    CommonStyles.attributeTextInputStyle,
-                    {
-                      width: 80,
-                      marginLeft: 5,
-                      padding: 2,
-                      textAlign: 'right',
-                      textAlignVertical: 'center',
-                      height: 20,
-                    },
-                  ]}
-                  onChangeText={text => {
-                    onEdited('price');
-                    setPrice(text);
-                  }}
-                  onEndEditing={onSavePrice}
-                  onSubmitEditing={onSavePrice}
-                  returnKeyType="done"
-                  value={price}
-                  autoFocus={false}
-                />
-              )}
-              <Text style={[CommonStyles.defaultText, {marginLeft: 3}]}>€</Text>
+              <PriceField
+                value={price}
+                status={priceStatus}
+                onChangeText={text => {
+                  onEdited('price');
+                  setPrice(text);
+                  if (priceStatus === 'invalid' || priceStatus === 'error') {
+                    showPriceStatus(null);
+                  }
+                }}
+                onSave={onSavePrice}
+              />
             </View>
           ) : null}
+          {showMore && PriceFieldMessages[priceStatus] ? (
+            <Text
+              testID="price-message"
+              accessibilityLiveRegion="polite"
+              style={[styles.priceMessage, {color: theme.accent}]}>
+              {PriceFieldMessages[priceStatus]}
+            </Text>
+          ) : null}
           {showMore && (comment || showComment) ? (
-            <View style={{flexDirection: 'row', marginTop: 10}}>
-              <Text style={[CommonStyles.defaultText, {}]}>Mémo : </Text>
+            <View style={[styles.attributeRow, styles.memoRow]}>
+              <Text style={[CommonStyles.defaultText, styles.memoLabel]}>
+                Mémo :
+              </Text>
               {isSavingBit('comment') ? (
                 renderBitLoadingIndicator({})
               ) : (
-                <TextInput
+                <AttributeInput
                   multiline={true}
                   placeholder="Entrez vos remarques ici"
                   editable
                   textContentType="none"
                   autoCapitalize="sentences"
-                  style={[
-                    CommonStyles.attributeTextInputStyle,
-                    {
-                      flex: 1,
-                      marginLeft: 5,
-                      padding: 2,
-                      textAlignVertical: 'top',
-                      minHeight: 20,
-                    },
-                  ]}
+                  style={styles.attributeInput}
                   onChangeText={text => {
                     onEdited('comment');
                     setComment(text ?? '');
@@ -1261,6 +1241,26 @@ const styles = StyleSheet.create({
   },
   details: {
     marginTop: 12,
+  },
+  attributeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  memoRow: {
+    alignItems: 'flex-start',
+  },
+  memoLabel: {
+    marginTop: 8,
+  },
+  attributeInput: {
+    flex: 1,
+    marginLeft: 8,
+  },
+  priceMessage: {
+    fontSize: 12,
+    marginTop: 4,
+    textAlign: 'center',
   },
   tiles: {
     flexDirection: 'row',
