@@ -26,11 +26,12 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useCallback, useState, useEffect} from 'react';
+import React, {useCallback, useState, useEffect, useRef} from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Keyboard,
   Linking,
   Platform,
   StyleSheet,
@@ -120,6 +121,11 @@ function AlbumScreen({route, navigation}) {
   const [showBorrowerInfos, setShowBorrowerInfos] = useState(false);
   // Fields being saved on the server (a spinner is shown next to them)
   const [isSavingBit, setSavingBit] = useProcessingFlags();
+  // Text fields typed in and not saved yet: a refresh (e.g. after a marker
+  // change) must not replace what is being typed by the saved value
+  const editedFields = useRef(new Set());
+  const onEdited = field => editedFields.current.add(field);
+  const isEdited = field => editedFields.current.has(field);
 
   const tome = Helpers.getAlbumName(album);
 
@@ -129,12 +135,43 @@ function AlbumScreen({route, navigation}) {
     getAlbumEditions();
     getAlbumIsExclude();
 
+    // Another edition: its own values are shown
+    editedFields.current.clear();
     onRefresh();
   });
 
   useEffect(() => {
     loadAlbum();
   }, [album, loadAlbum]);
+
+  // Saves the fields typed in and not saved yet. The keyboard may be closed
+  // (Android back key) without leaving the field: onEndEditing is not called
+  const saveEditedFields = useLatestCallback(() => {
+    if (isEdited('borrower')) {
+      onSaveBorrower();
+    }
+    if (isEdited('borrowerEmail')) {
+      onSaveBorrowerEmail();
+    }
+    if (isEdited('comment')) {
+      onSaveComment();
+    }
+    if (isEdited('price')) {
+      onSavePrice();
+    }
+  });
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener(
+      'keyboardDidHide',
+      saveEditedFields,
+    );
+    return () => {
+      subscription.remove();
+      // Leaving the screen with the keyboard open
+      saveEditedFields();
+    };
+  }, [saveEditedFields]);
 
   const getAlbumEditions = () => {
     if (!editionsLoaded && global.isConnected) {
@@ -219,6 +256,7 @@ function AlbumScreen({route, navigation}) {
   const onPressAuteur = auteur => openAuthor(navigation, auteur);
 
   const onSaveBorrower = () => {
+    editedFields.current.delete('borrower');
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (borrower != colAlb.NOM_PRET) {
       // Not saved: the field shows the saved value again
@@ -238,6 +276,7 @@ function AlbumScreen({route, navigation}) {
   };
 
   const onSaveBorrowerEmail = () => {
+    editedFields.current.delete('borrowerEmail');
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     if (borrowerEmail != colAlb.EMAIL_PRET) {
       const prevEmail = colAlb.EMAIL_PRET;
@@ -256,6 +295,7 @@ function AlbumScreen({route, navigation}) {
   };
 
   const onSaveComment = () => {
+    editedFields.current.delete('comment');
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     // Not saved, the comment typed is kept (it may be long): it is sent again
     // at the next end of editing
@@ -266,6 +306,9 @@ function AlbumScreen({route, navigation}) {
       setSavingBit('comment', true);
       CollectionManager.setAlbumComment(album, comment, result => {
         setSavingBit('comment', false);
+        if (result.error) {
+          onEdited('comment');
+        }
       });
     }
   };
@@ -309,6 +352,7 @@ function AlbumScreen({route, navigation}) {
   };
 
   const onSavePrice = () => {
+    editedFields.current.delete('price');
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
     const prevPrice =
       Helpers.parsePrice(Helpers.priceToString(colAlb.cote)) ?? '';
@@ -573,13 +617,21 @@ function AlbumScreen({route, navigation}) {
       // Refresh album parameters when album flags are changed in the markers component
       const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
       setIsBorrowed(colAlb.FLG_PRET === 'O');
-      setBorrower(colAlb.NOM_PRET);
-      setBorrowerEmail(colAlb.EMAIL_PRET);
-      setComment(colAlb.comment);
+      if (!isEdited('borrower')) {
+        setBorrower(colAlb.NOM_PRET);
+      }
+      if (!isEdited('borrowerEmail')) {
+        setBorrowerEmail(colAlb.EMAIL_PRET);
+      }
+      if (!isEdited('comment')) {
+        setComment(colAlb.comment);
+      }
       setPurchaseDate(
         colAlb.DATE_ACHAT ? colAlb.DATE_ACHAT.substring(0, 10) : '',
       );
-      setPrice(Helpers.priceToString(colAlb.cote));
+      if (!isEdited('price')) {
+        setPrice(Helpers.priceToString(colAlb.cote));
+      }
     }
   };
 
@@ -765,6 +817,7 @@ function AlbumScreen({route, navigation}) {
                     },
                   ]}
                   onChangeText={name => {
+                    onEdited('borrower');
                     setBorrower(name);
                     setShowBorrowerInfos(true);
                   }}
@@ -797,6 +850,7 @@ function AlbumScreen({route, navigation}) {
                     },
                   ]}
                   onChangeText={email => {
+                    onEdited('borrowerEmail');
                     setBorrowerEmail(email);
                     setShowBorrowerInfos(true);
                   }}
@@ -889,7 +943,10 @@ function AlbumScreen({route, navigation}) {
                       height: 20,
                     },
                   ]}
-                  onChangeText={setPrice}
+                  onChangeText={text => {
+                    onEdited('price');
+                    setPrice(text);
+                  }}
                   onEndEditing={onSavePrice}
                   onSubmitEditing={onSavePrice}
                   returnKeyType="done"
@@ -923,6 +980,7 @@ function AlbumScreen({route, navigation}) {
                     },
                   ]}
                   onChangeText={text => {
+                    onEdited('comment');
                     setComment(text ?? '');
                     setShowComment(true);
                   }}
