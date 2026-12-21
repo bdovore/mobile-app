@@ -1276,7 +1276,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    columnGap: 12,
+    columnGap: 10,
     rowGap: 8,
     marginTop: 10,
   },

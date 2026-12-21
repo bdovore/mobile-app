@@ -92,10 +92,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     height: 36,
     marginLeft: 8,
-    paddingLeft: 10,
+    paddingLeft: 8,
   },
   input: {
-    width: 56,
+    width: 52,
     fontSize: 15,
     padding: 0,
     textAlign: 'right',
