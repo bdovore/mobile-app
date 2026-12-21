@@ -100,6 +100,12 @@ const GETHeaders = new Headers({
 export const REQUEST_TIMEOUT = 45000;
 export const TIMEOUT_ERROR =
   'Le serveur ne répond pas. Vérifiez votre connexion et réessayez.';
+// Messages shown instead of the ones of fetch, in English and not explicit
+// ('Network request failed', 'JSON Parse error: Unexpected character: <')
+export const NETWORK_ERROR =
+  'Connexion au serveur impossible. Vérifiez votre accès Internet.';
+export const INVALID_RESPONSE_ERROR =
+  'Réponse du serveur invalide. Réessayez plus tard.';
 
 // body: parameters sent in a form-urlencoded POST body instead of the URL
 const fetchZIP = async (url, signal, body = null) => {
@@ -130,11 +136,24 @@ const fetchZIP = async (url, signal, body = null) => {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', abort);
   };
-  // Not retried: the network already did not answer for REQUEST_TIMEOUT
-  const timeoutError = error =>
-    timedOut
-      ? Object.assign(new Error(TIMEOUT_ERROR), {code: 'timeout'})
-      : error;
+  // Error of the request, with a readable message. A timeout is not
+  // retried: the network already did not answer for REQUEST_TIMEOUT. A
+  // request aborted by the caller keeps its error (the caller ignores it)
+  const requestError = error => {
+    if (timedOut) {
+      return Object.assign(new Error(TIMEOUT_ERROR), {code: 'timeout'});
+    }
+    if (signal?.aborted) {
+      return error;
+    }
+    if (error instanceof SyntaxError) {
+      return Object.assign(new Error(INVALID_RESPONSE_ERROR), {cause: error});
+    }
+    return Object.assign(new Error(NETWORK_ERROR), {
+      code: 'network',
+      cause: error,
+    });
+  };
   let response;
   try {
     response = await fetch(url, {
@@ -146,7 +165,7 @@ const fetchZIP = async (url, signal, body = null) => {
     });
   } catch (error) {
     done();
-    throw timeoutError(error);
+    throw requestError(error);
   }
   if (!response.ok) {
     done();
@@ -177,7 +196,7 @@ const fetchZIP = async (url, signal, body = null) => {
     try {
       data = await parseJSON();
     } catch (error) {
-      throw timeoutError(error);
+      throw requestError(error);
     } finally {
       done();
     }

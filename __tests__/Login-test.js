@@ -154,7 +154,10 @@ describe('request callbacks', () => {
     await runFor(30);
 
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0].error).toMatch(/Unexpected token/);
+    // A readable message, not the one of the JSON parser
+    expect(callback.mock.calls[0][0].error).toBe(
+      APIManager.INVALID_RESPONSE_ERROR,
+    );
     expect(server.count).toBe(6);
   });
 });
