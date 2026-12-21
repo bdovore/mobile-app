@@ -34,8 +34,9 @@ import {getMenuTheme} from '../styles/MenuTheme';
 
 // Icône de l'état de l'enregistrement d'un champ : roue pendant l'envoi, coche
 // une fois enregistré, alerte en cas d'erreur. Sans état, rien n'est affiché,
-// ou une place vide si reserveSpace (la largeur du champ ne change pas).
-export function SaveStatusIcon({status, style, reserveSpace = false}) {
+// ou idle (ex. l'icône du calendrier) : l'état prend alors sa place, sans
+// réserver de largeur en plus ni décaler le reste de la ligne.
+export function SaveStatusIcon({status, style, idle = null}) {
   const theme = getMenuTheme();
   let content = null;
   if (status === 'saving') {
@@ -51,7 +52,8 @@ export function SaveStatusIcon({status, style, reserveSpace = false}) {
   } else if (status === 'invalid' || status === 'error') {
     content = <Icon name="alert-circle" size={18} color={theme.accent} />;
   }
-  if (!content && !reserveSpace) {
+  content = content || idle;
+  if (!content) {
     return null;
   }
   return <View style={[styles.status, style]}>{content}</View>;
@@ -61,5 +63,6 @@ const styles = StyleSheet.create({
   status: {
     width: 28,
     alignItems: 'center',
+    justifyContent: 'center',
   },
 });

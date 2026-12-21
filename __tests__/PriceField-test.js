@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {TextInput} from 'react-native';
+import {Text, TextInput} from 'react-native';
 import {PriceField} from '../components/PriceField';
 import {getMenuTheme} from '../styles/MenuTheme';
 
@@ -66,4 +66,23 @@ it('suit le mode clair', () => {
   expect([input.props.style].flat().pop().color).toBe(getMenuTheme().text);
   expect(input.props.placeholderTextColor).toBe(getMenuTheme().muted);
   expect(borderOf(tree)).toBe('transparent');
+});
+
+it('remplace « € » par l’état de l’enregistrement, sans place en plus', () => {
+  const euros = tree =>
+    tree.root.findAllByType(Text).filter(node => node.props.children === '€');
+  const tree = render();
+  expect(euros(tree)).toHaveLength(1);
+  act(() =>
+    tree.update(
+      <PriceField
+        value="12,50"
+        status="saved"
+        onChangeText={() => {}}
+        onSave={() => {}}
+      />,
+    ),
+  );
+  expect(euros(tree)).toHaveLength(0);
+  expect(tree.root.findAllByProps({name: 'check-circle'})).toHaveLength(1);
 });
