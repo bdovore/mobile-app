@@ -48,6 +48,7 @@ jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../api/APIManager', () => ({fetchAlbum: jest.fn()}));
 jest.mock('../api/CollectionManager', () => ({
   isAlbumInCollection: jest.fn(() => false),
+  getAlbumInCollection: jest.fn(() => null),
   isAlbumInWishlist: jest.fn(() => false),
   addAlbumToCollection: jest.fn(),
   removeAlbumFromCollection: jest.fn(),
@@ -195,8 +196,9 @@ const scanConfirmed = async codes => {
   }
 };
 
+let navigation;
 const renderScanner = async () => {
-  const navigation = {
+  navigation = {
     addListener: jest.fn(() => jest.fn()),
     goBack: jest.fn(),
     push: jest.fn(),
@@ -455,19 +457,63 @@ describe('adding mode', () => {
       expect(texts()).toContain('1 album en wishlist');
     });
 
-    it('warns when the album is already owned', async () => {
-      CollectionManager.isAlbumInCollection.mockReturnValue(true);
+    it('shows the details of the album already owned', async () => {
+      CollectionManager.getAlbumInCollection.mockImplementation(album => ({
+        ...album,
+        FLG_LU: 'N',
+        FLG_PRET: 'O',
+        NOM_PRET: 'Paul',
+        DATE_ACHAT: '2024-03-15',
+        comment: 'Signé par l’auteur',
+      }));
       try {
         await scanAndWait([eanA]);
       } finally {
-        CollectionManager.isAlbumInCollection.mockReturnValue(false);
+        CollectionManager.getAlbumInCollection.mockImplementation(() => null);
       }
       expect(wishes.length).toBe(0);
-      expect(Helpers.showToast).toHaveBeenCalledWith(
-        true,
-        'Vous avez déjà cet album',
-        'Album 9782505000123 / Série',
+      expect(texts()).toEqual(
+        expect.arrayContaining([
+          'Vous avez déjà cet album',
+          'Album 9782505000123 / Série',
+          'Non lu',
+          'Prêté à Paul',
+          'Acheté le 15/03/2024',
+          'Signé par l’auteur',
+        ]),
       );
+
+      // Its sheet opens from the card, the scanner stays below
+      const seeSheet = tree.root.find(
+        node =>
+          node.props.accessibilityRole === 'button' &&
+          node.props.onPress &&
+          node.findAll(t => t.props.children === 'Voir la fiche').length,
+      );
+      act(() => seeSheet.props.onPress());
+      expect(navigation.push).toHaveBeenCalledWith('Album', {
+        item: expect.objectContaining({ID_TOME: 123, NOM_PRET: 'Paul'}),
+      });
+      expect(navigation.goBack).not.toHaveBeenCalled();
+
+      // The card is closed by the next album scanned
+      await scanAndWait([eanB]);
+      expect(texts()).not.toContain('Vous avez déjà cet album');
+      expect(wishes.length).toBe(1);
+    });
+
+    it('closes the card of the album owned', async () => {
+      CollectionManager.getAlbumInCollection.mockImplementationOnce(
+        album => album,
+      );
+      await scanAndWait([eanA]);
+      expect(texts()).toContain('Vous avez déjà cet album');
+      act(() =>
+        tree.root
+          .find(n => n.props.accessibilityLabel === 'Fermer' && n.props.onPress)
+          .props.onPress(),
+      );
+      expect(texts()).not.toContain('Vous avez déjà cet album');
     });
 
     it('does not add twice an album already wished', async () => {
