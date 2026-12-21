@@ -33,7 +33,12 @@ import * as Helpers from '../api/Helpers';
 import SettingsManager from './SettingsManager';
 import * as AuthManager from './AuthManager';
 import {bdovoreBaseURL} from './Config';
-import {acquireSlot, Priority} from './Network';
+import {
+  acquireSlot,
+  Priority,
+  reportNetworkError,
+  reportServerReached,
+} from './Network';
 
 const bdovoreUserAgent = 'bdovore ' + Platform.OS + ' v0.1';
 
@@ -161,6 +166,8 @@ const fetchZIP = async (
     if (error instanceof SyntaxError) {
       return Object.assign(new Error(INVALID_RESPONSE_ERROR), {cause: error});
     }
+    // The next requests wait for the network to be back (see Network)
+    reportNetworkError();
     return Object.assign(new Error(NETWORK_ERROR), {
       code: 'network',
       cause: error,
@@ -179,6 +186,7 @@ const fetchZIP = async (
     done();
     throw requestError(error);
   }
+  reportServerReached();
   if (!response.ok) {
     done();
   }

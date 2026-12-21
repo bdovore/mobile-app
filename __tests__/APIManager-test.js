@@ -43,6 +43,7 @@ const items = (page, n) =>
   Array.from({length: n}, (_, i) => ({id: page * 1000 + i}));
 
 beforeEach(() => {
+  require('../api/Network').resetNetworkPause();
   requests = [];
   global.fetch = jest.fn(
     (url, options) =>
@@ -132,6 +133,29 @@ describe('queue of the requests', () => {
   });
 });
 
+describe('pause after a network error', () => {
+  it('sends the next requests once the network is probably back', async () => {
+    jest.useFakeTimers();
+    const results = [];
+    APIManager.fetchSerie(1, result => results.push(result));
+    await flush();
+    // The network is lost: the request fails (and will be retried)
+    requests[0].settled = true;
+    requests[0].reject(new Error('Network request failed'));
+    await flush();
+    APIManager.fetchSerie(2, result => results.push(result));
+    await flush();
+    expect(requests.length).toBe(1);
+
+    jest.advanceTimersByTime(1000);
+    await flush();
+    // The new request and the retry go together
+    expect(requests.length).toBeGreaterThanOrEqual(2);
+    requests.filter(r => !r.settled).forEach(() => respond(0, {data: []}));
+    await flush();
+  });
+});
+
 describe('multipage fetch', () => {
   const fetchAlbums = callback =>
     APIManager.fetchCollectionData('Useralbum', null, callback);
@@ -168,11 +192,12 @@ describe('multipage fetch', () => {
     await flush();
 
     respond(2, {data: items(2, 1000)});
-    // Page 3 fails 4 times (first try + 3 retries)
+    // Page 3 fails 4 times (first try + 3 retries), each retry waiting for
+    // the pause of the requests after a network error
     for (let i = 0; i < 4; i++) {
       fail(3);
       await flush();
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(8000);
       await flush();
     }
 
