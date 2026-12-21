@@ -1,10 +1,12 @@
 /* Tests of the album sheet (AlbumScreen): the attributes of the album in the
  * collection typed by the user (borrower, price) show the saved value again
- * when they could not be saved.
+ * when they could not be saved. The text typed (memo...) is saved when the
+ * keyboard is closed without leaving the field, and is not replaced by a
+ * refresh (marker change) before.
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {TextInput} from 'react-native';
+import {Keyboard, Text, TextInput} from 'react-native';
 import AlbumScreen from '../screens/AlbumScreen';
 import CollectionManager from '../api/CollectionManager';
 
@@ -56,6 +58,15 @@ jest.mock('../api/CollectionManager', () => ({
   getSerieInCollection: jest.fn(),
   getUserRating: jest.fn(() => 0),
 }));
+
+// Keyboard events, sent by the tests
+const keyboardListeners = new Map();
+jest.spyOn(Keyboard, 'addListener').mockImplementation((event, listener) => {
+  keyboardListeners.set(event, listener);
+  return {remove: () => keyboardListeners.delete(event)};
+});
+const closeKeyboard = () =>
+  act(() => keyboardListeners.get('keyboardDidHide')?.());
 
 const album = {
   ID_TOME: 1,
@@ -129,4 +140,90 @@ it('shows the saved price again when the collection must be synchronized first',
   type('0,00', '12,50');
   expect(CollectionManager.setAlbumPrice).not.toHaveBeenCalled();
   expect(input('0,00').props.value).toBe('');
+});
+
+describe('text typed and not saved yet', () => {
+  const showMemo = () =>
+    act(() =>
+      tree.root
+        .findAllByType(Text)
+        .find(text => text.props.children === 'Ajouter un mémo privé')
+        .props.onPress(),
+    );
+  const typeOnly = (placeholder, text) =>
+    act(() => input(placeholder).props.onChangeText(text));
+
+  it('saves the memo when the keyboard is closed without leaving the field', () => {
+    showMemo();
+    typeOnly('Entrez vos remarques ici', 'Très bon état');
+    expect(CollectionManager.setAlbumComment).not.toHaveBeenCalled();
+
+    closeKeyboard();
+    expect(CollectionManager.setAlbumComment).toHaveBeenCalledWith(
+      album,
+      'Très bon état',
+      expect.any(Function),
+    );
+  });
+
+  it('saves the borrower and the price the same way', () => {
+    typeOnly('Nom', 'Jacques');
+    typeOnly('0,00', '12,50');
+    closeKeyboard();
+    expect(CollectionManager.setAlbumBorrower).toHaveBeenCalledWith(
+      album,
+      'Jacques',
+      expect.any(Function),
+    );
+    expect(CollectionManager.setAlbumPrice).toHaveBeenCalledWith(
+      album,
+      '12.50',
+      expect.any(Function),
+    );
+  });
+
+  it('keeps the memo typed when a marker is changed meanwhile', () => {
+    showMemo();
+    typeOnly('Entrez vos remarques ici', 'Très bon état');
+    // Lu, Prêt...: the screen shows the saved values again
+    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    expect(input('Entrez vos remarques ici').props.value).toBe('Très bon état');
+    // and still saves it
+    closeKeyboard();
+    expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the saved values again on refresh once saved', () => {
+    typeOnly('Nom', 'Jacques');
+    act(() => input('Nom').props.onEndEditing());
+    saved.NOM_PRET = 'Jacques';
+    const callback = CollectionManager.setAlbumBorrower.mock.calls[0][2];
+    act(() => callback({error: ''}));
+    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    expect(input('Nom').props.value).toBe('Jacques');
+    // Already saved: closing the keyboard sends nothing more
+    closeKeyboard();
+    expect(CollectionManager.setAlbumBorrower).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the memo typed when leaving the screen', () => {
+    showMemo();
+    typeOnly('Entrez vos remarques ici', 'Très bon état');
+    act(() => tree.unmount());
+    expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(1);
+    // afterEach unmounts it again
+    tree = {unmount: () => {}};
+  });
+
+  it('keeps the memo to send it again when it could not be saved', () => {
+    showMemo();
+    typeOnly('Entrez vos remarques ici', 'Très bon état');
+    closeKeyboard();
+    const callback = CollectionManager.setAlbumComment.mock.calls[0][2];
+    act(() => callback({error: 'Erreur de connexion au serveur.'}));
+    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    expect(input('Entrez vos remarques ici').props.value).toBe('Très bon état');
+    closeKeyboard();
+    expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(2);
+  });
 });
