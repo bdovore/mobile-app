@@ -60,6 +60,7 @@ import {ExpandableText} from '../components/ExpandableText';
 import {Icon} from '../components/Icon';
 import {getMenuTheme} from '../styles/MenuTheme';
 import {LoadingIndicator} from '../components/LoadingIndicator';
+import {MenuCard, MenuRow, OptionSheet} from '../components/MenuSheet';
 import {SerieMarkers} from '../components/SerieMarkers';
 import {
   SectionHeader,
@@ -70,6 +71,55 @@ import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
 import CollectionManager from '../api/CollectionManager';
+
+// Owned editions of the tome of an album
+const ownedEditions = album =>
+  CollectionManager.getAlbumEditionsInCollection(album.ID_TOME, album.ID_SERIE);
+const someOwnedEdition = (album, test) =>
+  Array.from(ownedEditions(album)).some(test);
+
+// Filters of the albums of the serie. An album is owned when one of the
+// editions of its tome is owned.
+export const SerieAlbumFilters = {
+  all: {label: 'Tous les albums', icon: 'filter-off-outline', test: () => true},
+  missing: {
+    label: 'Manquants',
+    icon: 'book-remove-outline',
+    empty: 'Vous avez tous les albums de cette série',
+    test: album => ownedEditions(album).length === 0,
+  },
+  owned: {
+    label: 'Possédés',
+    icon: 'bookshelf',
+    empty: "Vous n'avez aucun album de cette série",
+    test: album => ownedEditions(album).length > 0,
+  },
+  wishlist: {
+    label: 'Dans ma wishlist',
+    shortLabel: 'Wishlist',
+    icon: 'heart-outline',
+    empty: "Aucun album de cette série n'est dans votre wishlist",
+    test: album => CollectionManager.isAlbumInWishlist(album),
+  },
+  notRead: {
+    label: 'Non lus',
+    icon: 'book-outline',
+    empty: 'Aucun album non lu dans cette série',
+    test: album => someOwnedEdition(album, edition => edition.FLG_LU === 'N'),
+  },
+  lent: {
+    label: 'Prêtés',
+    icon: 'handshake',
+    empty: 'Aucun album prêté dans cette série',
+    test: album => someOwnedEdition(album, edition => edition.FLG_PRET === 'O'),
+  },
+  digital: {
+    label: 'Numériques',
+    icon: 'devices',
+    empty: 'Aucun album numérique dans cette série',
+    test: album => someOwnedEdition(album, edition => edition.FLG_NUM === 'O'),
+  },
+};
 
 function SerieScreen({route, navigation}) {
   const {gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning} =
@@ -83,6 +133,8 @@ function SerieScreen({route, navigation}) {
   const [showExcludedAlbums, setShowExcludedAlbums] = useState(
     global.showExcludedAlbums,
   );
+  const [albumFilter, setAlbumFilter] = useState('all');
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [toggleElement, setToggleElement] = useState(Date.now());
   const sectionListRef = useRef();
 
@@ -323,19 +375,21 @@ function SerieScreen({route, navigation}) {
   // leave holes in the grid or shift the rows of the list (getItemLayout).
   const sections = useMemo(() => {
     const nonEmpty = serieAlbums.filter(s => s.data.length > 0);
+    const filter = SerieAlbumFilters[albumFilter] ?? SerieAlbumFilters.all;
     let visible = nonEmpty
       .map(section => ({
         ...section,
         data: section.data.filter(
           album =>
             Helpers.isValid(album) &&
-            (showExcludedAlbums || !CollectionManager.isAlbumExcluded(album)),
+            (showExcludedAlbums || !CollectionManager.isAlbumExcluded(album)) &&
+            filter.test(album),
         ),
       }))
       .filter(section => section.data.length > 0);
     if (visible.length === 0 && nonEmpty.length > 0) {
-      // All the albums are hidden: the first header is kept, with the switch
-      // that shows them again
+      // All the albums are hidden: the first header is kept, with the button
+      // of the filters that shows them again
       visible = [{...nonEmpty[0], data: []}];
     }
     visible = visible.map((section, index) => ({
@@ -347,7 +401,14 @@ function SerieScreen({route, navigation}) {
     // toggleElement is not read but bumped when an album flag changes: the
     // excluded albums are read from the database
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serieAlbums, gridMode, numColumns, showExcludedAlbums, toggleElement]);
+  }, [
+    serieAlbums,
+    gridMode,
+    numColumns,
+    showExcludedAlbums,
+    albumFilter,
+    toggleElement,
+  ]);
 
   // Albums of all the sections, in display order (rows in grid mode)
   const sectionAlbums = useMemo(
@@ -421,24 +482,59 @@ function SerieScreen({route, navigation}) {
     ) : null;
   };
 
-  const ignoredSwitch = () => {
-    return (
-      <View style={styles.ignoredSwitch}>
-        <Text
-          style={[styles.ignoredSwitchText, {color: SectionHeaderColors.text}]}>
-          Voir ignorés
-        </Text>
-        <Switch
-          value={showExcludedAlbums}
-          onValueChange={onToggleShowExcludedAlbums}
-          thumbColor="white"
-          ios_backgroundColor={SectionHeaderColors.switchOff}
-          trackColor={{
-            false: SectionHeaderColors.switchOff,
-            true: SectionHeaderColors.switchOn,
-          }}
-          style={{transform: [{scaleX: 0.8}, {scaleY: 0.8}]}}
+  const filter = SerieAlbumFilters[albumFilter] ?? SerieAlbumFilters.all;
+  const filtering = albumFilter !== 'all';
+  const nbShownAlbums = sectionAlbums.length;
+
+  // Button of the filters, on the header of the first section
+  const filterButton = () => (
+    <TouchableOpacity
+      onPress={() => setShowFilterSheet(true)}
+      hitSlop={{top: 8, bottom: 8, left: 10, right: 6}}
+      accessibilityRole="button"
+      accessibilityLabel={
+        'Filtrer les albums' + (filtering ? ' : ' + filter.label : '')
+      }
+      style={[styles.filterButton, filtering && styles.filterButtonActive]}>
+      <Icon
+        name={filtering ? filter.icon : 'filter-variant'}
+        size={16}
+        color={SectionHeaderColors.text}
+      />
+      <Text style={[styles.filterText, {color: SectionHeaderColors.text}]}>
+        {filtering ? filter.shortLabel ?? filter.label : 'Filtrer'}
+      </Text>
+      {showExcludedAlbums && nbOfUserAlbums > 0 ? (
+        <Icon
+          name="eye-outline"
+          size={14}
+          color={SectionHeaderColors.muted}
+          style={styles.filterExtraIcon}
         />
+      ) : null}
+    </TouchableOpacity>
+  );
+
+  // Message shown when the filters hide all the albums
+  const emptyFilterMessage = () => {
+    if (loading || nbShownAlbums > 0 || getAlbums().length === 0) {
+      return null;
+    }
+    const text =
+      filter.empty ??
+      'Tous les albums de cette série sont ignorés : affichez les albums ignorés pour les voir';
+    return (
+      <View style={styles.emptyFilter}>
+        <Text style={[CommonStyles.defaultText, styles.emptyFilterText]}>
+          {text}
+        </Text>
+        {filtering ? (
+          <Text
+            onPress={() => setAlbumFilter('all')}
+            style={[CommonStyles.linkText, styles.emptyFilterText]}>
+            Voir tous les albums
+          </Text>
+        ) : null}
       </View>
     );
   };
@@ -600,7 +696,7 @@ function SerieScreen({route, navigation}) {
               title={Helpers.pluralize(count, title)}
               icon={SerieSectionIcons[title] ?? 'book-outline'}
               count={count}
-              right={index === 0 && nbOfUserAlbums > 0 ? ignoredSwitch() : null}
+              right={index === 0 ? filterButton() : null}
             />
           )}
           extraData={toggleElement}
@@ -609,8 +705,43 @@ function SerieScreen({route, navigation}) {
             gridMode ? undefined : Helpers.renderSeparator
           }
           getItemLayout={gridMode ? undefined : getItemLayout}
+          ListFooterComponent={emptyFilterMessage()}
         />
       )}
+      <OptionSheet
+        isVisible={showFilterSheet}
+        visibleSetter={setShowFilterSheet}
+        title="Filtrer les albums"
+        options={Object.entries(SerieAlbumFilters).map(([key, option]) => ({
+          key,
+          label: option.label,
+          icon: option.icon,
+        }))}
+        selectedKey={albumFilter}
+        onSelect={key => {
+          setAlbumFilter(key);
+          setShowFilterSheet(false);
+        }}>
+        {nbOfUserAlbums > 0 ? (
+          <MenuCard style={styles.excludedCard}>
+            <MenuRow
+              icon={showExcludedAlbums ? 'eye-outline' : 'eye-off-outline'}
+              iconActive={showExcludedAlbums}
+              title="Voir les albums ignorés"
+              subtitle="Albums que vous avez choisi de ne pas collectionner"
+              isLast={true}
+              onPress={onToggleShowExcludedAlbums}
+              right={
+                <Switch
+                  value={showExcludedAlbums}
+                  onValueChange={onToggleShowExcludedAlbums}
+                  accessibilityLabel="Voir les albums ignorés"
+                />
+              }
+            />
+          </MenuCard>
+        ) : null}
+      </OptionSheet>
     </View>
   );
 }
@@ -624,12 +755,35 @@ const SerieSectionIcons = {
 };
 
 const styles = StyleSheet.create({
-  ignoredSwitch: {
+  filterButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
   },
-  ignoredSwitchText: {
+  filterButtonActive: {
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+  },
+  filterText: {
     fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  filterExtraIcon: {
+    marginLeft: 5,
+  },
+  emptyFilter: {
+    alignItems: 'center',
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+  },
+  emptyFilterText: {
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  excludedCard: {
+    marginTop: 12,
   },
   infoRow: {
     flexDirection: 'row',
