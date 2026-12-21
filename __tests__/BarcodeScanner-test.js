@@ -25,6 +25,8 @@ import {Camera} from 'react-native-vision-camera';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
+import SettingsManager from '../api/SettingsManager';
+import * as PendingScans from '../api/PendingScans';
 
 jest.mock('react-native-vision-camera', () => ({
   Camera: Object.assign(() => null, {
@@ -221,6 +223,9 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockIsFocused = true;
   await AsyncStorage.clear();
+  PendingScans.getPendingScans().forEach(scan =>
+    PendingScans.removePendingScan(scan.id),
+  );
   await renderScanner();
 });
 
@@ -425,6 +430,108 @@ describe('adding mode', () => {
         undoButton('Album 9782505000123 / Série').props.onPress(),
       );
       expect(removals.length).toBe(0);
+    });
+  });
+
+  describe('without connection', () => {
+    const texts = () =>
+      tree.root.findAllByType(Text).map(t => t.props.children);
+    const statusPill = () =>
+      tree.root
+        .findAll(node => node.props.onPress && 'disabled' in node.props)
+        .find(node => node.findAll(t => t.props.numberOfLines === 1).length);
+    const undoButton = name =>
+      tree.root.find(
+        node =>
+          node.props.accessibilityLabel === "Annuler l'ajout de " + name &&
+          node.props.onPress,
+      );
+    const rowIcons = () =>
+      tree.root
+        .findAll(node => node.type === 'Icon')
+        .map(node => node.props.accessibilityLabel)
+        .filter(Boolean);
+    const setConnected = connected => {
+      global.isConnected = connected;
+      act(() => SettingsManager.notifyConnectivity());
+    };
+
+    beforeEach(() => {
+      global.db = {};
+      jest
+        .spyOn(Helpers, 'checkConnection')
+        .mockImplementation(() => global.isConnected);
+      setConnected(false);
+    });
+
+    afterEach(() => {
+      Helpers.checkConnection.mockRestore();
+      delete global.db;
+      global.isConnected = true;
+    });
+
+    it('saves the code scanned, to add its album later', async () => {
+      expect(texts()).toContain(
+        'Hors connexion : les albums seront ajoutés au retour du réseau',
+      );
+      await scanAndWait([eanA]);
+      expect(APIManager.fetchAlbum).not.toHaveBeenCalled();
+      expect(PendingScans.getPendingScans()).toMatchObject([
+        {ean: eanA.value, target: 'collection'},
+      ]);
+      expect(texts()).toContain('1 code en attente');
+      expect(Helpers.showToast).toHaveBeenCalledWith(
+        false,
+        'Hors connexion : code enregistré',
+        "L'album sera ajouté à votre collection au retour du réseau",
+        3000,
+      );
+
+      // Listed, and can be forgotten without connection
+      await act(async () => statusPill().props.onPress());
+      expect(rowIcons()).toEqual(['En attente pour la collection']);
+      act(() => undoButton('Code ' + eanA.value).props.onPress());
+      expect(PendingScans.getPendingScans()).toEqual([]);
+      expect(texts()).not.toContain('Code ' + eanA.value);
+    });
+
+    it('saves the code when the connection is lost while searching', async () => {
+      setConnected(true);
+      APIManager.fetchAlbum.mockImplementation(callback => {
+        global.isConnected = false;
+        callback({error: APIManager.NETWORK_ERROR, items: []});
+      });
+      await scanAndWait([eanB]);
+      expect(answers).toEqual([]);
+      expect(PendingScans.getPendingScans()).toMatchObject([
+        {ean: eanB.value, target: 'collection'},
+      ]);
+    });
+
+    it('replaces the code by its album once added', async () => {
+      await scanAndWait([eanA]);
+      await act(async () => statusPill().props.onPress());
+      CollectionManager.addAlbumToCollection.mockImplementation(
+        (album, callback) => callback({error: ''}),
+      );
+      setConnected(true);
+      await act(async () => {
+        await PendingScans.processPendingScans();
+      });
+      expect(PendingScans.getPendingScans()).toEqual([]);
+      expect(texts()).toContain('1 album ajouté');
+      expect(rowIcons()).toEqual(['En collection']);
+      // It is undone like the other albums
+      expect(undoButton('Album 9782505000123 / Série')).toBeTruthy();
+    });
+
+    it('lists the codes still waiting from a previous session', async () => {
+      act(() => tree.unmount());
+      PendingScans.addPendingScan(eanB.value, 'wishlist');
+      await renderScanner();
+      expect(texts()).toContain('1 code en attente');
+      await act(async () => statusPill().props.onPress());
+      expect(rowIcons()).toEqual(['En attente pour la wishlist']);
     });
   });
 

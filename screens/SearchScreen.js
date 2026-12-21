@@ -550,6 +550,7 @@ export default function SearchScreen({navigation}) {
   const [genre, setGenre] = useState('0');
   const {isConnected: online} = useConnectivity();
   const focused = useIsFocused();
+  const theme = getMenuTheme();
   const opening = useRef(null);
   const query = text.trim();
   // Discovery requires a specific type when there is no search query.
@@ -609,8 +610,25 @@ export default function SearchScreen({navigation}) {
       <OfflineMessage
         title="Recherche indisponible hors connexion"
         navigation={navigation}
-        onRetry={refresh}
-      />
+        onRetry={refresh}>
+        {/* The codes scanned in the adding modes are added later */}
+        <Pressable
+          onPress={() => navigation.push('BarcodeScanner')}
+          accessibilityRole="button"
+          style={({pressed}) => [
+            styles.offlineScan,
+            pressed && styles.pressed,
+          ]}>
+          <Icon name="barcode-scan" size={18} color={theme.accent} />
+          <Text style={[styles.offlineScanText, {color: theme.accent}]}>
+            Scanner des codes-barres
+          </Text>
+        </Pressable>
+        <Text style={[styles.offlineScanHint, {color: theme.muted}]}>
+          Les albums scannés en mode J'ai ou Je veux seront ajoutés au retour du
+          réseau
+        </Text>
+      </OfflineMessage>
     );
   }
   return (
@@ -659,6 +677,16 @@ export default function SearchScreen({navigation}) {
 
 const styles = StyleSheet.create({
   flex: {flex: 1},
+  offlineScan: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  offlineScanText: {fontSize: 15, fontWeight: '600', marginLeft: 8},
+  offlineScanHint: {fontSize: 13, textAlign: 'center', marginTop: -12},
+  pressed: {opacity: 0.6},
   hidden: {display: 'none'},
   toolbar: {
     flexDirection: 'row',
