@@ -243,7 +243,6 @@ export function AlbumGridItem({
             <AlbumMarkers
               item={item}
               reduceMode={false}
-              showExpandButton={false}
               showOwn={showOwn}
               showExclude={
                 showExclude ||
