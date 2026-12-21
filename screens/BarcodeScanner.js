@@ -127,6 +127,9 @@ function BarcodeScanner({route, navigation}) {
   // 'collection' or 'wishlist'
   const [addedAlbums, setAddedAlbums] = useState([]);
   const [showAddedAlbums, setShowAddedAlbums] = useState(false);
+  // Album scanned in an adding mode and already owned: its copy in the
+  // collection, shown with its details until the next scan
+  const [ownedAlbum, setOwnedAlbum] = useState(null);
   const [showPropositionButton, setShowPropositionButton] = useState(false);
   const [lastScannedEan, setLastScannedEan] = useState('');
   const [hasPermission, setHasPermission] = useState(null);
@@ -239,14 +242,11 @@ function BarcodeScanner({route, navigation}) {
     if (addingAlbums.current.has(albumUID)) {
       return;
     }
-    if (CollectionManager.isAlbumInCollection(album)) {
-      Helpers.showToast(
-        true,
-        target === 'wishlist'
-          ? 'Vous avez déjà cet album'
-          : 'Album déjà présent dans la collection',
-        albumName,
-      );
+    const owned = CollectionManager.getAlbumInCollection(album);
+    setOwnedAlbum(
+      owned ? {album: Helpers.toDict(owned), name: albumName} : null,
+    );
+    if (owned) {
       ReactNativeHapticFeedback.trigger('notificationWarning', options);
       return;
     }
@@ -450,6 +450,7 @@ function BarcodeScanner({route, navigation}) {
       return;
     }
     setMode(newMode);
+    setOwnedAlbum(null);
     // An album already scanned can be added in the new mode
     setLastEan('');
     AsyncStorage.setItem(SCANNER_MODE_KEY, newMode).catch(() => {});
@@ -460,6 +461,83 @@ function BarcodeScanner({route, navigation}) {
   };
 
   const theme = getMenuTheme();
+
+  // Details of the copy of an album already owned: is it read, lent, when
+  // was it bought
+  const ownedDetails = owned => {
+    const details = [
+      owned.FLG_LU === 'O'
+        ? {icon: 'book-check-outline', text: 'Lu'}
+        : {icon: 'book-outline', text: 'Non lu'},
+    ];
+    if (owned.FLG_PRET === 'O') {
+      details.push({
+        icon: 'handshake',
+        text: owned.NOM_PRET ? 'Prêté à ' + owned.NOM_PRET : 'Prêté',
+      });
+    }
+    if (owned.FLG_NUM === 'O') {
+      details.push({icon: 'devices', text: 'Numérique'});
+    }
+    const date = [owned.DATE_ACHAT, owned.DATE_AJOUT].find(
+      d => /^\d{4}-\d{2}-\d{2}/.test(d ?? '') && !d.startsWith('0000'),
+    );
+    if (date) {
+      details.push({
+        icon: 'calendar',
+        text:
+          (date === owned.DATE_ACHAT ? 'Acheté le ' : 'Ajouté le ') +
+          Helpers.dateToString(date),
+      });
+    }
+    return details;
+  };
+
+  const renderOwnedAlbum = () => {
+    const owned = ownedAlbum.album;
+    // Some memos were saved as the text 'null'
+    const memo = owned.comment?.trim();
+    const hasMemo = memo && memo !== 'null';
+    return (
+      <View style={styles.ownedCard} accessibilityLiveRegion="polite">
+        <View style={styles.ownedHeader}>
+          <Icon name="check-circle" size={22} color={GridColors.own} />
+          <View style={styles.ownedTitles}>
+            <Text style={styles.ownedTitle}>Vous avez déjà cet album</Text>
+            <Text style={styles.ownedName} numberOfLines={2}>
+              {ownedAlbum.name}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setOwnedAlbum(null)}
+            hitSlop={10}
+            accessibilityLabel="Fermer">
+            <Icon name="close" size={20} color="rgba(255,255,255,0.7)" />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.ownedDetails}>
+          {ownedDetails(owned).map(detail => (
+            <View key={detail.text} style={styles.ownedDetail}>
+              <Icon name={detail.icon} size={14} color="white" />
+              <Text style={styles.ownedDetailText}>{detail.text}</Text>
+            </View>
+          ))}
+        </View>
+        {hasMemo ? (
+          <Text style={styles.ownedMemo} numberOfLines={2}>
+            {memo}
+          </Text>
+        ) : null}
+        <TouchableOpacity
+          onPress={() => navigation.push('Album', {item: owned})}
+          style={[styles.ownedButton, {backgroundColor: theme.accent}]}
+          accessibilityRole="button">
+          <Icon name="book-open-variant" size={18} color="white" />
+          <Text style={styles.ownedButtonText}>Voir la fiche</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   // Message centré sur fond uni (permission, caméra absente)
   const renderMessage = (icon, title, subtitle, action) => (
@@ -687,8 +765,9 @@ function BarcodeScanner({route, navigation}) {
         ) : null}
       </View>
 
-      {/* Bottom controls: proposal and torch, then the modes */}
+      {/* Bottom controls: album already owned, proposal and torch, then the modes */}
       <View style={styles.controls}>
+        {ownedAlbum ? renderOwnedAlbum() : null}
         <View style={styles.controlRow}>
           <View style={styles.controlSide}>
             {showPropositionButton ? (
@@ -902,6 +981,75 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     alignItems: 'center',
+  },
+  ownedCard: {
+    alignSelf: 'stretch',
+    marginBottom: 12,
+    borderRadius: 14,
+    padding: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  ownedHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  ownedTitles: {
+    flex: 1,
+    marginHorizontal: 10,
+  },
+  ownedTitle: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  ownedName: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 13,
+    marginTop: 2,
+  },
+  ownedDetails: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 8,
+  },
+  ownedDetail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginRight: 6,
+    marginTop: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  ownedDetailText: {
+    color: 'white',
+    fontSize: 12,
+    marginLeft: 4,
+  },
+  ownedMemo: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 12,
+    fontStyle: 'italic',
+    marginTop: 8,
+  },
+  ownedButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    marginTop: 10,
+  },
+  ownedButtonText: {
+    color: 'white',
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 6,
   },
   controlRow: {
     flexDirection: 'row',
