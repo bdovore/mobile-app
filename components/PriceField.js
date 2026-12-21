@@ -49,12 +49,12 @@ export function PriceField({value, status, onChangeText, onSave}) {
     ? theme.accent
     : focused
     ? theme.muted
-    : 'transparent';
+    : theme.fieldBorder;
 
   return (
     <View
       testID="price-field"
-      style={[styles.box, {backgroundColor: theme.chip, borderColor}]}>
+      style={[styles.box, {backgroundColor: theme.field, borderColor}]}>
       <TextInput
         multiline={false}
         placeholder="0,00"

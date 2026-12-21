@@ -51,14 +51,14 @@ export function AttributeInput({
     ? theme.accent
     : focused
     ? theme.muted
-    : 'transparent';
+    : theme.fieldBorder;
   return (
     <View
       testID="attribute-input"
       style={[
         styles.box,
         multiline ? styles.multilineBox : null,
-        {backgroundColor: theme.chip, borderColor},
+        {backgroundColor: theme.field, borderColor},
         style,
       ]}>
       <TextInput

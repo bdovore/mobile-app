@@ -32,7 +32,7 @@ const input = tree => tree.root.findByType(TextInput);
 
 it('suit les couleurs du thème', () => {
   const tree = render();
-  expect(boxStyle(tree).backgroundColor).toBe(getMenuTheme().chip);
+  expect(boxStyle(tree).backgroundColor).toBe(getMenuTheme().field);
   expect(flatten(input(tree).props.style).color).toBe(getMenuTheme().text);
   expect(input(tree).props.placeholderTextColor).toBe(getMenuTheme().muted);
 
@@ -45,12 +45,12 @@ it('montre une bordure pendant la saisie et transmet focus et blur', () => {
   const onFocus = jest.fn();
   const onBlur = jest.fn();
   const tree = render({onFocus, onBlur});
-  expect(boxStyle(tree).borderColor).toBe('transparent');
+  expect(boxStyle(tree).borderColor).toBe(getMenuTheme().fieldBorder);
   act(() => input(tree).props.onFocus('focus'));
   expect(boxStyle(tree).borderColor).toBe(getMenuTheme().muted);
   expect(onFocus).toHaveBeenCalledWith('focus');
   act(() => input(tree).props.onBlur('blur'));
-  expect(boxStyle(tree).borderColor).toBe('transparent');
+  expect(boxStyle(tree).borderColor).toBe(getMenuTheme().fieldBorder);
   expect(onBlur).toHaveBeenCalledWith('blur');
 });
 
@@ -86,4 +86,16 @@ it('affiche l’état de l’enregistrement sans masquer le texte', () => {
   act(() => tree.update(<AttributeInput placeholder="Nom" value="Paul" />));
   expect(tree.root.findAllByProps({name: 'check-circle'})).toHaveLength(0);
   expect(tree.root.findAllByProps({name: 'alert-circle'})).toHaveLength(0);
+});
+
+it('se distingue du fond clair par un remplissage et une bordure', () => {
+  global.isDarkMode = false;
+  const theme = getMenuTheme();
+  const alpha = color => parseFloat(color.match(/[\d.]+\)$/)[0]);
+  expect(theme.fieldBorder).not.toBe('transparent');
+  expect(alpha(theme.field)).toBeGreaterThan(alpha(theme.chip));
+
+  const tree = render();
+  expect(boxStyle(tree).backgroundColor).toBe(theme.field);
+  expect(boxStyle(tree).borderColor).toBe(theme.fieldBorder);
 });

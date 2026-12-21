@@ -35,11 +35,11 @@ const borderOf = tree =>
 
 it('montre une bordure pendant la saisie seulement', () => {
   const tree = render();
-  expect(borderOf(tree)).toBe('transparent');
+  expect(borderOf(tree)).toBe(getMenuTheme().fieldBorder);
   act(() => tree.root.findByType(TextInput).props.onFocus());
   expect(borderOf(tree)).toBe(getMenuTheme().muted);
   act(() => tree.root.findByType(TextInput).props.onBlur());
-  expect(borderOf(tree)).toBe('transparent');
+  expect(borderOf(tree)).toBe(getMenuTheme().fieldBorder);
 });
 
 it.each(['invalid', 'error'])(
