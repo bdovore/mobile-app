@@ -725,6 +725,9 @@ export async function sendAlbumComment(
 
   fetchZIP(url)
     .then(response => {
+      // The answer is read even if unused: it frees the place of the request
+      // in the queue (see Network)
+      response.json().catch(() => {});
       callback({error: response.status != '200'});
     })
     .catch(error => {

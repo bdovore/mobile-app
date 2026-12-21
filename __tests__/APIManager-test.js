@@ -96,6 +96,16 @@ describe('queue of the requests', () => {
     expect(results.every(r => r.error === '')).toBe(true);
   });
 
+  it('frees the place of a request whose answer is not used', async () => {
+    const callback = jest.fn();
+    APIManager.sendAlbumComment(1, callback, 8, 'Très bien');
+    await flush();
+    respond(0, {});
+    await flush();
+    expect(callback).toHaveBeenCalledWith({error: false});
+    expect(require('../api/Network').getNetworkState().running).toBe(0);
+  });
+
   it('fetches the next pages of a list after the other requests', async () => {
     const results = [];
     APIManager.fetchCollectionData('Useralbum', null, result =>
