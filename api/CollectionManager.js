@@ -211,6 +211,9 @@ class CCollectionManager {
     this.release();
     this.initialize();
 
+    // Requests changing an album, by edition (see updateAlbumEdition)
+    this.editionUpdates = new Map();
+
     global.excludeAlbums = {};
   }
 
@@ -1145,17 +1148,31 @@ class CCollectionManager {
   }
 
   setAlbumLendFlag(album, flag, callback = null) {
-    this.setAlbumFlag(album, 'FLG_PRET', flag, result => {
-      if (!result.error && flag == false) {
-        // Album is no more lend, clear the borrower name and email
-        try {
-          const colAlb = this.getAlbumInCollection(album) ?? album;
+    // No more lent: the borrower name and email are cleared with the flag (in
+    // the same request), and restored on error
+    let restoreBorrower = null;
+    if (!flag) {
+      try {
+        const colAlb = this.getAlbumInCollection(album) ?? album;
+        const previous = {
+          NOM_PRET: colAlb.NOM_PRET ?? '',
+          EMAIL_PRET: colAlb.EMAIL_PRET ?? '',
+        };
+        const write = values =>
           global.db.write(() => {
-            album.NOM_PRET = '';
-            album.EMAIL_PRET = '';
-            colAlb.NOM_PRET = '';
-            colAlb.EMAIL_PRET = '';
+            Object.assign(album, values);
+            Object.assign(colAlb, values);
           });
+        write({NOM_PRET: '', EMAIL_PRET: ''});
+        restoreBorrower = () => write(previous);
+      } catch (error) {
+        console.debug(error);
+      }
+    }
+    this.setAlbumFlag(album, 'FLG_PRET', flag, result => {
+      if (result.error && restoreBorrower) {
+        try {
+          restoreBorrower();
         } catch (error) {
           console.debug(error);
         }
@@ -1277,13 +1294,59 @@ class CCollectionManager {
     this.setAlbumAttribute(album, 'cote', price, callback);
   }
 
+  // Sends the changes of an album to the server, one request at a time for
+  // an edition: each request sends the whole state of the album, and a later
+  // one arriving first would make the server keep an older state. The
+  // changes asked while a request is pending are sent after it in a single
+  // request, with the latest state of the album (or fail with it).
   updateAlbumEdition(album, callback = null) {
+    const key = String(album.ID_EDITION);
+    const update = this.editionUpdates.get(key);
+    if (update) {
+      update.next = update.next ?? {callbacks: []};
+      update.next.album = album;
+      update.next.callbacks.push(callback);
+      return;
+    }
+    this.sendAlbumEdition(key, album, [callback]);
+  }
+
+  sendAlbumEdition(key, album, callbacks) {
+    const update = {next: null};
+    this.editionUpdates.set(key, update);
+    let finished = false;
+    const done = result => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      const next = update.next;
+      // On error, the changes asked meanwhile fail too (the server is probably
+      // not reachable): each change restores the value it changed, the last
+      // one first, so that the album gets back its state before them
+      const failed =
+        result.error && next ? [...callbacks, ...next.callbacks] : callbacks;
+      for (const callback of [...failed].reverse()) {
+        try {
+          callback?.(result);
+        } catch (error) {
+          console.debug(error);
+        }
+      }
+      if (next && !result.error) {
+        this.sendAlbumEdition(key, next.album, next.callbacks);
+      } else {
+        this.editionUpdates.delete(key);
+      }
+    };
+    // Removed from the collection meanwhile: nothing more to change
+    if (typeof album.isValid === 'function' && !album.isValid()) {
+      done({error: ''});
+      return;
+    }
     APIManager.updateAlbumInCollection(
       album.ID_TOME,
       result => {
-        if (callback) {
-          callback(result);
-        }
         if (result.error) {
           console.debug(result.error);
           Helpers.showToast(
@@ -1297,6 +1360,7 @@ class CCollectionManager {
             "Paramètres de l'album correctement modifiés.",
           );
         }
+        done(result);
       },
       {
         id_edition: album.ID_EDITION,

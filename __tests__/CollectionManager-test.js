@@ -465,6 +465,138 @@ describe('album updates', () => {
     expect(CollectionManager.getLentAlbums().length).toBe(0);
   });
 
+  describe('changes of the same album in a row', () => {
+    // The server answers when the test decides
+    let answers;
+    beforeEach(() => {
+      answers = [];
+      APIManager.updateAlbumInCollection.mockImplementation(
+        (id_tome, callback, params) => {
+          answers.push({callback, params});
+          return Promise.resolve();
+        },
+      );
+    });
+    afterEach(() => CollectionManager.editionUpdates.clear());
+    const answer = (error = '') => answers.shift().callback({error});
+    const sent = () =>
+      APIManager.updateAlbumInCollection.mock.calls.map(call => call[2]);
+
+    it('sends one request at a time, the latest state after', () => {
+      addLocal('Albums', [album(1, 10, 100, {FLG_LU: 'N', FLG_PRET: 'N'})]);
+      const done = jest.fn();
+
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, done);
+      CollectionManager.setAlbumLendFlag(album(1, 10, 100), true, done);
+      CollectionManager.setAlbumBorrower(album(1, 10, 100), 'Alice', done);
+      // Only the first change is sent while it is pending
+      expect(sent()).toEqual([
+        expect.objectContaining({flg_lu: 'O', flg_pret: 'N', nom_pret: ''}),
+      ]);
+
+      answer();
+      // The next ones, merged: the latest state of the album
+      expect(sent().length).toBe(2);
+      expect(sent()[1]).toMatchObject({
+        flg_lu: 'O',
+        flg_pret: 'O',
+        nom_pret: 'Alice',
+      });
+      answer();
+      expect(sent().length).toBe(2);
+      expect(done).toHaveBeenCalledTimes(3);
+
+      // Nothing pending: the next change is sent at once
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), false);
+      expect(sent().length).toBe(3);
+      answer();
+    });
+
+    it('sends the changes of different albums at once', () => {
+      addLocal('Albums', [album(1, 10, 100), album(2, 20, 100)]);
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true);
+      CollectionManager.setAlbumReadFlag(album(2, 20, 100), true);
+      expect(sent().map(params => params.id_edition)).toEqual([10, 20]);
+      answer();
+      answer();
+    });
+
+    it('restores the values changed when the requests fail', () => {
+      addLocal('Albums', [album(1, 10, 100, {FLG_LU: 'N'})]);
+      const local = () =>
+        global.db.objectForPrimaryKey('Albums', uid(album(1, 10)));
+
+      const done = jest.fn();
+      // Read, then not read again, then read
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, done);
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), false, done);
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true, done);
+      answer('Erreur serveur');
+      // The changes asked meanwhile fail too: the album gets back its state
+      expect(sent().length).toBe(1);
+      expect(done).toHaveBeenCalledTimes(3);
+      expect(done).toHaveBeenCalledWith({error: 'Erreur serveur'});
+      expect(local().FLG_LU).toBe('N');
+
+      // A new change is sent at once
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true);
+      expect(sent().length).toBe(2);
+      answer();
+      expect(local().FLG_LU).toBe('O');
+    });
+
+    it('lends an album again just after its return', () => {
+      addLocal('Albums', [
+        album(1, 10, 100, {
+          FLG_PRET: 'O',
+          NOM_PRET: 'Alice',
+          EMAIL_PRET: 'a@b.c',
+        }),
+      ]);
+      CollectionManager.setAlbumLendFlag(album(1, 10, 100), false);
+      expect(sent()[0]).toMatchObject({flg_pret: 'N', nom_pret: ''});
+      CollectionManager.lendAlbum(album(1, 10, 100), 'Alice', 'a@b.c');
+      answer();
+      expect(sent()[1]).toMatchObject({
+        flg_pret: 'O',
+        nom_pret: 'Alice',
+        email_pret: 'a@b.c',
+      });
+      answer();
+      expect(
+        global.db.objectForPrimaryKey('Albums', uid(album(1, 10))),
+      ).toMatchObject({FLG_PRET: 'O', NOM_PRET: 'Alice'});
+    });
+
+    it('keeps the borrower when the return fails', () => {
+      addLocal('Albums', [
+        album(1, 10, 100, {
+          FLG_PRET: 'O',
+          NOM_PRET: 'Alice',
+          EMAIL_PRET: 'a@b.c',
+        }),
+      ]);
+      CollectionManager.setAlbumLendFlag(album(1, 10, 100), false);
+      answer('Erreur serveur');
+      expect(
+        global.db.objectForPrimaryKey('Albums', uid(album(1, 10))),
+      ).toMatchObject({FLG_PRET: 'O', NOM_PRET: 'Alice', EMAIL_PRET: 'a@b.c'});
+    });
+
+    it('does not send the changes of an album removed meanwhile', () => {
+      addLocal('Albums', [album(1, 10, 100)]);
+      const done = jest.fn();
+      CollectionManager.setAlbumReadFlag(album(1, 10, 100), true);
+      CollectionManager.setAlbumLendFlag(album(1, 10, 100), true, done);
+      const local = global.db.objectForPrimaryKey('Albums', uid(album(1, 10)));
+      local.isValid = () => false;
+
+      answer();
+      expect(sent().length).toBe(1);
+      expect(done).toHaveBeenCalledWith({error: ''});
+    });
+  });
+
   it('resets the personal attributes of an album that is no longer owned', () => {
     const screenAlbum = album(1, 10, 100, {
       FLG_LU: 'O',
