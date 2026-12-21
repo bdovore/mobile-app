@@ -28,8 +28,11 @@
 
 import {
   buildAlphabetIndex,
+  buildListIndex,
   getIndexLetter,
   getLetterAt,
+  getRatingLabel,
+  getYearLabel,
 } from '../api/AlphabetIndex';
 
 describe('getIndexLetter', () => {
@@ -78,4 +81,55 @@ it('gives the letter of the item at a position', () => {
   expect(getLetterAt(positions, 500)).toBe('C');
   expect(getLetterAt(new Map([['B', 3]]), 0)).toBe('');
   expect(getLetterAt(new Map(), 0)).toBe('');
+});
+
+describe('index of the lists sorted by date or rating', () => {
+  it.each([
+    ['2024-03-12 10:22:01', '2024'],
+    ['1987-01-01', '1987'],
+    ['0000-00-00', ''],
+    ['0000-00-00 00:00:00', ''],
+    ['', ''],
+    [null, ''],
+    [undefined, ''],
+    ['12/03/2024', ''],
+  ])('the year of %p is %p', (date, label) => {
+    expect(getYearLabel(date)).toBe(label);
+  });
+
+  it.each([
+    [10, '5★'],
+    ['9.5', '4★'],
+    [8, '4★'],
+    [7.9, '3★'],
+    [1, '0★'],
+    [12, '5★'],
+    [0, ''],
+    ['0', ''],
+    [null, ''],
+    [undefined, ''],
+    ['abc', ''],
+  ])('the stars of the rating %p are %p', (rating, label) => {
+    expect(getRatingLabel(rating)).toBe(label);
+  });
+
+  it('gives the position of the first item of each label, in the list order', () => {
+    const dates = [
+      '2026-05-01',
+      '2026-01-02',
+      '2024-12-31',
+      '2026-03-03', // not sorted: only its first position counts
+      '2019-07-14',
+      null,
+      '0000-00-00',
+    ];
+    const positions = buildListIndex(dates, getYearLabel);
+    expect([...positions.entries()]).toEqual([
+      ['2026', 0],
+      ['2024', 2],
+      ['2019', 4],
+    ]);
+    expect(getLetterAt(positions, 3)).toBe('2024');
+    expect(buildListIndex(null, getYearLabel).size).toBe(0);
+  });
 });

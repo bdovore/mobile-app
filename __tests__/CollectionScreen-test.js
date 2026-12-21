@@ -1442,6 +1442,64 @@ describe('alphabetical index', () => {
     expect(indexWheel()).toBeUndefined();
   });
 
+  it('indexes the lists sorted by date on the years', () => {
+    // From 2026 to 2022, 12 albums a year
+    const items = longList().map((item, i) => ({
+      ...item,
+      DATE_AJOUT: `${2026 - Math.floor(i / 12)}-01-01 10:00:00`,
+    }));
+    renderList(items);
+    // Series sorted by date of addition: mocked values of the criterion
+    const Helpers = require('../api/Helpers');
+    Helpers.getSerieSortValues.mockImplementation(
+      series =>
+        new Map(series.map(serie => [serie.ID_SERIE, serie.DATE_AJOUT])),
+    );
+    try {
+      act(() => sheet('Trier les séries').props.onSelect('4'));
+      // Mocked sort: reversed list
+      expect(indexWheel().props.letters).toEqual([
+        '2022',
+        '2023',
+        '2024',
+        '2025',
+        '2026',
+      ]);
+      expect(indexWheel().props.accessibilityLabel).toBe('Index des années');
+    } finally {
+      Helpers.getSerieSortValues.mockImplementation(
+        series =>
+          new Map(series.map(serie => [serie.ID_SERIE, serie.NOM_SERIE])),
+      );
+    }
+
+    // Albums sorted by date of addition (default)
+    showAlbums();
+    expect(indexWheel().props.letters).toEqual([
+      '2022',
+      '2023',
+      '2024',
+      '2025',
+      '2026',
+    ]);
+    expect(indexWheel().props.accessibilityLabel).toBe('Index des années');
+  });
+
+  it('indexes the lists sorted by rating on the stars', () => {
+    const items = longList().map((item, i) => ({
+      ...item,
+      USER_NOTE: i < 50 ? 10 - Math.floor(i / 10) * 2 : null,
+    }));
+    renderList(items);
+    showAlbums();
+    act(() => sheet('Trier').props.onSelect('note'));
+    // Mocked sort: list order; not rated albums have no label
+    expect(indexWheel().props.letters).toEqual(['5★', '4★', '3★', '2★', '1★']);
+    expect(indexWheel().props.accessibilityLabel).toBe('Index des notes');
+    act(() => sheet('Trier').props.onSelect('titre'));
+    expect(indexWheel().props.accessibilityLabel).toBe('Index alphabétique');
+  });
+
   it('indexes the series on the value of the sort criterion', () => {
     renderList(longList());
     // The mocked values of the criterion are the names, in reversed order

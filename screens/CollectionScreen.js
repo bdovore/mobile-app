@@ -68,7 +68,12 @@ import {
   showsAlbumSortValue,
   sortAlbums,
 } from '../api/AlbumSort';
-import {buildAlphabetIndex, getLetterAt} from '../api/AlphabetIndex';
+import {
+  buildListIndex,
+  getIndexLetter,
+  getLetterAt,
+  getYearLabel,
+} from '../api/AlphabetIndex';
 import {AlphabetIndexWheel} from '../components/AlphabetIndexWheel';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
@@ -627,32 +632,53 @@ function CollectionScreen({route, navigation}) {
     [],
   );
 
-  // Alphabetical index of the long lists sorted by a name, without search:
-  // sort key of an item (title or value of the criterion), null otherwise
-  const indexKeyOf = useMemo(() => {
+  // Index of the long lists, without search: label of an item (first letter
+  // of its name for the sorts by name, year for the sorts by date, stars for
+  // the sorts by rating), null when the sort has no index
+  const indexLabelOf = useMemo(() => {
     if (collectionType === 0) {
-      if (!SerieSortModes[serieSortMode]?.alphabetical) {
+      const serieMode = SerieSortModes[serieSortMode];
+      if (String(serieSortMode) === String(defaultSerieSortMode)) {
+        return serie => getIndexLetter(Helpers.titleSortKey(serie.NOM_SERIE));
+      }
+      if (!serieSortValues || !(serieMode?.alphabetical || serieMode?.byDate)) {
         return null;
       }
-      return String(serieSortMode) === String(defaultSerieSortMode)
-        ? serie => Helpers.titleSortKey(serie.NOM_SERIE)
-        : serieSortValues
-        ? serie => serieSortValues.get(parseInt(serie.ID_SERIE, 10))
-        : null;
+      const valueOf = serie =>
+        serieSortValues.get(parseInt(serie.ID_SERIE, 10));
+      return serieMode.byDate
+        ? serie => getYearLabel(valueOf(serie))
+        : serie => getIndexLetter(valueOf(serie));
     }
-    return AlbumSortModes[albumSort.sortMode]?.indexKey ?? null;
+    const albumMode = AlbumSortModes[albumSort.sortMode];
+    if (albumMode?.indexKey) {
+      return album => getIndexLetter(albumMode.indexKey(album));
+    }
+    return albumMode?.indexLabel ?? null;
   }, [collectionType, serieSortMode, serieSortValues, albumSort.sortMode]);
-  const showIndex =
-    !!indexKeyOf && keywords === '' && listData.length >= MinIndexedItems;
   const indexPositions = useMemo(
     () =>
-      showIndex
-        ? buildAlphabetIndex(listData, item =>
-            Helpers.isValid(item) ? indexKeyOf(item) : null,
+      indexLabelOf && keywords === '' && listData.length >= MinIndexedItems
+        ? buildListIndex(listData, item =>
+            Helpers.isValid(item) ? indexLabelOf(item) : null,
           )
         : new Map(),
-    [showIndex, listData, indexKeyOf],
+    [indexLabelOf, keywords, listData],
   );
+  // A single label would not help to go through the list
+  const showIndex = indexPositions.size > 1;
+  // What the index wheel goes through, for the screen readers
+  const indexWheelLabel =
+    collectionType === 0
+      ? SerieSortModes[serieSortMode]?.byDate
+        ? 'Index des années'
+        : 'Index alphabétique'
+      : AlbumSortModes[albumSort.sortMode]?.indexKey
+      ? 'Index alphabétique'
+      : /note|moyenne/.test(albumSort.sortMode)
+      ? 'Index des notes'
+      : 'Index des années';
+
   // Letters of the index wheel: the ones with items, in the order of the list
   const indexLetters = useMemo(
     () => [...indexPositions.keys()],
@@ -921,6 +947,7 @@ function CollectionScreen({route, navigation}) {
           {showIndex ? (
             <AlphabetIndexWheel
               ref={indexWheel}
+              accessibilityLabel={indexWheelLabel}
               letters={indexLetters}
               letterAt={indexLetterAt}
               onSelect={onIndexLetter}

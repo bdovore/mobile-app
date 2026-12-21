@@ -70,6 +70,8 @@ export const SerieSortModes = {
     label: "Tri par date d'ajout",
     icon: 'calendar-clock',
     orders: AlbumSortModes.ajout.orders,
+    // Index of the list by year
+    byDate: true,
   },
   5: {
     label: "Tri par nombre d'albums manquants",
