@@ -900,6 +900,9 @@ class CCollectionManager {
   addAlbumToWishlist(album, callback = null) {
     if (this.getAlbumInCollection(album)) {
       console.debug('trying to add an album in wishlist twice!');
+      if (callback) {
+        callback({error: 'Album déjà présent dans la collection'});
+      }
       return;
     }
     APIManager.updateAlbumInCollection(

@@ -346,6 +346,19 @@ describe('collection lookups', () => {
   });
 });
 
+describe('wishlist', () => {
+  it('answers with an error when the album is already owned', () => {
+    addLocal('Albums', [album(1, 10, 100)]);
+    const callback = jest.fn();
+
+    CollectionManager.addAlbumToWishlist(album(1, 10, 100), callback);
+    expect(APIManager.updateAlbumInCollection).not.toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledWith({
+      error: expect.stringContaining('collection'),
+    });
+  });
+});
+
 describe('album updates', () => {
   const serverAnswers = error => {
     APIManager.updateAlbumInCollection.mockImplementation(

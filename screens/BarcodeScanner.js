@@ -43,9 +43,11 @@ import {
   useCodeScanner,
 } from 'react-native-vision-camera';
 import {useIsFocused} from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import CollectionManager from '../api/CollectionManager';
 import {getMenuTheme} from '../styles/MenuTheme';
 import {Icon} from '../components/Icon';
+import {GridColors} from '../components/GridMarkers';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import Toast from 'react-native-toast-message';
@@ -74,6 +76,23 @@ const SCANNED_CODE_TYPES = [
   'itf',
 ];
 
+// Modes of the scanner: open the album sheet, or add the albums scanned to
+// the collection or to the wishlist (e.g. in a shop). The last one is kept.
+export const SCANNER_MODES = [
+  {key: 'search', label: 'Rechercher', icon: 'magnify'},
+  {key: 'collection', label: "J'ai", icon: 'check'},
+  {key: 'wishlist', label: 'Je veux', icon: 'heart-outline'},
+];
+export const SCANNER_MODE_KEY = 'barcodeScannerMode';
+
+// Color of the adding modes: the ones of the markers of the albums
+const modeColor = mode =>
+  mode === 'collection'
+    ? GridColors.own
+    : mode === 'wishlist'
+    ? GridColors.wish
+    : 'white';
+
 // A code is used once read REQUIRED_READS times among the last RECENT_READS
 // reads, all within CONFIRMATION_DELAY ms. The camera misreads often a blurred
 // or slanted barcode, and a misreading may be the valid code of another album,
@@ -95,7 +114,7 @@ export function confirmRead(reads, code, now) {
 }
 
 function BarcodeScanner({route, navigation}) {
-  const [autoAddMode, setAutoAddMode] = useState(false);
+  const [mode, setMode] = useState('search');
   const [lastEan, setLastEan] = useState('');
   const isFocused = useIsFocused();
   const isScanning = useRef(false);
@@ -104,7 +123,8 @@ function BarcodeScanner({route, navigation}) {
   const [loading, setLoading] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   // Albums added during this session, the last one first:
-  // [{uid, ean, name, album, wasWished, removing}]
+  // [{uid, ean, name, album, target, wasWished, removing}], target being
+  // 'collection' or 'wishlist'
   const [addedAlbums, setAddedAlbums] = useState([]);
   const [showAddedAlbums, setShowAddedAlbums] = useState(false);
   const [showPropositionButton, setShowPropositionButton] = useState(false);
@@ -121,6 +141,17 @@ function BarcodeScanner({route, navigation}) {
   const addingAlbums = useRef(new Set());
 
   const device = useCameraDevice('back');
+
+  // The mode used last time
+  useEffect(() => {
+    AsyncStorage.getItem(SCANNER_MODE_KEY)
+      .then(saved => {
+        if (SCANNER_MODES.some(m => m.key === saved)) {
+          setMode(saved);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Stable: only uses the camera API and state setters
   const syncCameraPermission = useCallback(async (requestIfNeeded = false) => {
@@ -191,7 +222,85 @@ function BarcodeScanner({route, navigation}) {
     return sub;
   }, [navigation]);
 
-  const searchAndAddAlbumWithEAN = ean => {
+  const albumNameOf = album => {
+    const albumName = Helpers.getAlbumName(album);
+    return (
+      albumName + (albumName != album.NOM_SERIE ? ' / ' + album.NOM_SERIE : '')
+    );
+  };
+
+  // Adds the album to the collection or to the wishlist (target). It is
+  // reported as added once the server has confirmed it (an error is shown by
+  // the CollectionManager otherwise). Until then it is not added again if it
+  // is scanned again.
+  const addAlbum = (album, ean, target) => {
+    const albumName = albumNameOf(album);
+    const albumUID = Helpers.getAlbumUID(album);
+    if (addingAlbums.current.has(albumUID)) {
+      return;
+    }
+    if (CollectionManager.isAlbumInCollection(album)) {
+      Helpers.showToast(
+        true,
+        target === 'wishlist'
+          ? 'Vous avez déjà cet album'
+          : 'Album déjà présent dans la collection',
+        albumName,
+      );
+      ReactNativeHapticFeedback.trigger('notificationWarning', options);
+      return;
+    }
+    if (target === 'wishlist' && CollectionManager.isAlbumInWishlist(album)) {
+      Helpers.showToast(false, 'Album déjà dans votre wishlist', albumName);
+      return;
+    }
+    // Another edition of this album may be owned: worth knowing in a shop
+    const otherEditionOwned =
+      target === 'wishlist' &&
+      CollectionManager.getAlbumEditionsInCollection(
+        album.ID_TOME,
+        album.ID_SERIE,
+      ).length > 0;
+    // Added to the collection, it is removed from the wishlist: it is put
+    // back there if the add is undone
+    const wasWished =
+      target === 'collection' && CollectionManager.isAlbumInWishlist(album);
+    const onAdded = addResult => {
+      addingAlbums.current.delete(albumUID);
+      if (addResult.error) {
+        // The same code can be scanned again
+        setLastEan(current => (current === ean ? '' : current));
+        return;
+      }
+      if (target === 'wishlist') {
+        Helpers.showToast(
+          false,
+          otherEditionOwned
+            ? 'Ajouté à la wishlist (vous avez une autre édition)'
+            : 'Nouvel album ajouté à la wishlist',
+          albumName,
+        );
+      } else {
+        Helpers.showToast(
+          false,
+          'Nouvel album ajouté à la collection',
+          albumName,
+        );
+      }
+      setAddedAlbums(albums => [
+        {uid: albumUID, ean, name: albumName, album, target, wasWished},
+        ...albums.filter(added => added.uid !== albumUID),
+      ]);
+    };
+    addingAlbums.current.add(albumUID);
+    if (target === 'wishlist') {
+      CollectionManager.addAlbumToWishlist(album, onAdded);
+    } else {
+      CollectionManager.addAlbumToCollection(album, onAdded);
+    }
+  };
+
+  const searchAndAddAlbumWithEAN = (ean, target) => {
     if (lastEan === ean) {
       setTimeout(() => {
         isScanning.current = false;
@@ -204,46 +313,7 @@ function BarcodeScanner({route, navigation}) {
     let params = ean.length > 10 ? {EAN: ean} : {ISBN: ean};
     APIManager.fetchAlbum(result => {
       if (result.error == '' && result.items.length > 0) {
-        const album = result.items[0];
-        let albumName = Helpers.getAlbumName(album);
-        albumName +=
-          albumName != album.NOM_SERIE ? ' / ' + album.NOM_SERIE : '';
-        const albumUID = Helpers.getAlbumUID(album);
-        if (
-          !CollectionManager.isAlbumInCollection(album) &&
-          !addingAlbums.current.has(albumUID)
-        ) {
-          // The album is reported as added once the server has confirmed it
-          // (an error is shown by the CollectionManager otherwise). Until then
-          // it is not added again if it is scanned again.
-          addingAlbums.current.add(albumUID);
-          // Added to the collection, it is removed from the wishlist: it is
-          // put back there if the add is undone
-          const wasWished = CollectionManager.isAlbumInWishlist(album);
-          CollectionManager.addAlbumToCollection(album, addResult => {
-            addingAlbums.current.delete(albumUID);
-            if (addResult.error) {
-              // The same code can be scanned again
-              setLastEan(current => (current === ean ? '' : current));
-              return;
-            }
-            Helpers.showToast(
-              false,
-              'Nouvel album ajouté à la collection',
-              albumName,
-            );
-            setAddedAlbums(albums => [
-              {uid: albumUID, ean, name: albumName, album, wasWished},
-              ...albums.filter(added => added.uid !== albumUID),
-            ]);
-          });
-        } else {
-          Helpers.showToast(
-            true,
-            'Album déjà présent dans la collection',
-            albumName,
-          );
-        }
+        addAlbum(result.items[0], ean, target);
       } else {
         // The same code can be scanned again (e.g. after a network error)
         setLastEan('');
@@ -288,8 +358,8 @@ function BarcodeScanner({route, navigation}) {
         ReactNativeHapticFeedback.trigger('impactLight', options);
         isScanning.current = true;
 
-        if (autoAddMode) {
-          handleAutoAdd(ean);
+        if (mode !== 'search') {
+          handleAutoAdd(ean, mode);
         } else {
           handleManualSearch(ean);
         }
@@ -297,9 +367,9 @@ function BarcodeScanner({route, navigation}) {
     },
   });
 
-  const handleAutoAdd = ean => {
+  const handleAutoAdd = (ean, target) => {
     if (global.isConnected) {
-      searchAndAddAlbumWithEAN(ean);
+      searchAndAddAlbumWithEAN(ean, target);
     } else {
       Helpers.showToast(
         true,
@@ -340,7 +410,11 @@ function BarcodeScanner({route, navigation}) {
       return;
     }
     setRemoving(added.uid, true);
-    CollectionManager.removeAlbumFromCollection(added.album, result => {
+    const remove =
+      added.target === 'wishlist'
+        ? CollectionManager.removeAlbumFromWishlist
+        : CollectionManager.removeAlbumFromCollection;
+    remove.call(CollectionManager, added.album, result => {
       if (result.error) {
         // The error is shown by the CollectionManager
         setRemoving(added.uid, false);
@@ -366,8 +440,19 @@ function BarcodeScanner({route, navigation}) {
     setTorchOn(!torchOn);
   };
 
-  const onAutoAddModePress = () => {
-    setAutoAddMode(global.isConnected ? !autoAddMode : false);
+  const onModePress = newMode => {
+    if (newMode !== 'search' && !global.isConnected) {
+      Helpers.showToast(
+        true,
+        'Connexion internet désactivée',
+        "L'ajout d'albums nécessite une connexion",
+      );
+      return;
+    }
+    setMode(newMode);
+    // An album already scanned can be added in the new mode
+    setLastEan('');
+    AsyncStorage.setItem(SCANNER_MODE_KEY, newMode).catch(() => {});
   };
 
   const openPropositionForm = async ean => {
@@ -434,25 +519,38 @@ function BarcodeScanner({route, navigation}) {
     );
   }
 
+  const addMode = mode !== 'search';
+  const color = modeColor(mode);
   const nbAddedAlbums = addedAlbums.length;
+  const nbOwned = addedAlbums.filter(a => a.target === 'collection').length;
+  const nbWished = nbAddedAlbums - nbOwned;
   // The list of the albums added can be shown from the status pill
-  const canShowAddedAlbums = autoAddMode && !loading && nbAddedAlbums > 0;
+  const canShowAddedAlbums = addMode && !loading && nbAddedAlbums > 0;
+  const addedSummary = !nbWished
+    ? Helpers.pluralWord(nbOwned, 'album') +
+      ' ' +
+      Helpers.pluralize(nbOwned, 'ajouté')
+    : !nbOwned
+    ? Helpers.pluralWord(nbWished, 'album') + ' en wishlist'
+    : nbOwned + ' en collection · ' + nbWished + ' en wishlist';
   const statusTitle = loading
     ? "Recherche de l'album…"
-    : autoAddMode
-    ? nbAddedAlbums > 0
-      ? Helpers.pluralWord(nbAddedAlbums, 'album') +
-        ' ' +
-        Helpers.pluralize(nbAddedAlbums, 'ajouté')
-      : 'Ajout automatique'
-    : 'Visez le code-barre';
+    : !addMode
+    ? 'Visez le code-barre'
+    : nbAddedAlbums > 0
+    ? addedSummary
+    : mode === 'wishlist'
+    ? 'Ajout à la wishlist'
+    : 'Ajout à la collection';
   const statusSubtitle = loading
     ? null
-    : autoAddMode
-    ? nbAddedAlbums > 0
-      ? 'Dernier : ' + addedAlbums[0].name
-      : 'Les albums scannés sont ajoutés à votre collection'
-    : "La fiche de l'album s'ouvre automatiquement";
+    : !addMode
+    ? "La fiche de l'album s'ouvre automatiquement"
+    : nbAddedAlbums > 0
+    ? 'Dernier : ' + addedAlbums[0].name
+    : mode === 'wishlist'
+    ? 'Les albums scannés sont ajoutés à votre wishlist'
+    : 'Les albums scannés sont ajoutés à votre collection';
 
   return (
     <View style={styles.container}>
@@ -480,11 +578,7 @@ function BarcodeScanner({route, navigation}) {
               corner => (
                 <View
                   key={corner}
-                  style={[
-                    styles.corner,
-                    styles[corner],
-                    {borderColor: autoAddMode ? theme.accent : 'white'},
-                  ]}
+                  style={[styles.corner, styles[corner], {borderColor: color}]}
                 />
               ),
             )}
@@ -492,9 +586,7 @@ function BarcodeScanner({route, navigation}) {
               style={[
                 styles.scanLine,
                 {
-                  backgroundColor: autoAddMode
-                    ? theme.accent
-                    : 'rgba(255,255,255,0.7)',
+                  backgroundColor: addMode ? color : 'rgba(255,255,255,0.7)',
                 },
               ]}
             />
@@ -525,9 +617,13 @@ function BarcodeScanner({route, navigation}) {
             <ActivityIndicator size="small" color="white" />
           ) : (
             <Icon
-              name={autoAddMode ? 'playlist-plus' : 'barcode-scan'}
+              name={
+                addMode
+                  ? SCANNER_MODES.find(m => m.key === mode).icon
+                  : 'barcode-scan'
+              }
               size={22}
-              color={autoAddMode ? '#ff6b6b' : 'white'}
+              color={color}
             />
           )}
           <View style={styles.statusText}>
@@ -554,6 +650,17 @@ function BarcodeScanner({route, navigation}) {
             <ScrollView>
               {addedAlbums.map(added => (
                 <View key={added.uid} style={styles.addedRow}>
+                  <Icon
+                    name={added.target === 'wishlist' ? 'heart' : 'check'}
+                    size={16}
+                    color={modeColor(added.target)}
+                    style={styles.addedIcon}
+                    accessibilityLabel={
+                      added.target === 'wishlist'
+                        ? 'En wishlist'
+                        : 'En collection'
+                    }
+                  />
                   <Text style={styles.addedName} numberOfLines={2}>
                     {added.name}
                   </Text>
@@ -580,64 +687,65 @@ function BarcodeScanner({route, navigation}) {
         ) : null}
       </View>
 
-      {/* Bottom controls: proposal, mode and torch */}
+      {/* Bottom controls: proposal and torch, then the modes */}
       <View style={styles.controls}>
-        <View style={styles.controlSide}>
-          {showPropositionButton ? (
-            <TouchableOpacity
-              onPress={() => openPropositionForm(lastScannedEan)}
-              style={styles.roundButton}
-              accessibilityLabel="Proposer cet album">
-              <Icon name="book-plus-outline" size={24} color="white" />
-              <Text style={styles.roundButtonText}>Proposer</Text>
-            </TouchableOpacity>
-          ) : null}
+        <View style={styles.controlRow}>
+          <View style={styles.controlSide}>
+            {showPropositionButton ? (
+              <TouchableOpacity
+                onPress={() => openPropositionForm(lastScannedEan)}
+                style={styles.roundButton}
+                accessibilityLabel="Proposer cet album">
+                <Icon name="book-plus-outline" size={24} color="white" />
+                <Text style={styles.roundButtonText}>Proposer</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={styles.controlSide}>
+            {device.hasTorch ? (
+              <TouchableOpacity
+                onPress={onTorchPress}
+                accessibilityLabel="Lampe"
+                style={[
+                  styles.roundButton,
+                  styles.torchButton,
+                  torchOn && {backgroundColor: 'rgba(255, 196, 0, 0.9)'},
+                ]}>
+                <Icon
+                  name={torchOn ? 'flashlight' : 'flashlight-off'}
+                  size={24}
+                  color={torchOn ? 'black' : 'white'}
+                />
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
 
-        <View style={styles.modeSwitch}>
-          {[
-            {auto: false, label: 'Rechercher', icon: 'magnify'},
-            {auto: true, label: 'Ajouter', icon: 'playlist-plus'},
-          ].map(mode => {
-            const selected = autoAddMode == mode.auto;
+        <View style={styles.modeSwitch} accessibilityRole="radiogroup">
+          {SCANNER_MODES.map(item => {
+            const selected = mode === item.key;
             return (
               <TouchableOpacity
-                key={mode.label}
+                key={item.key}
                 onPress={() => {
                   if (!selected) {
-                    onAutoAddModePress();
+                    onModePress(item.key);
                   }
                 }}
+                accessibilityRole="radio"
+                accessibilityState={{checked: selected}}
                 style={[
                   styles.modeButton,
                   selected && {backgroundColor: theme.accent},
                 ]}>
-                <Icon name={mode.icon} size={18} color="white" />
+                <Icon name={item.icon} size={18} color="white" />
                 <Text
                   style={[styles.modeText, selected && {fontWeight: '700'}]}>
-                  {mode.label}
+                  {item.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
-        </View>
-
-        <View style={[styles.controlSide, {alignItems: 'flex-end'}]}>
-          {device.hasTorch ? (
-            <TouchableOpacity
-              onPress={onTorchPress}
-              accessibilityLabel="Lampe"
-              style={[
-                styles.roundButton,
-                torchOn && {backgroundColor: 'rgba(255, 196, 0, 0.9)'},
-              ]}>
-              <Icon
-                name={torchOn ? 'flashlight' : 'flashlight-off'}
-                size={24}
-                color={torchOn ? 'black' : 'white'}
-              />
-            </TouchableOpacity>
-          ) : null}
         </View>
       </View>
 
@@ -755,6 +863,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  addedIcon: {
+    marginRight: 8,
+  },
   addedName: {
     flex: 1,
     color: 'white',
@@ -790,8 +901,13 @@ const styles = StyleSheet.create({
     bottom: 20,
     left: 16,
     right: 16,
-    flexDirection: 'row',
     alignItems: 'center',
+  },
+  controlRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    alignSelf: 'stretch',
+    marginBottom: 12,
   },
   controlSide: {
     flex: 1,
@@ -807,6 +923,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  torchButton: {
+    alignSelf: 'flex-end',
   },
   roundButtonText: {
     color: 'white',
