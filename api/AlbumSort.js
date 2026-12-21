@@ -75,7 +75,7 @@ export const AlbumSortModes = {
     ],
     sort: (albums, reversed) =>
       Helpers.sliceSortAlbumsBySerie(albums, reversed),
-    indexKey: album => album.NOM_SERIE,
+    indexKey: album => Helpers.titleSortKey(album.NOM_SERIE),
   },
   titre: {
     label: 'Tri par titre',
@@ -86,7 +86,7 @@ export const AlbumSortModes = {
     ],
     sort: (albums, reversed) =>
       Helpers.sliceSortAlbumsByTitle(albums, reversed),
-    indexKey: album => album.TITRE_TOME,
+    indexKey: album => Helpers.titleSortKey(album.TITRE_TOME),
   },
   note: {
     label: 'Tri par note',

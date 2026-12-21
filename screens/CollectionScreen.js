@@ -635,7 +635,7 @@ function CollectionScreen({route, navigation}) {
         return null;
       }
       return String(serieSortMode) === String(defaultSerieSortMode)
-        ? serie => serie.NOM_SERIE
+        ? serie => Helpers.titleSortKey(serie.NOM_SERIE)
         : serieSortValues
         ? serie => serieSortValues.get(parseInt(serie.ID_SERIE, 10))
         : null;

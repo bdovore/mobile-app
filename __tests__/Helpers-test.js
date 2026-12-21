@@ -379,6 +379,74 @@ describe('albums sort', () => {
   });
 });
 
+describe('sort without leading article', () => {
+  it.each([
+    ['Les Tuniques bleues', 'Tuniques bleues'],
+    ["L'Incal", 'Incal'],
+    ['L’Épervier', 'Épervier'],
+    ["D'Artagnan", 'Artagnan'],
+    ['La Quête de l’oiseau du temps', 'Quête de l’oiseau du temps'],
+    ['Un homme est mort', 'homme est mort'],
+    ['Une nuit à Rome', 'nuit à Rome'],
+    ['Des dieux et des hommes', 'dieux et des hommes'],
+    ['Du côté de chez Poje', 'côté de chez Poje'],
+    ['Aux portes de Babylone', 'portes de Babylone'],
+    ['The Walking Dead', 'Walking Dead'],
+    ['(As) comics', 'As) comics'],
+    ['« Le Pirate »', 'Pirate »'],
+    // Kept: no article, or nothing would remain
+    ['Lefranc', 'Lefranc'],
+    ['Lanfeust de Troy', 'Lanfeust de Troy'],
+    ['A la recherche de Sir Malcolm', 'A la recherche de Sir Malcolm'],
+    ['Les', 'Les'],
+    ['', ''],
+    [null, ''],
+  ])('sorts "%s" as "%s"', (title, key) => {
+    expect(Helpers.titleSortKey(title)).toBe(key);
+  });
+
+  it('sorts the series regardless of their article', () => {
+    const series = [
+      'Les Tuniques bleues',
+      "L'Incal",
+      'Spirou et Fantasio',
+      'Le Scorpion',
+      'Astérix',
+      'Tintin',
+    ].map((name, index) => ({ID_SERIE: index + 1, NOM_SERIE: name}));
+    expect(Helpers.sliceSortSeries(series).map(s => s.NOM_SERIE)).toEqual([
+      'Astérix',
+      "L'Incal",
+      'Le Scorpion',
+      'Spirou et Fantasio',
+      'Tintin',
+      'Les Tuniques bleues',
+    ]);
+    expect(
+      Helpers.sliceSortSeries(series, 0, null, true).map(s => s.NOM_SERIE)[0],
+    ).toBe('Les Tuniques bleues');
+  });
+
+  it('sorts the albums by title and by serie regardless of the article', () => {
+    const albums = [
+      {ID_TOME: 1, TITRE_TOME: 'Le Pirate', NOM_SERIE: 'Les Pieds Nickelés'},
+      {ID_TOME: 2, TITRE_TOME: 'Pirate', NOM_SERIE: 'Barbe-Rouge'},
+      {ID_TOME: 3, TITRE_TOME: "L'Ange", NOM_SERIE: 'Maus'},
+    ];
+    expect(Helpers.sliceSortAlbumsByTitle(albums).map(a => a.ID_TOME)).toEqual([
+      3, 1, 2,
+    ]);
+    expect(Helpers.sliceSortAlbumsBySerie(albums).map(a => a.ID_TOME)).toEqual([
+      2, 3, 1,
+    ]);
+  });
+
+  it('keeps titles with the same key in a stable order', () => {
+    expect(Helpers.compareTitles('Le Pirate', 'Pirate')).toBeLessThan(0);
+    expect(Helpers.compareTitles('Pirate', 'Le Pirate')).toBeGreaterThan(0);
+  });
+});
+
 describe('series to complete sort', () => {
   it('sorts by number of missing albums, taken from the series', () => {
     const series = [

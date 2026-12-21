@@ -180,9 +180,9 @@ function AuteurScreen({route, navigation}) {
       }
     });
 
-    // Sort the series by name, regardless of case and accents
+    // Sort the series by name, regardless of case, accents and article
     const albumsArray = [...albums.values()].sort((serie1, serie2) =>
-      Helpers.compareNames(serie1.title, serie2.title),
+      Helpers.compareTitles(serie1.title, serie2.title),
     );
 
     // Sort each series by tome number
