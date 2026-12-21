@@ -424,6 +424,58 @@ describe('request timeout', () => {
   });
 });
 
+describe('readable errors', () => {
+  it('reports a network failure in French', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.reject(new TypeError('Network request failed')),
+    );
+    const callback = jest.fn();
+    APIManager.updateCollection('majcollection', callback, {id_tome: 1});
+    await flush();
+    expect(callback).toHaveBeenCalledWith({error: APIManager.NETWORK_ERROR});
+  });
+
+  it('reports an invalid answer (e.g. an HTML page) in French', async () => {
+    server.dataResponses = [
+      {
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.reject(
+            new SyntaxError('JSON Parse error: Unexpected character: <'),
+          ),
+      },
+    ];
+    const callback = jest.fn();
+    APIManager.updateCollection('majcollection', callback, {id_tome: 1});
+    await flush();
+    expect(callback).toHaveBeenCalledWith({
+      error: APIManager.INVALID_RESPONSE_ERROR,
+    });
+  });
+
+  it('keeps the error of a request aborted by the caller', async () => {
+    const controller = new AbortController();
+    global.fetch = jest.fn(
+      (url, {signal}) =>
+        new Promise((resolve, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(Object.assign(new Error('Aborted'), {name: 'AbortError'})),
+          ),
+        ),
+    );
+    const request = APIManager.catalogueRequest(
+      'Catalogue',
+      {q: 'x'},
+      controller.signal,
+    ).catch(error => error);
+    await flush();
+    controller.abort();
+    const error = await request;
+    expect(error.name).toBe('AbortError');
+  });
+});
+
 describe('updateCollection', () => {
   describe('free texts of majcollection', () => {
     const lastRequest = () => global.fetch.mock.calls.at(-1);

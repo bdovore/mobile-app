@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 
 import {Image} from 'react-native-elements';
@@ -43,11 +43,19 @@ import {Icon} from '../components/Icon';
 import * as APIManager from '../api/APIManager';
 import {getMenuTheme} from '../styles/MenuTheme';
 
+// Delays before downloading again a cover which could not be downloaded (e.g.
+// the server could not be reached): it is not shown again by itself
+export const COVER_RETRY_DELAYS = [2000, 5000, 15000, 30000, 60000];
+
 export function CoverImage({item, category, style, noResize, largeMode}) {
   const [width, setWidth] = useState(AlbumImageWidth);
   const [height, setHeight] = useState(AlbumImageHeight);
   // The image could not be loaded from the cache (no download allowed)
   const [notCached, setNotCached] = useState(false);
+  // Downloads of the image done again after an error (the image is mounted
+  // again to download it again)
+  const [attempt, setAttempt] = useState(0);
+  const retryTimer = useRef(null);
 
   // Computed while rendering (an effect would render every cover twice)
   const source = useMemo(
@@ -57,6 +65,8 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
 
   useEffect(() => {
     setNotCached(false);
+    setAttempt(0);
+    return () => clearTimeout(retryTimer.current);
   }, [source]);
 
   // The size of the current image (not the previous one) is used
@@ -83,6 +93,19 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
   // When images cannot be downloaded, the cached ones are still shown (the
   // placeholder is only shown for the images which are not in the cache).
   const nodownload = !SettingsManager.canDownloadImages();
+
+  const onError = () => {
+    if (nodownload) {
+      setNotCached(true);
+    } else if (attempt < COVER_RETRY_DELAYS.length) {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = setTimeout(
+        () => setAttempt(count => count + 1),
+        COVER_RETRY_DELAYS[attempt],
+      );
+    }
+  };
+
   // Shown while the image is loading (light grey by default, which stands out
   // in the dark theme)
   const placeholderStyle = {backgroundColor: getMenuTheme().chip};
@@ -115,15 +138,12 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
     </View>
   ) : (
     <Image
+      key={attempt}
       source={{
         uri: source,
         cache: nodownload ? 'only-if-cached' : 'default',
       }}
-      onError={() => {
-        if (nodownload) {
-          setNotCached(true);
-        }
-      }}
+      onError={onError}
       placeholderStyle={placeholderStyle}
       style={[
         CommonStyles.albumImageStyle,

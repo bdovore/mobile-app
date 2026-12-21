@@ -5,7 +5,7 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Text} from 'react-native';
-import {CoverImage} from '../components/CoverImage';
+import {COVER_RETRY_DELAYS, CoverImage} from '../components/CoverImage';
 import SettingsManager from '../api/SettingsManager';
 
 jest.mock('react-native-elements', () => {
@@ -121,4 +121,59 @@ it('shows the placeholder with the colors of the dark theme', async () => {
   } finally {
     global.isDarkMode = false;
   }
+});
+
+describe('download error', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('downloads the cover again after a delay', async () => {
+    await render();
+    const first = image();
+    await act(async () => first.props.onError());
+    await act(async () => jest.advanceTimersByTime(COVER_RETRY_DELAYS[0] - 1));
+    expect(image()).toBe(first);
+    await act(async () => jest.advanceTimersByTime(1));
+    // Mounted again: downloaded again
+    expect(image()).not.toBe(first);
+    expect(image().props.source.uri).toBe('https://example.test/couv/a.jpg');
+  });
+
+  it('stops after a few attempts', async () => {
+    await render();
+    for (const delay of COVER_RETRY_DELAYS) {
+      await act(async () => image().props.onError());
+      await act(async () => jest.advanceTimersByTime(delay));
+    }
+    const last = image();
+    await act(async () => last.props.onError());
+    await act(async () => jest.advanceTimersByTime(10 * 60 * 1000));
+    expect(image()).toBe(last);
+  });
+
+  it('does not download again a cover not allowed to be downloaded', async () => {
+    global.isConnected = false;
+    await render();
+    await act(async () => image().props.onError());
+    await act(async () => jest.advanceTimersByTime(COVER_RETRY_DELAYS[0]));
+    expect(placeholder()).toBe(true);
+  });
+
+  it('does not download again once unmounted', async () => {
+    await render();
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+    await act(async () => image().props.onError());
+    // The timer of the next download (React has its own timers too)
+    const call = setTimeoutSpy.mock.calls.findIndex(
+      args => args[1] === COVER_RETRY_DELAYS[0],
+    );
+    const retryTimer = setTimeoutSpy.mock.results[call].value;
+    await act(async () => tree.unmount());
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(retryTimer);
+    setTimeoutSpy.mockRestore();
+    clearTimeoutSpy.mockRestore();
+    // afterEach unmounts it again
+    tree = {unmount: () => {}};
+  });
 });
