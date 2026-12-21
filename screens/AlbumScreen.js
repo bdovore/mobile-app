@@ -911,19 +911,29 @@ function AlbumScreen({route, navigation}) {
                         ? Helpers.convertDate(purchaseDate)
                         : 'JJ/MM/AAAA'}
                     </Text>
-                    <Icon
-                      name="calendar"
-                      size={18}
-                      color={CommonStyles.markIconDisabled.color}
-                      style={{marginLeft: 3}}
+                    {/* The calendar gives way to the saving status */}
+                    <SaveStatusIcon
+                      testID="purchase-date-status"
+                      status={saveStatus('purchaseDate')}
+                      style={styles.dateStatus}
+                      idle={
+                        <Icon
+                          name="calendar"
+                          size={18}
+                          color={CommonStyles.markIconDisabled.color}
+                        />
+                      }
                     />
                   </TouchableOpacity>
                 )}
-                <SaveStatusIcon
-                  testID="purchase-date-status"
-                  status={saveStatus('purchaseDate')}
-                  reserveSpace
-                />
+                {Platform.OS === 'ios' ? (
+                  <SaveStatusIcon
+                    testID="purchase-date-status"
+                    status={saveStatus('purchaseDate')}
+                    style={styles.dateStatus}
+                    idle={<View />}
+                  />
+                ) : null}
               </View>
               <View style={styles.purchaseGroup}>
                 <Text style={CommonStyles.defaultText}>Prix/cote :</Text>
@@ -1255,13 +1265,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    columnGap: 4,
+    columnGap: 12,
     rowGap: 8,
     marginTop: 10,
   },
   purchaseGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  dateStatus: {
+    width: 20,
+    marginLeft: 2,
   },
   attributeRow: {
     flexDirection: 'row',

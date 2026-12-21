@@ -75,8 +75,11 @@ export function PriceField({value, status, onChangeText, onSave}) {
         value={value}
         autoFocus={false}
       />
-      <Text style={[styles.suffix, {color: theme.muted}]}>€</Text>
-      <SaveStatusIcon status={status} reserveSpace />
+      <SaveStatusIcon
+        status={status}
+        style={styles.suffix}
+        idle={<Text style={[styles.euro, {color: theme.muted}]}>€</Text>}
+      />
     </View>
   );
 }
@@ -92,14 +95,19 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
   },
   input: {
-    width: 64,
+    width: 56,
     fontSize: 15,
     padding: 0,
     textAlign: 'right',
     textAlignVertical: 'center',
   },
+  // « € », remplacé par l'état de l'enregistrement le temps de l'afficher
   suffix: {
+    width: 20,
+    marginLeft: 2,
+    marginRight: 4,
+  },
+  euro: {
     fontSize: 15,
-    marginLeft: 4,
   },
 });
