@@ -46,7 +46,10 @@ jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../api/APIManager', () => ({fetchAlbum: jest.fn()}));
 jest.mock('../api/CollectionManager', () => ({
   isAlbumInCollection: jest.fn(() => false),
+  isAlbumInWishlist: jest.fn(() => false),
   addAlbumToCollection: jest.fn(),
+  removeAlbumFromCollection: jest.fn(),
+  addAlbumToWishlist: jest.fn(),
 }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -303,6 +306,111 @@ describe('adding mode', () => {
 
     await act(async () => answers.forEach(a => a.callback({error: ''})));
     expect(addedToasts().length).toBe(2);
+  });
+
+  describe('albums added during the session', () => {
+    const texts = () =>
+      tree.root.findAllByType(Text).map(t => t.props.children);
+    const statusPill = () =>
+      tree.root
+        .findAll(node => node.props.onPress && 'disabled' in node.props)
+        .find(node => node.findAll(t => t.props.numberOfLines === 1).length);
+    const undoButton = name =>
+      tree.root.find(
+        node =>
+          node.props.accessibilityLabel === "Annuler l'ajout de " + name &&
+          node.props.onPress,
+      );
+    let removals;
+
+    const addAlbums = async (...codes) => {
+      for (const code of codes) {
+        await scanAndWait([code]);
+        await act(async () => answers.at(-1).callback({error: ''}));
+      }
+    };
+
+    beforeEach(() => {
+      jest.spyOn(Helpers, 'checkConnection').mockImplementation(() => true);
+      removals = [];
+      CollectionManager.removeAlbumFromCollection.mockImplementation(
+        (album, callback) => removals.push({album, callback}),
+      );
+    });
+
+    afterEach(() => Helpers.checkConnection.mockRestore());
+
+    it('lists them, the last one first, from the status pill', async () => {
+      expect(statusPill().props.disabled).toBe(true);
+      await addAlbums(eanA, eanB);
+      expect(texts()).toContain('2 albums ajoutés');
+      expect(statusPill().props.disabled).toBe(false);
+      expect(texts()).not.toContain('Album 9782505000123 / Série');
+
+      await act(async () => statusPill().props.onPress());
+      const names = texts().filter(text => /^Album \d+ \/ Série$/.test(text));
+      expect(names).toEqual([
+        'Album 9782505000456 / Série',
+        'Album 9782505000123 / Série',
+      ]);
+    });
+
+    it('undoes the add of an album', async () => {
+      await addAlbums(eanA, eanB);
+      await act(async () => statusPill().props.onPress());
+      await act(async () =>
+        undoButton('Album 9782505000123 / Série').props.onPress(),
+      );
+      expect(removals.map(r => r.album.ID_TOME)).toEqual([123]);
+      // A spinner while the server removes it
+      expect(() => undoButton('Album 9782505000123 / Série')).toThrow();
+
+      await act(async () => removals[0].callback({error: ''}));
+      expect(texts()).toContain('1 album ajouté');
+      expect(texts()).not.toContain('Album 9782505000123 / Série');
+      expect(CollectionManager.addAlbumToWishlist).not.toHaveBeenCalled();
+
+      // It can be scanned again to add it again
+      await addAlbums(eanA);
+      expect(answers.length).toBe(3);
+    });
+
+    it('keeps the album in the list when it could not be removed', async () => {
+      await addAlbums(eanA);
+      await act(async () => statusPill().props.onPress());
+      await act(async () =>
+        undoButton('Album 9782505000123 / Série').props.onPress(),
+      );
+      await act(async () => removals[0].callback({error: 'Erreur serveur'}));
+      expect(texts()).toContain('1 album ajouté');
+      // It can be undone again
+      expect(undoButton('Album 9782505000123 / Série')).toBeTruthy();
+    });
+
+    it('puts back in the wishlist an album that was wished', async () => {
+      CollectionManager.isAlbumInWishlist.mockReturnValueOnce(true);
+      await addAlbums(eanA);
+      await act(async () => statusPill().props.onPress());
+      await act(async () =>
+        undoButton('Album 9782505000123 / Série').props.onPress(),
+      );
+      await act(async () => removals[0].callback({error: ''}));
+      expect(CollectionManager.addAlbumToWishlist).toHaveBeenCalledWith(
+        answers[0].album,
+      );
+      // No more album added: the list is closed
+      expect(statusPill().props.disabled).toBe(true);
+    });
+
+    it('does not undo without connection', async () => {
+      await addAlbums(eanA);
+      await act(async () => statusPill().props.onPress());
+      Helpers.checkConnection.mockImplementation(() => false);
+      await act(async () =>
+        undoButton('Album 9782505000123 / Série').props.onPress(),
+      );
+      expect(removals.length).toBe(0);
+    });
   });
 });
 

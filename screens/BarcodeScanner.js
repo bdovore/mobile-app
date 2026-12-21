@@ -31,6 +31,7 @@ import {
   ActivityIndicator,
   AppState,
   Linking,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -102,10 +103,12 @@ function BarcodeScanner({route, navigation}) {
   const recentReads = useRef([]);
   const [loading, setLoading] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
-  const [nbAddedAlbums, setNbAddedAlbums] = useState(0);
+  // Albums added during this session, the last one first:
+  // [{uid, ean, name, album, wasWished, removing}]
+  const [addedAlbums, setAddedAlbums] = useState([]);
+  const [showAddedAlbums, setShowAddedAlbums] = useState(false);
   const [showPropositionButton, setShowPropositionButton] = useState(false);
   const [lastScannedEan, setLastScannedEan] = useState('');
-  const [lastAddedAlbum, setLastAddedAlbum] = useState('');
   const [hasPermission, setHasPermission] = useState(null);
   // The camera access was asked and refused: the system no longer shows its
   // dialog (always on iOS), the access must be given in the settings
@@ -214,6 +217,9 @@ function BarcodeScanner({route, navigation}) {
           // (an error is shown by the CollectionManager otherwise). Until then
           // it is not added again if it is scanned again.
           addingAlbums.current.add(albumUID);
+          // Added to the collection, it is removed from the wishlist: it is
+          // put back there if the add is undone
+          const wasWished = CollectionManager.isAlbumInWishlist(album);
           CollectionManager.addAlbumToCollection(album, addResult => {
             addingAlbums.current.delete(albumUID);
             if (addResult.error) {
@@ -226,8 +232,10 @@ function BarcodeScanner({route, navigation}) {
               'Nouvel album ajouté à la collection',
               albumName,
             );
-            setNbAddedAlbums(count => count + 1);
-            setLastAddedAlbum(albumName);
+            setAddedAlbums(albums => [
+              {uid: albumUID, ean, name: albumName, album, wasWished},
+              ...albums.filter(added => added.uid !== albumUID),
+            ]);
           });
         } else {
           Helpers.showToast(
@@ -320,6 +328,40 @@ function BarcodeScanner({route, navigation}) {
     }, params);
   };
 
+  const setRemoving = (uid, removing) =>
+    setAddedAlbums(albums =>
+      albums.map(added => (added.uid === uid ? {...added, removing} : added)),
+    );
+
+  // Undoes the add of an album of the session: removes it from the collection
+  // (and puts it back in the wishlist if it was there)
+  const onUndoAdd = added => {
+    if (added.removing || !Helpers.checkConnection()) {
+      return;
+    }
+    setRemoving(added.uid, true);
+    CollectionManager.removeAlbumFromCollection(added.album, result => {
+      if (result.error) {
+        // The error is shown by the CollectionManager
+        setRemoving(added.uid, false);
+        return;
+      }
+      if (added.wasWished) {
+        CollectionManager.addAlbumToWishlist(added.album);
+      }
+      setAddedAlbums(albums => {
+        const remaining = albums.filter(other => other.uid !== added.uid);
+        if (remaining.length === 0) {
+          setShowAddedAlbums(false);
+        }
+        return remaining;
+      });
+      // The album can be scanned again to add it
+      setLastEan(current => (current === added.ean ? '' : current));
+      Helpers.showToast(false, 'Ajout annulé', added.name);
+    });
+  };
+
   const onTorchPress = () => {
     setTorchOn(!torchOn);
   };
@@ -392,6 +434,9 @@ function BarcodeScanner({route, navigation}) {
     );
   }
 
+  const nbAddedAlbums = addedAlbums.length;
+  // The list of the albums added can be shown from the status pill
+  const canShowAddedAlbums = autoAddMode && !loading && nbAddedAlbums > 0;
   const statusTitle = loading
     ? "Recherche de l'album…"
     : autoAddMode
@@ -405,7 +450,7 @@ function BarcodeScanner({route, navigation}) {
     ? null
     : autoAddMode
     ? nbAddedAlbums > 0
-      ? 'Dernier : ' + lastAddedAlbum
+      ? 'Dernier : ' + addedAlbums[0].name
       : 'Les albums scannés sont ajoutés à votre collection'
     : "La fiche de l'album s'ouvre automatiquement";
 
@@ -459,9 +504,23 @@ function BarcodeScanner({route, navigation}) {
         <View style={styles.shade} />
       </View>
 
-      {/* Status pill */}
-      <View style={styles.statusContainer} pointerEvents="none">
-        <View style={styles.status}>
+      {/* Status pill, shows the albums added in the adding mode */}
+      <View style={styles.statusContainer} pointerEvents="box-none">
+        <TouchableOpacity
+          style={styles.status}
+          disabled={!canShowAddedAlbums}
+          onPress={() => setShowAddedAlbums(!showAddedAlbums)}
+          accessibilityRole={canShowAddedAlbums ? 'button' : undefined}
+          accessibilityLabel={
+            canShowAddedAlbums
+              ? statusTitle +
+                (showAddedAlbums ? ', masquer' : ', afficher') +
+                ' la liste'
+              : undefined
+          }
+          accessibilityState={
+            canShowAddedAlbums ? {expanded: showAddedAlbums} : undefined
+          }>
           {loading ? (
             <ActivityIndicator size="small" color="white" />
           ) : (
@@ -481,7 +540,44 @@ function BarcodeScanner({route, navigation}) {
               </Text>
             ) : null}
           </View>
-        </View>
+          {canShowAddedAlbums ? (
+            <Icon
+              name={showAddedAlbums ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color="white"
+              style={styles.statusChevron}
+            />
+          ) : null}
+        </TouchableOpacity>
+        {canShowAddedAlbums && showAddedAlbums ? (
+          <View style={styles.addedList}>
+            <ScrollView>
+              {addedAlbums.map(added => (
+                <View key={added.uid} style={styles.addedRow}>
+                  <Text style={styles.addedName} numberOfLines={2}>
+                    {added.name}
+                  </Text>
+                  {added.removing ? (
+                    <ActivityIndicator
+                      size="small"
+                      color="white"
+                      style={styles.undoButton}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => onUndoAdd(added)}
+                      style={styles.undoButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={"Annuler l'ajout de " + added.name}>
+                      <Icon name="undo-variant" size={18} color="white" />
+                      <Text style={styles.undoText}>Annuler</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
       </View>
 
       {/* Bottom controls: proposal, mode and torch */}
@@ -639,6 +735,45 @@ const styles = StyleSheet.create({
   statusText: {
     flexShrink: 1,
     marginLeft: 10,
+  },
+  statusChevron: {
+    marginLeft: 6,
+  },
+  addedList: {
+    alignSelf: 'stretch',
+    maxHeight: 220,
+    marginTop: 8,
+    borderRadius: 14,
+    paddingVertical: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  addedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  addedName: {
+    flex: 1,
+    color: 'white',
+    fontSize: 13,
+  },
+  undoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 10,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  undoText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
   },
   statusTitle: {
     color: 'white',
