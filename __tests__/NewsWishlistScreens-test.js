@@ -279,6 +279,47 @@ describe('Actualité', () => {
       expect(shownError()).toBe(ERROR);
     });
 
+    it('fetches the news of the tab again from the error message', () => {
+      global.token = 'token-retry-button';
+      render(renderNews(1));
+      act(() => onFocus());
+      act(() => {
+        APIManager.fetchUserNews.mock.calls.slice(-1)[0][1]({
+          items: [],
+          error: ERROR,
+        });
+      });
+      answerNews('trends', {items: [], error: ERROR});
+      answerNews('forthcoming', {items: [album(6)], error: ''});
+      // The fetch functions are async: act must not receive their promise
+      const pressRetry = () =>
+        act(() => {
+          tree.root
+            .findAll(
+              node =>
+                node.props.accessibilityRole === 'button' &&
+                node.props.onPress &&
+                node.findAll(text => text.props.children === 'Réessayer')
+                  .length,
+            )[0]
+            .props.onPress();
+        });
+
+      // My news
+      const nbUserNews = APIManager.fetchUserNews.mock.calls.length;
+      const nbNews = APIManager.fetchNews.mock.calls.length;
+      pressRetry();
+      expect(APIManager.fetchUserNews.mock.calls.length).toBe(nbUserNews + 1);
+      expect(APIManager.fetchNews.mock.calls.length).toBe(nbNews);
+
+      // The trends (and the forthcoming albums, fetched with them)
+      selectTab(1);
+      pressRetry();
+      expect(APIManager.fetchNews.mock.calls.length).toBe(nbNews + 2);
+      answerNews('trends', {items: [album(5)], error: ''});
+      expect(shownError()).toBeNull();
+    });
+
     it('shows the loading of each tab on its own tab', () => {
       global.token = 'token-loading';
       render(renderNews(1));

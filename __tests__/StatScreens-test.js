@@ -147,6 +147,32 @@ describe('CollectionStatScreen', () => {
     expect(texts(tree)).toContain(networkError.error);
   });
 
+  it('loads the statistics again from the error message', () => {
+    answer({
+      genre: networkError,
+      auteur: {error: '', items: []},
+      editeur: {error: '', items: []},
+      note: {error: '', items: []},
+    });
+    const tree = render(CollectionStatScreen);
+    expect(APIManager.fetchCollectionStat).toHaveBeenCalledTimes(4);
+    answer({
+      genre: {error: '', items: []},
+      auteur: {error: '', items: []},
+      editeur: {error: '', items: []},
+      note: {error: '', items: []},
+    });
+    const retry = tree.root.findAll(
+      node =>
+        node.props.accessibilityRole === 'button' &&
+        node.props.onPress &&
+        node.findAll(text => text.props.children === 'Réessayer').length,
+    )[0];
+    act(() => retry.props.onPress());
+    expect(APIManager.fetchCollectionStat).toHaveBeenCalledTimes(8);
+    expect(texts(tree)).not.toContain(networkError.error);
+  });
+
   it('shows the purchases of the albums of the collection', () => {
     answer({
       genre: {error: '', items: []},

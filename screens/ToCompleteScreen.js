@@ -30,6 +30,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {FlatList, RefreshControl, Text, View} from 'react-native';
 import * as Progress from 'react-native-progress';
 
+import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {
   albumGridDetailCount,
@@ -542,11 +543,11 @@ function ToCompleteScreen({route, navigation}) {
             style={CommonStyles.progressBarStyle}
           />
         ) : null}
-        {errortext ? (
-          <View style={{alignItems: 'center', marginBottom: 5}}>
-            <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
-          </View>
-        ) : null}
+        <ErrorMessage
+          text={errortext}
+          onRetry={() => refreshDataIfNeeded(true)}
+          style={{marginTop: 0, marginBottom: 5}}
+        />
       </View>
       {isConnected ? (
         !loading && CollectionManager.isCollectionEmpty() ? (
