@@ -28,7 +28,6 @@
 
 import React, {useCallback, useState, useEffect, useRef} from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Image,
   Keyboard,
@@ -55,7 +54,8 @@ import {
 } from '../components/CopyDetailsToggle';
 import {PriceField, PriceFieldMessages} from '../components/PriceField';
 import {AttributeInput} from '../components/AttributeInput';
-import {CommonStyles, bdovored, bdovorlightred} from '../styles/CommonStyles';
+import {SaveStatusIcon} from '../components/SaveStatusIcon';
+import {CommonStyles} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
 import {getMenuTheme} from '../styles/MenuTheme';
@@ -64,7 +64,6 @@ import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useProcessingFlags} from '../hooks/useProcessingFlags';
 import {useSaveStatus} from '../hooks/useSaveStatus';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
@@ -81,6 +80,7 @@ const AUTHOR_ROLE_ICONS = {
 // Messages under the attributes of the album in the collection not saved
 const SaveErrorMessages = {
   borrower: "L'emprunteur n'a pas pu être enregistré",
+  purchaseDate: "La date d'achat n'a pas pu être enregistrée",
   comment: 'Mémo non enregistré : il sera renvoyé à la prochaine modification',
 };
 
@@ -134,8 +134,6 @@ function AlbumScreen({route, navigation}) {
   const [showBorrowerInfos, setShowBorrowerInfos] = useState(false);
   // Saving state of the attributes typed (borrower, email, price, memo)
   const [saveStatus, setSaveStatus] = useSaveStatus();
-  // Fields being saved on the server (a spinner is shown next to them)
-  const [isSavingBit, setSavingBit] = useProcessingFlags();
   // Text fields typed in and not saved yet: a refresh (e.g. after a marker
   // change) must not replace what is being typed by the saved value
   const editedFields = useRef(new Set());
@@ -342,15 +340,16 @@ function AlbumScreen({route, navigation}) {
     const isoDate = Helpers.dateToISO(date);
     if (isoDate != prevDate) {
       if (!Helpers.checkConnection()) {
+        setSaveStatus('purchaseDate', 'error');
         return;
       }
       setPurchaseDate(isoDate);
-      setSavingBit('purchaseDate', true);
+      setSaveStatus('purchaseDate', 'saving');
       CollectionManager.setAlbumPurchaseDate(album, isoDate, result => {
-        setSavingBit('purchaseDate', false);
         if (result.error) {
           setPurchaseDate(prevDate);
         }
+        setSaveStatus('purchaseDate', result.error ? 'error' : 'saved');
       });
     }
   };
@@ -428,14 +427,6 @@ function AlbumScreen({route, navigation}) {
         {message}
       </Text>
     ) : null;
-
-  const renderBitLoadingIndicator = () => (
-    <ActivityIndicator
-      size="small"
-      color={global.isDarkMode ? bdovorlightred : bdovored}
-      style={CommonStyles.markerIconStyle}
-    />
-  );
 
   const keyExtractor = useCallback(
     (item, index) => Helpers.getAlbumUID(item),
@@ -895,9 +886,7 @@ function AlbumScreen({route, navigation}) {
                 marginTop: 10,
               }}>
               <Text style={CommonStyles.defaultText}>Acheté le :</Text>
-              {isSavingBit('purchaseDate') ? (
-                renderBitLoadingIndicator({})
-              ) : Platform.OS === 'ios' ? (
+              {Platform.OS === 'ios' ? (
                 <DateTimePicker
                   value={Helpers.isoToDate(purchaseDate)}
                   mode="date"
@@ -931,7 +920,12 @@ function AlbumScreen({route, navigation}) {
                   />
                 </TouchableOpacity>
               )}
-              <Text style={[CommonStyles.defaultText, {marginLeft: 20}]}>
+              <SaveStatusIcon
+                testID="purchase-date-status"
+                status={saveStatus('purchaseDate')}
+                reserveSpace
+              />
+              <Text style={[CommonStyles.defaultText, {marginLeft: 6}]}>
                 Prix/cote :
               </Text>
               <PriceField
@@ -951,6 +945,9 @@ function AlbumScreen({route, navigation}) {
               />
             </View>
           ) : null}
+          {showMore && saveStatus('purchaseDate') === 'error'
+            ? renderSaveError(SaveErrorMessages.purchaseDate)
+            : null}
           {showMore
             ? renderSaveError(PriceFieldMessages[saveStatus('price')])
             : null}

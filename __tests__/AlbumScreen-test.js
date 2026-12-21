@@ -397,3 +397,79 @@ describe('saving feedback of the memo and the borrower', () => {
     expect(errors()).toEqual(["Le prix n'a pas pu être enregistré"]);
   });
 });
+
+describe('saving feedback of the purchase date', () => {
+  const picker = () => tree.root.findByType('DateTimePicker');
+  const pick = (year, month, day) =>
+    act(() => picker().props.onValueChange({}, new Date(year, month - 1, day)));
+  const dateStatus = () => {
+    const icon = tree.root.findByProps({testID: 'purchase-date-status'});
+    if (icon.findAllByProps({testID: 'save-saving'}).length) {
+      return 'saving';
+    }
+    if (icon.findAllByProps({name: 'check-circle'}).length) {
+      return 'saved';
+    }
+    return icon.findAllByProps({name: 'alert-circle'}).length ? 'error' : null;
+  };
+  const errors = () =>
+    tree.root
+      .findAllByProps({testID: 'save-error'})
+      .filter(node => typeof node.type === 'function')
+      .map(node => node.props.children);
+
+  beforeEach(() => {
+    saved.DATE_ACHAT = '2026-01-10 00:00:00';
+  });
+
+  it('keeps the new date shown while saving, then shows a check', () => {
+    jest.useFakeTimers();
+    pick(2026, 3, 15);
+    expect(CollectionManager.setAlbumPurchaseDate).toHaveBeenCalledWith(
+      album,
+      '2026-03-15',
+      expect.any(Function),
+    );
+    expect(picker().props.value.getMonth()).toBe(2);
+    expect(dateStatus()).toBe('saving');
+
+    saved.DATE_ACHAT = '2026-03-15';
+    act(() =>
+      CollectionManager.setAlbumPurchaseDate.mock.calls[0][2]({error: ''}),
+    );
+    expect(dateStatus()).toBe('saved');
+    act(() => jest.advanceTimersByTime(2000));
+    expect(dateStatus()).toBeNull();
+    jest.useRealTimers();
+  });
+
+  it('shows the saved date again and tells it when the server refuses it', () => {
+    pick(2026, 3, 15);
+    act(() =>
+      CollectionManager.setAlbumPurchaseDate.mock.calls[0][2]({
+        error: 'Erreur de connexion au serveur.',
+      }),
+    );
+    expect(picker().props.value.getMonth()).toBe(0);
+    expect(dateStatus()).toBe('error');
+    expect(errors()).toEqual(["La date d'achat n'a pas pu être enregistrée"]);
+  });
+
+  it('tells when the date could not be saved offline', () => {
+    global.isConnected = false;
+    pick(2026, 3, 15);
+    expect(CollectionManager.setAlbumPurchaseDate).not.toHaveBeenCalled();
+    expect(errors()).toEqual(["La date d'achat n'a pas pu être enregistrée"]);
+  });
+
+  it('removes the message once a date is saved', () => {
+    global.isConnected = false;
+    pick(2026, 3, 15);
+    global.isConnected = true;
+    pick(2026, 3, 16);
+    act(() =>
+      CollectionManager.setAlbumPurchaseDate.mock.calls[0][2]({error: ''}),
+    );
+    expect(errors()).toEqual([]);
+  });
+});
