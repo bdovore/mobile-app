@@ -311,6 +311,11 @@ class CCollectionManager {
     }
   }
 
+  // Albums lent (see Loans)
+  getLentAlbums() {
+    return this.getAlbums().filtered('FLG_PRET == $0', 'O');
+  }
+
   getAlbumsInSerie(id_serie) {
     return this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie, 10));
   }
@@ -1159,6 +1164,38 @@ class CCollectionManager {
         callback(result);
       }
     });
+  }
+
+  // Lends the album again to a borrower (ex: a return cancelled), with a single
+  // request; everything is restored on error
+  lendAlbum(album, borrower, email, callback = null) {
+    const colAlb = this.getAlbumInCollection(album) ?? album;
+    const fields = {FLG_PRET: 'O', NOM_PRET: borrower, EMAIL_PRET: email};
+    const previous = {};
+    Object.keys(fields).forEach(field => (previous[field] = colAlb[field]));
+    const write = values =>
+      global.db.write(() => {
+        Object.assign(album, values);
+        Object.assign(colAlb, values);
+      });
+    try {
+      write(fields);
+      this.updateAlbumEdition(colAlb, result => {
+        if (result.error) {
+          write(previous);
+        }
+        if (callback) {
+          callback(result);
+        }
+      });
+    } catch (error) {
+      console.debug(error);
+      if (callback) {
+        callback({
+          error: "Erreur inattendue lors de la mise à jour de l'album",
+        });
+      }
+    }
   }
 
   setAlbumNumEdFlag(album, flag, callback = null) {

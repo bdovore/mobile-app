@@ -65,6 +65,7 @@ import CommentsScreenBase from '../screens/CommentsScreen';
 import DashboardScreenBase from '../screens/DashboardScreen';
 import ImageScreenBase from '../screens/ImageScreen';
 import LoginScreenBase from '../screens/LoginScreen';
+import LoansScreenBase from '../screens/LoansScreen';
 import BurgerMenuPanel from '../panels/BurgerMenuPanel';
 import NewsScreenBase from '../screens/NewsScreen';
 import SearchScreenBase from '../screens/SearchScreen';
@@ -91,6 +92,7 @@ const CommentsScreen = withScreenContainer(CommentsScreenBase);
 const DashboardScreen = withScreenContainer(DashboardScreenBase);
 const ImageScreen = withScreenContainer(ImageScreenBase);
 const LoginScreen = withScreenContainer(LoginScreenBase);
+const LoansScreen = withScreenContainer(LoansScreenBase);
 const NewsScreen = withScreenContainer(NewsScreenBase);
 const SearchScreen = withScreenContainer(SearchScreenBase);
 const SerieScreen = withScreenContainer(SerieScreenBase);
@@ -110,6 +112,7 @@ const SearchStack = createStackNavigator();
 const StatsStack = createStackNavigator();
 const DashboardStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
+const LoansStack = createStackNavigator();
 
 // Buttons on the right of a header
 const HeaderButtons = ({children}) => (
@@ -203,6 +206,8 @@ const darkStackOptions = {
 
 const stackOptions = () =>
   global.isDarkMode ? darkStackOptions : defaultStackOptions;
+
+const loansScreenOptions = {title: 'Mes prêts'};
 
 // Screens of a serie, an album and an author, which can be opened from every tab
 const detailScreens = Stack => (
@@ -307,6 +312,11 @@ function CollectionScreens({navigation}) {
           title: 'Tableau de bord',
           headerRight: () => shareCollectionButton(),
         }}
+      />
+      <CollectionStack.Screen
+        name="Loans"
+        component={LoansScreen}
+        options={loansScreenOptions}
       />
       <CollectionStack.Screen
         name="CollectionStat"
@@ -449,8 +459,31 @@ function DashboardScreens() {
           headerRight: () => shareCollectionButton(),
         }}
       />
+      <DashboardStack.Screen
+        name="Loans"
+        component={LoansScreen}
+        options={loansScreenOptions}
+      />
       {detailScreens(DashboardStack)}
     </DashboardStack.Navigator>
+  );
+}
+
+// Loans reached from the Plus menu
+function LoansScreens() {
+  // Re-render (header and tab colors) when the system theme changes
+  useColorScheme();
+  return (
+    <LoansStack.Navigator
+      detachInactiveScreens={false}
+      screenOptions={stackOptions()}>
+      <LoansStack.Screen
+        name="Mes prêts"
+        component={LoansScreen}
+        options={loansScreenOptions}
+      />
+      {detailScreens(LoansStack)}
+    </LoansStack.Navigator>
   );
 }
 
@@ -487,6 +520,7 @@ function CoreTab() {
       case 'Critiques':
       case 'CollectionStat':
       case 'Dashboard':
+      case 'Prets':
         return true;
       default:
         break;
@@ -651,6 +685,15 @@ function CoreTab() {
         <Tab.Screen
           name="CollectionStat"
           component={CollectionStatScreens}
+          options={{
+            // Hidden tab, only reached from the Plus menu
+            tabBarButton: () => null,
+            tabBarItemStyle: {display: 'none'},
+          }}
+        />
+        <Tab.Screen
+          name="Prets"
+          component={LoansScreens}
           options={{
             // Hidden tab, only reached from the Plus menu
             tabBarButton: () => null,

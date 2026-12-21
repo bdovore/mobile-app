@@ -22,6 +22,7 @@ jest.mock('react-native-elements/dist/helpers', () => ({ScreenWidth: 400}));
 jest.mock('../api/CollectionManager', () => ({
   getAlbumInCollection: jest.fn(),
   getAlbums: jest.fn(() => []),
+  getLentAlbums: jest.fn(() => []),
 }));
 jest.mock('../api/Helpers', () => ({
   showToast: jest.fn(),
@@ -123,6 +124,41 @@ describe('DashboardScreen', () => {
         '6',
       ]),
     );
+  });
+});
+
+describe('DashboardScreen loans', () => {
+  it('shows the number of albums lent and opens the loans', () => {
+    APIManager.fetchMyCollection.mockImplementation((context, callback) =>
+      callback({
+        error: '',
+        items: {
+          a_carre: {},
+          stat: {
+            nbeditions: 12,
+            nbintegrales: 0,
+            nbcoffrets: 0,
+            nbseries: 3,
+            nbfuturs_achats: 4,
+          },
+          user_prop_alb: 0,
+          user_prop_corr: 0,
+        },
+      }),
+    );
+    CollectionManager.getLentAlbums.mockReturnValue([{}, {}, {}]);
+    const tree = render(DashboardScreen);
+    expect(texts(tree)).toEqual(expect.arrayContaining(['3', 'Albums prêtés']));
+    const tile = tree.root.find(
+      node =>
+        node.props.accessibilityRole === 'button' &&
+        typeof node.props.onPress === 'function' &&
+        node
+          .findAllByType(Text)
+          .some(t => t.props.children === 'Albums prêtés'),
+    );
+    act(() => tile.props.onPress());
+    expect(navigation.push).toHaveBeenCalledWith('Loans');
   });
 });
 

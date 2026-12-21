@@ -46,16 +46,21 @@ import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import * as APIManager from '../api/APIManager';
 import SettingsManager from '../api/SettingsManager';
+import CollectionManager from '../api/CollectionManager';
 import * as Helpers from '../api/Helpers';
 import {openAlbumOfTome} from '../api/OpenScreens';
 import {LoadingIndicator} from '../components/LoadingIndicator';
 import {SectionHeader} from '../components/SectionHeader';
 
 // Key figure: icon in a tinted chip on the left, value in bold and caption on the right
-function StatTile({icon, value, caption, detail, theme}) {
+function StatTile({icon, value, caption, detail, theme, onPress}) {
+  // A tile opening a screen shows a chevron
+  const Container = onPress ? TouchableOpacity : View;
   return (
     // In light mode, the tile stands out from the white screen with a gray background and a border
-    <View
+    <Container
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       style={[
         styles.tile,
         theme.dark
@@ -91,7 +96,10 @@ function StatTile({icon, value, caption, detail, theme}) {
           </Text>
         ) : null}
       </View>
-    </View>
+      {onPress ? (
+        <Icon name="chevron-right" size={18} color={theme.muted} />
+      ) : null}
+    </Container>
   );
 }
 
@@ -164,6 +172,10 @@ function DashboardScreen({route, navigation}) {
   };
 
   const onAlbumPress = item => openAlbumOfTome(navigation, item);
+
+  // Albums lent, from the local collection (the dashboard is shown again
+  // when coming back from the loans)
+  const loansCount = CollectionManager.getLentAlbums().length;
 
   const theme = getMenuTheme();
   const {width} = useWindowDimensions();
@@ -244,6 +256,13 @@ function DashboardScreen({route, navigation}) {
                 'Achat prévu',
               )}
               theme={theme}
+            />
+            <StatTile
+              icon="handshake-outline"
+              value={loansCount}
+              caption={loansCount > 1 ? 'Albums prêtés' : 'Album prêté'}
+              theme={theme}
+              onPress={() => navigation.push('Loans')}
             />
           </View>
 

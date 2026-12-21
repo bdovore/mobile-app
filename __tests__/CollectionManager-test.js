@@ -427,6 +427,44 @@ describe('album updates', () => {
     expect(sentParams()).toMatchObject({flg_pret: 'O', flg_lu: 'O'});
   });
 
+  it('lends an album again with a single request', () => {
+    addLocal('Albums', [album(1, 10, 100, {FLG_LU: 'O'})]);
+    serverAnswers('');
+    const callback = jest.fn();
+
+    CollectionManager.lendAlbum(
+      album(1, 10, 100),
+      'Alice',
+      'alice@example.org',
+      callback,
+    );
+
+    expect(APIManager.updateAlbumInCollection).toHaveBeenCalledTimes(1);
+    expect(sentParams()).toMatchObject({
+      flg_pret: 'O',
+      flg_lu: 'O',
+      nom_pret: 'Alice',
+      email_pret: 'alice@example.org',
+    });
+    expect(
+      global.db.objectForPrimaryKey('Albums', uid(album(1, 10))),
+    ).toMatchObject({FLG_PRET: 'O', NOM_PRET: 'Alice'});
+    expect(callback).toHaveBeenCalledWith({error: ''});
+    expect(CollectionManager.getLentAlbums().length).toBe(1);
+  });
+
+  it('restores the loan when lending again fails', () => {
+    addLocal('Albums', [album(1, 10, 100, {FLG_PRET: 'N', NOM_PRET: ''})]);
+    serverAnswers('Erreur serveur');
+
+    CollectionManager.lendAlbum(album(1, 10, 100), 'Alice', '');
+
+    expect(
+      global.db.objectForPrimaryKey('Albums', uid(album(1, 10))),
+    ).toMatchObject({FLG_PRET: 'N', NOM_PRET: ''});
+    expect(CollectionManager.getLentAlbums().length).toBe(0);
+  });
+
   it('resets the personal attributes of an album that is no longer owned', () => {
     const screenAlbum = album(1, 10, 100, {
       FLG_LU: 'O',
