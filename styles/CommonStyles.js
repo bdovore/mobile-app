@@ -127,8 +127,7 @@ export let CommonStyles = EStyleSheet.create({
   markerStyle: {
     alignItems: 'center',
     alignContent: 'center',
-    minWidth: 44,
-    marginHorizontal: 2,
+    minWidth: 48,
     paddingVertical: 8,
     zIndex: 2,
   },

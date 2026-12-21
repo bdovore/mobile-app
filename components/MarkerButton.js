@@ -27,7 +27,13 @@
  */
 
 import React from 'react';
-import {ActivityIndicator, Text, TouchableOpacity, View} from 'react-native';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 import {Icon} from './Icon';
 import {CommonStyles} from '../styles/CommonStyles';
@@ -99,6 +105,7 @@ export function MarkerButton({
         numberOfLines={1}
         style={[
           CommonStyles.markerTextStyle,
+          styles.label,
           {color: checked ? color : theme.muted},
           checked && {fontWeight: '600'},
         ]}>
@@ -107,3 +114,12 @@ export function MarkerButton({
     </TouchableOpacity>
   );
 }
+
+const styles = StyleSheet.create({
+  // The label takes the whole width of the marker: sized to its text, Android
+  // cut it (« J'… », « Pr… ») once written in bold
+  label: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+  },
+});
