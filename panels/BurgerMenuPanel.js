@@ -39,6 +39,7 @@ import {
 import {getMenuTheme, TabBarHeight} from '../styles/MenuTheme';
 import {Icon} from '../components/Icon';
 import {useConnectivity} from '../hooks/useConnectivity';
+import CollectionManager from '../api/CollectionManager';
 import AboutPanel from './AboutPanel';
 import SettingsPanel from './SettingsPanel';
 
@@ -60,6 +61,14 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
   const offline = forceOffline || !isConnected;
 
   const close = () => visibleSetter(false);
+
+  // Number of albums lent, from the local collection
+  const loansSubtitle = () => {
+    const count = isVisible ? CollectionManager.getLentAlbums().length : 0;
+    return count > 0
+      ? `${count} album${count > 1 ? 's' : ''} prêté${count > 1 ? 's' : ''}`
+      : null;
+  };
 
   const navigate = screen => {
     navigation.navigate(screen);
@@ -205,6 +214,12 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
                 icon: 'monitor-dashboard',
                 title: 'Tableau de bord',
                 screen: 'Dashboard',
+              })}
+              {renderItem({
+                icon: 'handshake-outline',
+                title: 'Mes prêts',
+                subtitle: loansSubtitle(),
+                screen: 'Prets',
               })}
               {renderItem({
                 icon: 'finance',

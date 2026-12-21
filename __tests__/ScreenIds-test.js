@@ -170,6 +170,7 @@ describe('navigation stacks declaration', () => {
       'CollectionStack',
       'CommentsStack',
       'DashboardStack',
+      'LoansStack',
       'NewsStack',
       'SearchStack',
       'ToCompleteStack',
