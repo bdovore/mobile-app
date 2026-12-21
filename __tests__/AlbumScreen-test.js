@@ -93,7 +93,9 @@ beforeEach(() => {
     );
   });
   // Shows the attributes of the album in the collection
-  act(() => tree.root.findByType('AlbumMarkers').props.expandCallback(true));
+  act(() =>
+    tree.root.findByProps({testID: 'copy-details-toggle'}).props.onPress(),
+  );
 });
 
 afterEach(() => act(() => tree.unmount()));

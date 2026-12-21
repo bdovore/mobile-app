@@ -27,14 +27,7 @@
  */
 
 import React, {useEffect, useState} from 'react';
-import {
-  LayoutAnimation,
-  Alert,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import {Alert, ScrollView, View} from 'react-native';
 
 import {CommonStyles} from '../styles/CommonStyles';
 import * as APIManager from '../api/APIManager';
@@ -42,7 +35,6 @@ import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import {useProcessingFlags} from '../hooks/useProcessingFlags';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {Icon} from '../components/Icon';
 import {MarkerButton} from './MarkerButton';
 import {
   GridColors,
@@ -58,18 +50,15 @@ export function AlbumMarkers({
   reduceMode = true,
   showExclude,
   showOwn = true,
-  showExpandButton = true,
   gridMode = false,
   availableWidth,
   onMorePress,
   refreshCallback = () => {},
-  expandCallback = expanded => {},
 }) {
   const [album, setAlbum] = useState(item);
   const [initAlbum, setInitAlbum] = useState({});
   const [isProcessing, setProcessingBit] = useProcessingFlags();
   const [showAllMarks, setShowAllMarks] = useState(false);
-  const [showMore, setShowMore] = useState(false);
 
   const isAlbumInCollection = CollectionManager.isAlbumInCollection(album);
 
@@ -273,14 +262,6 @@ export function AlbumMarkers({
     />
   );
 
-  const switchExpandMarkers = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    if (expandCallback) {
-      expandCallback(!showMore);
-    }
-    setShowMore(!showMore);
-  };
-
   if (gridMode) {
     // Icon-only markers displayed over the cover. Secondary markers are available
     // through the "more" button (onMorePress), which opens the full markers panel.
@@ -351,46 +332,6 @@ export function AlbumMarkers({
 
   return (
     <View style={[{flexDirection: 'column'}, style]}>
-      {showExpandButton && !reduceMode && isAlbumInCollection ? (
-        <TouchableOpacity
-          onLongPress={switchExpandMarkers}
-          onPress={switchExpandMarkers}
-          title="..."
-          accessibilityRole="button"
-          accessibilityLabel="Plus d'informations sur l'album"
-          accessibilityState={{expanded: !!showMore}}
-          style={[
-            {
-              paddingVertical: 8,
-              paddingLeft: 0,
-              width: 25,
-              position: 'absolute',
-              right: 4,
-              zIndex: 3,
-            },
-          ]}>
-          <Icon
-            name="MaterialIcons/more-vert"
-            size={25}
-            color={showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color}
-            style={[
-              CommonStyles.markerIconStyle,
-              {
-                paddingTop: 3,
-                borderWidth: 0,
-                width: 25,
-              },
-            ]}
-          />
-          <Text
-            style={[
-              CommonStyles.markerTextStyle,
-              CommonStyles.markIconDisabled,
-            ]}>
-            {' '}
-          </Text>
-        </TouchableOpacity>
-      ) : null}
       <ScrollView
         horizontal={true}
         showsHorizontalScrollIndicator={false}

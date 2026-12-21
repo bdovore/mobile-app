@@ -32,6 +32,7 @@ import {
   FlatList,
   Image,
   Keyboard,
+  LayoutAnimation,
   Linking,
   Platform,
   StyleSheet,
@@ -49,6 +50,10 @@ import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
+import {
+  CopyDetailsToggle,
+  getCopySummary,
+} from '../components/CopyDetailsToggle';
 import {CommonStyles, bdovored, bdovorlightred} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
@@ -605,6 +610,16 @@ function AlbumScreen({route, navigation}) {
     return 'Tome ' + album.NUM_TOME + (nbTomes ? ' / ' + nbTomes : '');
   };
 
+  // Déplie/replie les infos de l'exemplaire (date d'achat, prix, mémo, prêt)
+  const onToggleCopyDetails = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (showMore) {
+      setShowBorrowerInfos(false);
+      setShowComment(false);
+    }
+    setShowMore(!showMore);
+  };
+
   const onRefresh = () => {
     const isInCollec = CollectionManager.isAlbumInCollection(album);
     setIsAlbumInCollection(isInCollec);
@@ -759,36 +774,20 @@ function AlbumScreen({route, navigation}) {
                 CollectionManager.getNbOfUserAlbumsInSerie(album.ID_SERIE) > 0
               }
               refreshCallback={onRefresh}
-              expandCallback={expanded => {
-                if (CollectionManager.isAlbumInCollection(album)) {
-                  if (!expanded) {
-                    setShowBorrowerInfos(false);
-                    setShowComment(false);
-                  }
-                  setShowMore(expanded);
-                }
-              }}
             />
-
-            {/*CollectionManager.isAlbumInCollection(album) ?
-              <TouchableOpacity onLongPress={() => { }} onPress={() => {
-                if (showMore) {
-                  setShowBorrowerInfos(false);
-                  setShowComment(false);
-                }
-                setShowMore(!showMore);
-              }} title='...'
-                style={[CommonStyles.markerStyle, { paddingLeft: 0, width: 25, right: -5, position: 'absolute' }]} >
-                <Text>
-                  <Icon name='MaterialIcons/more-vert' size={25}
-                    color={showMore ? 'lightgrey' : CommonStyles.markIconDisabled.color}
-                    style={[CommonStyles.markerIconStyle, {
-                      paddingTop: 3, borderWidth: 0, width: 25
-                    }]} />
-                </Text>
-              </TouchableOpacity>
-                  : null*/}
           </View>
+          {isAlbumInCollection ? (
+            <CopyDetailsToggle
+              expanded={showMore}
+              onPress={onToggleCopyDetails}
+              summary={getCopySummary({
+                price,
+                purchaseDate,
+                comment,
+                isBorrowed,
+              })}
+            />
+          ) : null}
           {showMore ? <View style={{marginTop: 5}} /> : null}
           {showMore &&
           isBorrowed &&
