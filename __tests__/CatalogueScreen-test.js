@@ -508,3 +508,34 @@ it('garde les résultats affichés pendant la frappe, sans recréer la liste', a
     jest.useRealTimers();
   }
 });
+
+it('ouvre le scanner hors connexion, pour ajouter les albums plus tard', async () => {
+  global.isConnected = false;
+  const navigation = {push: jest.fn()};
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(<SearchScreen navigation={navigation} />);
+    });
+    expect(
+      tree.root.findAllByProps({
+        children: 'Recherche indisponible hors connexion',
+      }).length,
+    ).toBeGreaterThan(0);
+    const scan = tree.root
+      .findAll(
+        node =>
+          node.props.accessibilityRole === 'button' &&
+          typeof node.props.onPress === 'function',
+      )
+      .find(
+        node =>
+          node.findAllByProps({children: 'Scanner des codes-barres'}).length,
+      );
+    act(() => scan.props.onPress());
+    expect(navigation.push).toHaveBeenCalledWith('BarcodeScanner');
+  } finally {
+    await act(async () => tree?.unmount());
+    global.isConnected = true;
+  }
+});

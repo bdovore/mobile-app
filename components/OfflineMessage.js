@@ -39,7 +39,7 @@ import {Icon} from './Icon';
 // Full screen message of the screens unavailable offline. In the offline
 // mode chosen by the user, it proposes to get back online (or to log in);
 // otherwise to retry once the connection is back.
-export function OfflineMessage({title, navigation, onRetry}) {
+export function OfflineMessage({title, navigation, onRetry, children}) {
   const {forceOffline} = useConnectivity();
   const theme = getMenuTheme();
 
@@ -88,6 +88,7 @@ export function OfflineMessage({title, navigation, onRetry}) {
           <Text style={styles.buttonText}>{action.label}</Text>
         </Pressable>
       ) : null}
+      {children}
     </View>
   );
 }
