@@ -1,5 +1,6 @@
-/* Largeur des onglets de la barre du bas : « Ma collection » prend la place
- * dont « Plus » n'a pas besoin, pour ne plus être coupé (« Ma collecti… »).
+/* Barre d'onglets du bas : largeur des onglets (« Ma collection » prend la
+ * place dont « Plus » n'a pas besoin, pour ne plus être coupé) et pastille de
+ * l'onglet actif.
  */
 
 jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
@@ -8,7 +9,7 @@ jest.mock('../api/AuthManager', () => ({
   hasSession: jest.fn(),
 }));
 
-const {TabFlex} = require('../routes/MainTab');
+const {TabFlex, tabStyles} = require('../routes/MainTab');
 
 // 6 onglets visibles : 4 de largeur normale, « Ma collection » et « Plus »
 const tabWidths = screenWidth => {
@@ -38,3 +39,10 @@ it.each([360, 384, 411])(
     expect(widths.narrow).toBeGreaterThanOrEqual(PlusPill);
   },
 );
+
+it("arrondit la pastille de l'onglet actif, « Plus » compris", () => {
+  const pill = tabStyles.iconPill;
+  expect(pill.borderRadius).toBe(pill.height / 2);
+  // Sur Android, la pastille de « Plus » restait rectangulaire sans découpe
+  expect(pill.overflow).toBe('hidden');
+});

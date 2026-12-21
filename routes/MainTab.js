@@ -726,7 +726,7 @@ function CoreTab() {
 // the room « Plus » does not need, so that it is not cut on a 384 dp screen
 export const TabFlex = {wide: 1.2, narrow: 0.8};
 
-const tabStyles = StyleSheet.create({
+export const tabStyles = StyleSheet.create({
   item: {
     paddingVertical: 0,
   },
@@ -742,6 +742,8 @@ const tabStyles = StyleSheet.create({
     width: 48,
     height: 28,
     borderRadius: 14,
+    // Without it, Android draws the pill of the Plus tab with square corners
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
