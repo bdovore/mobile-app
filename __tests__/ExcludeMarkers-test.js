@@ -30,6 +30,7 @@ jest.mock('../api/APIManager', () => ({
 jest.mock('../api/Helpers', () => ({
   toDict: item => item,
   checkConnection: () => true,
+  checkConnectionToEdit: () => true,
   getNowDateString: () => '2026-01-01',
   convertDate: d => d,
   showToast: jest.fn(),

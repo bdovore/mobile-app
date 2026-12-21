@@ -100,20 +100,10 @@ function LoansScreen({navigation}) {
     [groups, lentAlbums],
   );
 
-  const canChange = () => {
-    if (Helpers.checkConnection()) {
-      return true;
-    }
-    if (!global.isConnected) {
-      Helpers.showToast(
-        true,
-        'Connexion nécessaire',
-        'Le prêt ne peut pas être modifié hors connexion.',
-        2500,
-      );
-    }
-    return false;
-  };
+  const canChange = () =>
+    Helpers.checkConnectionToEdit(
+      'Le prêt ne peut pas être modifié hors connexion.',
+    );
 
   const setReturnedAlbum = (uid, loan) =>
     setReturned(previous => {

@@ -170,14 +170,6 @@ export let CommonStyles = EStyleSheet.create({
     color: '$textcolor',
   },
 
-  attributeTextInputStyle: {
-    color: 'black',
-    backgroundColor: 'lightgrey',
-    textAlignVertical: 'top',
-    width: '100%',
-    borderRadius: 5,
-  },
-
   //**********************
   // Bottom sheets styles
   bottomSheetContainerStyle: {

@@ -42,7 +42,11 @@ export function getMenuTheme() {
     separator: dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
     text: dark ? '#f2f2f2' : '#1c1c1c',
     muted: dark ? '#9a9a9a' : '#7a7a7a',
-    chip: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.045)',
+    // Tiles and tags: on a white screen, the fill must stay noticeable
+    chip: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.075)',
+    // Input fields: on a light background, a fill darker than the tiles is
+    // needed to tell them apart from the screen
+    field: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.09)',
     pressed: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
     activeBg: dark ? 'rgba(233,1,1,0.14)' : 'rgba(153,0,0,0.08)',
     activeChip: dark ? 'rgba(233,1,1,0.22)' : 'rgba(153,0,0,0.14)',

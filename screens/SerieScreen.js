@@ -54,6 +54,7 @@ import {
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {CollapsableSection} from '../components/CollapsableSection';
+import {OfflineBanner} from '../components/OfflineBanner';
 import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {ExpandableText} from '../components/ExpandableText';
@@ -543,6 +544,8 @@ function SerieScreen({route, navigation}) {
 
   return (
     <View style={CommonStyles.screenStyle}>
+      {/* Changes to the collection are not possible offline */}
+      <OfflineBanner navigation={navigation} />
       <CollapsableSection
         sectionName="Infos Série"
         icon="information-outline"

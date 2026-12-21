@@ -48,7 +48,7 @@ export function SerieMarkers({
   const [serie] = useState(item);
 
   const addEverything = () => {
-    if (!Helpers.checkConnection()) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -60,7 +60,7 @@ export function SerieMarkers({
   };
 
   const addAlbums = () => {
-    if (!Helpers.checkConnection()) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -72,7 +72,7 @@ export function SerieMarkers({
   };
 
   const onHaveAll = () => {
-    if (!global.isConnected) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -99,7 +99,7 @@ export function SerieMarkers({
   };
 
   const wishEverything = () => {
-    if (!Helpers.checkConnection()) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -111,7 +111,7 @@ export function SerieMarkers({
   };
 
   const onWantAll = () => {
-    if (!global.isConnected) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -138,7 +138,7 @@ export function SerieMarkers({
   };
 
   const onExcludeIt = async () => {
-    if (!global.isConnected) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 

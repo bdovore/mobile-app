@@ -476,3 +476,43 @@ describe('current date', () => {
     spy.mockRestore();
   });
 });
+
+describe('connection needed to change the collection', () => {
+  const Alert = require('react-native').Alert;
+
+  beforeEach(() => {
+    Toast.show.mockClear();
+    global.isConnected = true;
+    global.localTimestamp = global.serverTimestamp = '2026-12-20 10:00:00';
+  });
+
+  it('allows the change when connected and synchronized', () => {
+    expect(Helpers.checkConnectionToEdit()).toBe(true);
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
+
+  it('tells why the change is not possible offline', () => {
+    global.isConnected = false;
+    expect(Helpers.checkConnectionToEdit()).toBe(false);
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'error',
+        text1: 'Connexion nécessaire',
+        text2: 'La collection ne peut pas être modifiée hors connexion.',
+      }),
+    );
+    expect(Helpers.checkConnectionToEdit('Autre message')).toBe(false);
+    expect(Toast.show).toHaveBeenLastCalledWith(
+      expect.objectContaining({text2: 'Autre message'}),
+    );
+  });
+
+  it('only shows the alert of a desynchronized collection', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    global.serverTimestamp = '2026-12-20 11:00:00';
+    expect(Helpers.checkConnectionToEdit()).toBe(false);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(Toast.show).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+});

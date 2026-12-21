@@ -92,7 +92,7 @@ export function AlbumMarkers({
   }, [item, refresh]);
 
   const onGotIt = async () => {
-    if (!Helpers.checkConnection()) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -147,7 +147,7 @@ export function AlbumMarkers({
   };
 
   const onWantIt = async () => {
-    if (!Helpers.checkConnection()) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
@@ -173,15 +173,23 @@ export function AlbumMarkers({
     }
   };
 
-  // Switch a flag of the album in the collection (marker named 'name')
-  const toggleFlag = (name, field, setter) => {
-    if (!Helpers.checkConnection()) {
+  // Switch a flag of the album in the collection (marker named 'name', shown
+  // as 'label'); the user is told when it could not be saved
+  const toggleFlag = (name, field, setter, label) => {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
     setProcessingBit(name, true);
     setter.call(CollectionManager, album, album[field] !== 'O', result => {
-      if (!result.error) {
+      if (result.error) {
+        Helpers.showToast(
+          true,
+          `« ${label} » n'a pas pu être enregistré`,
+          result.error,
+          2500,
+        );
+      } else {
         refreshCallback();
       }
       setProcessingBit(name, false);
@@ -189,24 +197,40 @@ export function AlbumMarkers({
   };
 
   const onReadIt = () =>
-    toggleFlag('read', 'FLG_LU', CollectionManager.setAlbumReadFlag);
+    toggleFlag('read', 'FLG_LU', CollectionManager.setAlbumReadFlag, 'Lu');
   const onLendIt = () =>
-    toggleFlag('loan', 'FLG_PRET', CollectionManager.setAlbumLendFlag);
+    toggleFlag('loan', 'FLG_PRET', CollectionManager.setAlbumLendFlag, 'Prêt');
   const onNumEd = () =>
-    toggleFlag('num', 'FLG_NUM', CollectionManager.setAlbumNumEdFlag);
+    toggleFlag(
+      'num',
+      'FLG_NUM',
+      CollectionManager.setAlbumNumEdFlag,
+      'Ed. Num.',
+    );
   const onGift = () =>
-    toggleFlag('gift', 'FLG_CADEAU', CollectionManager.setAlbumGiftFlag);
+    toggleFlag(
+      'gift',
+      'FLG_CADEAU',
+      CollectionManager.setAlbumGiftFlag,
+      'Cadeau',
+    );
   const onDedicace = () =>
     toggleFlag(
       'dedicace',
       'FLG_DEDICACE',
       CollectionManager.setAlbumDedicaceFlag,
+      'Dédicace',
     );
   const onHeadPrint = () =>
-    toggleFlag('head', 'FLG_TETE', CollectionManager.setAlbumHeadPrintFlag);
+    toggleFlag(
+      'head',
+      'FLG_TETE',
+      CollectionManager.setAlbumHeadPrintFlag,
+      'E.O.',
+    );
 
   const onExcludeIt = async () => {
-    if (!Helpers.checkConnection()) {
+    if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
