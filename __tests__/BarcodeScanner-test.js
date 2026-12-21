@@ -14,9 +14,11 @@ import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {useCodeScanner} from 'react-native-vision-camera';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import BarcodeScanner, {
   CONFIRMATION_DELAY,
   REQUIRED_READS,
+  SCANNER_MODE_KEY,
   confirmRead,
 } from '../screens/BarcodeScanner';
 import {Camera} from 'react-native-vision-camera';
@@ -50,6 +52,8 @@ jest.mock('../api/CollectionManager', () => ({
   addAlbumToCollection: jest.fn(),
   removeAlbumFromCollection: jest.fn(),
   addAlbumToWishlist: jest.fn(),
+  removeAlbumFromWishlist: jest.fn(),
+  getAlbumEditionsInCollection: jest.fn(() => []),
 }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -191,9 +195,7 @@ const scanConfirmed = async codes => {
   }
 };
 
-beforeEach(async () => {
-  jest.clearAllMocks();
-  mockIsFocused = true;
+const renderScanner = async () => {
   const navigation = {
     addListener: jest.fn(() => jest.fn()),
     goBack: jest.fn(),
@@ -202,6 +204,22 @@ beforeEach(async () => {
   await act(async () => {
     tree = renderer.create(<BarcodeScanner navigation={navigation} />);
   });
+};
+
+// The button of a mode of the scanner, by its label
+const modeButton = label =>
+  tree.root.find(
+    node =>
+      node.props.accessibilityRole === 'radio' &&
+      node.props.onPress &&
+      node.findAll(t => t.props.children === label).length > 0,
+  );
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  mockIsFocused = true;
+  await AsyncStorage.clear();
+  await renderScanner();
 });
 
 afterEach(() => {
@@ -261,12 +279,7 @@ describe('adding mode', () => {
     CollectionManager.addAlbumToCollection.mockImplementation(
       (album, callback) => answers.push({album, callback}),
     );
-    const addButton = tree.root
-      .findAll(node => node.props.onPress && node.props.style)
-      .find(
-        node => node.findAll(t => t.props.children === 'Ajouter').length > 0,
-      );
-    await act(async () => addButton.props.onPress());
+    await act(async () => modeButton("J'ai").props.onPress());
   });
 
   afterEach(() => {
@@ -410,6 +423,115 @@ describe('adding mode', () => {
         undoButton('Album 9782505000123 / Série').props.onPress(),
       );
       expect(removals.length).toBe(0);
+    });
+  });
+
+  describe('wishlist', () => {
+    let wishes;
+    const texts = () =>
+      tree.root.findAllByType(Text).map(t => t.props.children);
+    const toastTitles = () => Helpers.showToast.mock.calls.map(c => c[1]);
+
+    beforeEach(async () => {
+      jest.spyOn(Helpers, 'checkConnection').mockImplementation(() => true);
+      wishes = [];
+      CollectionManager.addAlbumToWishlist.mockImplementation(
+        (album, callback) => wishes.push({album, callback}),
+      );
+      await act(async () => modeButton('Je veux').props.onPress());
+    });
+
+    afterEach(() => Helpers.checkConnection.mockRestore());
+
+    it('adds the scanned edition to the wishlist', async () => {
+      expect(texts()).toContain('Ajout à la wishlist');
+      await scanAndWait([eanA]);
+      expect(answers.length).toBe(0);
+      expect(wishes.map(w => w.album.ID_TOME)).toEqual([123]);
+      expect(wishes[0].album.ID_EDITION).toBe(1);
+
+      await act(async () => wishes[0].callback({error: ''}));
+      expect(toastTitles()).toContain('Nouvel album ajouté à la wishlist');
+      expect(texts()).toContain('1 album en wishlist');
+    });
+
+    it('warns when the album is already owned', async () => {
+      CollectionManager.isAlbumInCollection.mockReturnValue(true);
+      try {
+        await scanAndWait([eanA]);
+      } finally {
+        CollectionManager.isAlbumInCollection.mockReturnValue(false);
+      }
+      expect(wishes.length).toBe(0);
+      expect(Helpers.showToast).toHaveBeenCalledWith(
+        true,
+        'Vous avez déjà cet album',
+        'Album 9782505000123 / Série',
+      );
+    });
+
+    it('does not add twice an album already wished', async () => {
+      CollectionManager.isAlbumInWishlist.mockReturnValueOnce(true);
+      await scanAndWait([eanA]);
+      expect(wishes.length).toBe(0);
+      expect(toastTitles()).toContain('Album déjà dans votre wishlist');
+    });
+
+    it('tells when another edition is owned', async () => {
+      CollectionManager.getAlbumEditionsInCollection.mockReturnValueOnce([
+        {ID_TOME: 123, ID_EDITION: 2},
+      ]);
+      await scanAndWait([eanA]);
+      await act(async () => wishes[0].callback({error: ''}));
+      expect(toastTitles()).toContain(
+        'Ajouté à la wishlist (vous avez une autre édition)',
+      );
+    });
+
+    it('lists the albums of both modes and undoes each one in its list', async () => {
+      await scanAndWait([eanA]);
+      await act(async () => wishes[0].callback({error: ''}));
+      await act(async () => modeButton("J'ai").props.onPress());
+      await scanAndWait([eanB]);
+      await act(async () => answers[0].callback({error: ''}));
+      expect(texts()).toContain('1 en collection · 1 en wishlist');
+
+      const removedWishes = [];
+      CollectionManager.removeAlbumFromWishlist.mockImplementation(
+        (album, callback) => removedWishes.push({album, callback}),
+      );
+      const statusPill = tree.root
+        .findAll(node => node.props.onPress && 'disabled' in node.props)
+        .find(node => node.findAll(t => t.props.numberOfLines === 1).length);
+      await act(async () => statusPill.props.onPress());
+      const icons = tree.root
+        .findAll(node => node.type === 'Icon')
+        .map(node => node.props.accessibilityLabel)
+        .filter(Boolean);
+      expect(icons).toEqual(['En collection', 'En wishlist']);
+
+      const undo = tree.root.find(
+        node =>
+          node.props.accessibilityLabel ===
+            "Annuler l'ajout de Album 9782505000123 / Série" &&
+          node.props.onPress,
+      );
+      await act(async () => undo.props.onPress());
+      expect(removedWishes.map(r => r.album.ID_TOME)).toEqual([123]);
+      expect(
+        CollectionManager.removeAlbumFromCollection,
+      ).not.toHaveBeenCalled();
+      await act(async () => removedWishes[0].callback({error: ''}));
+      expect(texts()).toContain('1 album ajouté');
+    });
+
+    it('is the mode used the next time', async () => {
+      expect(await AsyncStorage.getItem(SCANNER_MODE_KEY)).toBe('wishlist');
+      act(() => tree.unmount());
+      await renderScanner();
+      expect(modeButton('Je veux').props.accessibilityState).toEqual({
+        checked: true,
+      });
     });
   });
 });
