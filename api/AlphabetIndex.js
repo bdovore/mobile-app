@@ -56,16 +56,40 @@ export function getIndexLetter(key) {
 // position). 'keyOf' gives the sort key of an item (no letter without key,
 // e.g. series without scenarist, sorted at the end).
 export function buildAlphabetIndex(items, keyOf) {
+  return buildListIndex(items, item => getIndexLetter(keyOf(item)));
+}
+
+// Position of the first item of each label in the sorted items: Map(label =>
+// position). 'labelOf' gives the label of an item ('' or null if none, e.g.
+// albums without date, sorted at the end).
+export function buildListIndex(items, labelOf) {
   const positions = new Map();
   let position = 0;
   for (const item of items ?? []) {
-    const letter = getIndexLetter(keyOf(item));
-    if (letter && !positions.has(letter)) {
-      positions.set(letter, position);
+    const label = labelOf(item);
+    if (label && !positions.has(label)) {
+      positions.set(label, position);
     }
     position++;
   }
   return positions;
+}
+
+// Label of a date 'YYYY-MM-DD[ HH:MM:SS]' in the index of the lists sorted by
+// date: its year ('' if none)
+export function getYearLabel(date) {
+  const match = /^(\d{4})-\d{2}/.exec(typeof date === 'string' ? date : '');
+  return match && match[1] !== '0000' ? match[1] : '';
+}
+
+// Label of a rating (out of 10, displayed out of 5) in the index of the lists
+// sorted by rating: its number of whole stars ('' if not rated)
+export function getRatingLabel(rating) {
+  const value = parseFloat(rating);
+  if (!(value > 0)) {
+    return '';
+  }
+  return Math.min(5, Math.floor(value / 2)) + '★';
 }
 
 // Letter of the item at a position of the list: the one of the last letter

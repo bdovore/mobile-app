@@ -86,6 +86,17 @@ export const foggedTextStyle = (textColor, wheelColor, fog) => {
     .join(', ');
   return {color: `rgba(${mixed}, ${1 - fog * 0.8})`};
 };
+// Long labels (years) are smaller, and wider in the wheel
+export const labelFontSize = (label, fontSize) =>
+  String(label ?? '').length > 3
+    ? fontSize - 5
+    : String(label ?? '').length > 2
+    ? fontSize - 3
+    : fontSize;
+const LongLetterSize = 44;
+const letterWidth = label =>
+  String(label ?? '').length > 2 ? LongLetterSize : LetterSize;
+
 // Size of the handle in the middle of the wheel: the selected letter
 const HeldHandleScale = 1.25;
 
@@ -98,11 +109,20 @@ const HeldHandleScale = 1.25;
 // coming from above. The letter that comes in the middle takes the list to
 // its first item (onSelect). The wheel stops at the first and the last
 // letter.
+// The letters can also be other short labels, such as years or ratings, for
+// the lists sorted by another criterion than a name ('accessibilityLabel'
+// tells what they are).
 // The parent calls ref.onScroll({offset, contentHeight, viewHeight}) at each
 // scroll of the list; letterAt(offset) gives the letter of the items at this
 // offset. 'top' leaves room for the list header, under the handle.
 export const AlphabetIndexWheel = forwardRef(function AlphabetIndexWheel(
-  {letters, letterAt, onSelect, top = 0},
+  {
+    letters,
+    letterAt,
+    onSelect,
+    top = 0,
+    accessibilityLabel = 'Index alphabétique',
+  },
   ref,
 ) {
   const theme = getMenuTheme();
@@ -277,16 +297,18 @@ export const AlphabetIndexWheel = forwardRef(function AlphabetIndexWheel(
         if (Math.abs(angle) < Math.PI / 2) {
           const selected = i === selectedIndex;
           const fog = getLetterFog(Math.abs(i - wheel));
+          const labelWidth = letterWidth(letters[i]);
           wheelLetters.push(
             <View
               key={letters[i]}
               style={[
                 styles.letter,
                 {
+                  width: labelWidth,
                   left:
                     WheelRadius -
                     LetterRadius * Math.cos(angle) -
-                    LetterSize / 2,
+                    labelWidth / 2,
                   top:
                     WheelRadius +
                     LetterRadius * Math.sin(angle) -
@@ -300,6 +322,7 @@ export const AlphabetIndexWheel = forwardRef(function AlphabetIndexWheel(
               <Text
                 style={[
                   styles.letterText,
+                  {fontSize: labelFontSize(letters[i], 16)},
                   selected
                     ? {color: 'white'}
                     : fog > 0
@@ -382,11 +405,15 @@ export const AlphabetIndexWheel = forwardRef(function AlphabetIndexWheel(
         onResponderTerminate={onRelease}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Index alphabétique"
+        accessibilityLabel={accessibilityLabel}
         accessibilityValue={{text: letter ?? ''}}
         accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
         onAccessibilityAction={onAccessibilityAction}>
-        <Text style={styles.handleText}>{letter ?? ''}</Text>
+        <Text
+          style={[styles.handleText, {fontSize: labelFontSize(letter, 18)}]}
+          numberOfLines={1}>
+          {letter ?? ''}
+        </Text>
       </Animated.View>
     </View>
   );

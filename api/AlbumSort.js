@@ -27,6 +27,7 @@
  */
 
 import * as Helpers from './Helpers';
+import {getRatingLabel, getYearLabel} from './AlphabetIndex';
 
 // Sort modes of the album lists. Each mode gives its label and icon in the
 // sort menu, its orders (natural one, then reversed one: the icons have a down
@@ -34,7 +35,9 @@ import * as Helpers from './Helpers';
 // function, which returns a sorted copy of the albums.
 //
 // The modes sorting by a name give it with 'indexKey' (alphabetical index of
-// the list, see AlphabetIndex).
+// the list, see AlphabetIndex); the ones sorting by a date or a rating give
+// the label of an album in the index of the list with 'indexLabel' (year,
+// stars).
 //
 // The modes whose criterion is not always visible on the albums (the dates)
 // give it with 'value', displayed with the icon of the mode (see
@@ -94,6 +97,7 @@ export const AlbumSortModes = {
     orders: bestRatedFirstOrders,
     sort: (albums, reversed) =>
       Helpers.sliceSortByUserRating(albums, 'USER_NOTE', reversed),
+    indexLabel: album => getRatingLabel(album.USER_NOTE),
   },
   moyenne: {
     label: 'Tri par note moyenne',
@@ -101,6 +105,7 @@ export const AlbumSortModes = {
     orders: bestRatedFirstOrders,
     sort: (albums, reversed) =>
       Helpers.sliceSortByUserRating(albums, 'MOYENNE_NOTE_TOME', reversed),
+    indexLabel: album => getRatingLabel(album.MOYENNE_NOTE_TOME),
   },
   ajout: {
     label: "Tri par date d'ajout",
@@ -109,6 +114,7 @@ export const AlbumSortModes = {
     sort: (albums, reversed) =>
       Helpers.sliceSortByDate(albums, 'DATE_AJOUT', reversed),
     value: album => dateValue(album.DATE_AJOUT),
+    indexLabel: album => getYearLabel(album.DATE_AJOUT),
   },
   achat: {
     label: "Tri par date d'achat",
@@ -117,6 +123,7 @@ export const AlbumSortModes = {
     sort: (albums, reversed) =>
       Helpers.sliceSortByDate(albums, 'DATE_ACHAT', reversed),
     value: album => dateValue(album.DATE_ACHAT),
+    indexLabel: album => getYearLabel(album.DATE_ACHAT),
   },
   parution: {
     label: 'Tri par date de parution',
@@ -130,6 +137,8 @@ export const AlbumSortModes = {
         album[parutionFields.find(field => album[field])],
       ),
     isPublicationDate: true,
+    indexLabel: album =>
+      getYearLabel(album[parutionFields.find(field => album[field])]),
   },
   // Order of the server (ex: trends)
   popularite: {

@@ -28,12 +28,13 @@
 
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Text} from 'react-native';
+import {Text, View} from 'react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {
   AlphabetIndexWheel,
   foggedTextStyle,
   getLetterFog,
+  labelFontSize,
   LetterSpacing,
   WheelRadius,
 } from '../components/AlphabetIndexWheel';
@@ -299,4 +300,67 @@ it('puts the letters away from the selected one in the fog', () => {
   expect(textStyle('Z').color).toBe(
     foggedTextStyle('#1c1c1c', '#ffffff', getLetterFog(3)).color,
   );
+});
+
+describe('other labels than letters', () => {
+  it('makes the long labels smaller', () => {
+    expect(labelFontSize('A', 18)).toBe(18);
+    expect(labelFontSize('5★', 18)).toBe(18);
+    expect(labelFontSize('abc', 18)).toBe(15);
+    expect(labelFontSize('2024', 18)).toBe(13);
+    expect(labelFontSize(null, 16)).toBe(16);
+  });
+
+  it('shows years in the handle and in the wheel', () => {
+    const years = ['2026', '2025', '2023', '2019'];
+    act(() =>
+      wheel.update(
+        <AlphabetIndexWheel
+          ref={ref}
+          letters={years}
+          letterAt={offset => years[Math.min(3, Math.floor(offset / 100))]}
+          onSelect={onSelect}
+          top={40}
+          accessibilityLabel="Index des années"
+        />,
+      ),
+    );
+    const yearHandle = () =>
+      wheel.root.find(
+        node =>
+          node.props.accessibilityLabel === 'Index des années' &&
+          node.props.onResponderGrant,
+      );
+    act(() =>
+      ref.current.onScroll({offset: 150, contentHeight: 700, viewHeight: 100}),
+    );
+    expect(yearHandle().props.accessibilityValue).toEqual({text: '2025'});
+    const handleText = yearHandle().findByType(Text);
+    expect(handleText.props.children).toBe('2025');
+    expect(handleText.props.style).toEqual(
+      expect.arrayContaining([{fontSize: 13}]),
+    );
+
+    act(() =>
+      wheel.root.findByType(View).props.onLayout({
+        nativeEvent: {layout: {width: 400, height: 600}},
+      }),
+    );
+    act(() =>
+      yearHandle().props.onResponderGrant({nativeEvent: {pageX: 0, pageY: 0}}),
+    );
+    act(() =>
+      yearHandle().props.onResponderMove({
+        nativeEvent: {pageX: 0, pageY: LetterSpacing},
+      }),
+    );
+    expect(onSelect).toHaveBeenLastCalledWith('2023');
+    // The years of the wheel are wider than the letters
+    const wheelYear = wheel.root
+      .findAllByType(Text)
+      .find(text => text.props.children === '2019');
+    expect(wheelYear.parent.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({width: 44})]),
+    );
+  });
 });
