@@ -58,6 +58,8 @@ jest.mock('../api/APIManager', () => ({
   fetchNews: () => Promise.resolve(),
   fetchSeriesManquants: jest.fn(() => Promise.resolve()),
   fetchAlbumsManquants: jest.fn(() => Promise.resolve()),
+  // Connected: the action is done at once
+  onConnected: jest.fn((navigation, callback) => callback()),
 }));
 jest.mock('../api/Helpers', () => ({
   stripNewsByOrigin: items => items,
@@ -685,6 +687,22 @@ it('keeps the error of the missing series when the missing albums are fetched', 
     expect(shown()).toBe(true);
     // ... and they are fetched again next time
     expect(global.collectionManquantsUpdated).toBe(false);
+
+    // or at once from the error message
+    const nbFetches = APIManager.fetchSeriesManquants.mock.calls.length;
+    act(() =>
+      toComplete.root
+        .findAll(
+          node =>
+            node.props.accessibilityRole === 'button' &&
+            node.props.onPress &&
+            node.findAll(text => text.props.children === 'Réessayer').length,
+        )[0]
+        .props.onPress(),
+    );
+    expect(APIManager.fetchSeriesManquants.mock.calls.length).toBe(
+      nbFetches + 1,
+    );
   } finally {
     act(() => toComplete.unmount());
   }
@@ -1107,6 +1125,19 @@ it('reports a failed download of the collection', () => {
     'Erreur lors de la synchronisation de la collection.',
     'Connexion perdue',
   );
+
+  // The sync can be retried from the error message
+  const retry = () =>
+    screen.root.findAll(
+      node =>
+        node.props.accessibilityRole === 'button' &&
+        node.props.onPress &&
+        node.findAll(text => text.props.children === 'Réessayer').length,
+    );
+  act(() => retry()[0].props.onPress());
+  expect(CollectionManager.fetchCollection).toHaveBeenCalledTimes(2);
+  // The error is hidden while synchronizing again
+  expect(retry().length).toBe(0);
   delete CollectionManager.fetchCollection;
 });
 

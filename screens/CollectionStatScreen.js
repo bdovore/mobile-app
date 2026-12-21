@@ -31,6 +31,7 @@ import {ScrollView, StyleSheet, Text, View} from 'react-native';
 
 import {CommonStyles} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
+import {ErrorMessage} from '../components/ErrorMessage';
 import {OfflineMessage} from '../components/OfflineMessage';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
@@ -351,11 +352,7 @@ function CollectionStatScreen({route, navigation}) {
         <ScrollView
           style={[CommonStyles.screenStyle, {margin: 0}]}
           contentContainerStyle={{paddingBottom: 16}}>
-          {errortext ? (
-            <Text style={[CommonStyles.errorTextStyle, {margin: 10}]}>
-              {errortext}
-            </Text>
-          ) : null}
+          <ErrorMessage text={errortext} onRetry={fetchData} />
           {/* Computed from the albums stored on the device */}
           <CollapsableSection
             sectionName="Mes achats"

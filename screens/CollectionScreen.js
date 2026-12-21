@@ -38,6 +38,7 @@ import {
 import * as Progress from 'react-native-progress';
 import {format} from 'react-string-format';
 
+import {ErrorMessage} from '../components/ErrorMessage';
 import {PresentationToggle} from '../components/PresentationToggle';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
@@ -781,11 +782,10 @@ function CollectionScreen({route, navigation}) {
           />
         ) : null}
       </View>
-      {errortext ? (
-        <Text style={CommonStyles.errorTextStyle} accessibilityRole="alert">
-          {errortext}
-        </Text>
-      ) : null}
+      <ErrorMessage
+        text={errortext}
+        onRetry={() => refreshDataIfNeeded(true)}
+      />
       {loading ? (
         <Progress.Bar
           animated={false}

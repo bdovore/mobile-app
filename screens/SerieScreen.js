@@ -42,6 +42,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import sectionListGetItemLayout from 'react-native-section-list-get-item-layout';
 
+import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {AlbumItem} from '../components/AlbumItem';
 import {GridRow} from '../components/CoverGridItem';
@@ -574,9 +575,7 @@ function SerieScreen({route, navigation}) {
           />
         ) : null}
       </CollapsableSection>
-      {errortext !== '' ? (
-        <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
-      ) : null}
+      <ErrorMessage text={errortext} onRetry={fetchData} />
       {loading ? (
         <LoadingIndicator />
       ) : (

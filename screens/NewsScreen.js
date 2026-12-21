@@ -27,8 +27,9 @@
  */
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {FlatList, RefreshControl, Text, View} from 'react-native';
+import {FlatList, RefreshControl, View} from 'react-native';
 
+import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {
   albumGridDetailCount,
@@ -439,9 +440,10 @@ function NewsScreen({route, navigation}) {
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
       <View style={{flex: 1, marginLeft: 1}} onLayout={onLayout}>
-        {errors[newsMode] ? (
-          <Text style={CommonStyles.errorTextStyle}>{errors[newsMode]}</Text>
-        ) : null}
+        <ErrorMessage
+          text={errors[newsMode]}
+          onRetry={newsMode === 0 ? fetchUserNewsData : fetchNewsData}
+        />
         {isConnected ? (
           <FlatList
             key={listKey}

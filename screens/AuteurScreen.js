@@ -36,6 +36,7 @@ import {
   View,
 } from 'react-native';
 
+import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {AlbumItem} from '../components/AlbumItem';
 import {GridRow} from '../components/CoverGridItem';
@@ -445,9 +446,7 @@ function AuteurScreen({route, navigation}) {
       </CollapsableSection>
 
       {loading ? <LoadingIndicator /> : null}
-      {errortext ? (
-        <Text style={CommonStyles.errorTextStyle}>{errortext}</Text>
-      ) : null}
+      <ErrorMessage text={errortext} onRetry={fetchData} />
       <SectionList
         key={listKey}
         onLayout={onLayout}

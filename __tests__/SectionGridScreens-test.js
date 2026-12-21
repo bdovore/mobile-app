@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Dimensions, SectionList} from 'react-native';
+import {Dimensions, SectionList, Text} from 'react-native';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
 import SettingsManager from '../api/SettingsManager';
@@ -138,12 +138,28 @@ const expectGridTuning = nbDetails => {
   expect(list().props).toMatchObject(tuning);
 };
 
+const ERROR = 'Erreur de connexion au serveur.';
+const shownTexts = () =>
+  tree.root.findAllByType(Text).map(text => text.props.children);
+// The 'Réessayer' button of the error message
+const pressRetry = () =>
+  act(() =>
+    tree.root
+      .findAll(
+        node =>
+          node.props.accessibilityRole === 'button' &&
+          node.props.onPress &&
+          node.findAll(text => text.props.children === 'Réessayer').length,
+      )[0]
+      .props.onPress(),
+  );
+
 describe('SerieScreen', () => {
   let albums;
 
-  const renderSerie = () => {
+  const renderSerie = (result = {items: albums, error: ''}) => {
     APIManager.fetchSerieAlbums.mockImplementation((id, callback) =>
-      callback({items: albums, error: ''}),
+      callback(result),
     );
     act(() => {
       tree = renderer.create(
@@ -165,6 +181,17 @@ describe('SerieScreen', () => {
 
   beforeEach(() => {
     albums = makeAlbums(7);
+  });
+
+  it('loads the serie again from the error message', () => {
+    renderSerie({items: [], error: ERROR});
+    expect(shownTexts()).toContain(ERROR);
+    APIManager.fetchSerieAlbums.mockImplementation((id, callback) =>
+      callback({items: albums, error: ''}),
+    );
+    pressRetry();
+    expect(APIManager.fetchSerieAlbums).toHaveBeenCalledTimes(2);
+    expect(shownTexts()).not.toContain(ERROR);
   });
 
   it('keeps the list mode unchanged (one album per item, no virtualization)', () => {
@@ -295,10 +322,10 @@ describe('SerieScreen', () => {
 describe('AuteurScreen', () => {
   let albums;
 
-  const renderAuthor = () => {
-    APIManager.fetchAlbum.mockImplementation(callback =>
-      callback({items: albums, totalItems: albums.length, error: ''}),
-    );
+  const renderAuthor = (
+    result = {items: albums, totalItems: albums.length, error: ''},
+  ) => {
+    APIManager.fetchAlbum.mockImplementation(callback => callback(result));
     act(() => {
       tree = renderer.create(
         <AuteurScreen
@@ -321,6 +348,17 @@ describe('AuteurScreen', () => {
 
   beforeEach(() => {
     albums = [...makeAlbums(5, 1), ...makeAlbums(3, 2)];
+  });
+
+  it('loads the author again from the error message', () => {
+    renderAuthor({items: [], totalItems: 0, error: ERROR});
+    expect(shownTexts()).toContain(ERROR);
+    APIManager.fetchAlbum.mockImplementation(callback =>
+      callback({items: albums, totalItems: albums.length, error: ''}),
+    );
+    pressRetry();
+    expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(2);
+    expect(shownTexts()).not.toContain(ERROR);
   });
 
   it('keeps the list mode unchanged', () => {
