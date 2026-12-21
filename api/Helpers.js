@@ -139,6 +139,20 @@ export function checkConnection() {
   return true;
 }
 
+// Like checkConnection, and tells why the change is not possible when the app
+// is offline (the desynchronized collection already shows an alert)
+export function checkConnectionToEdit(
+  message = 'La collection ne peut pas être modifiée hors connexion.',
+) {
+  if (checkConnection()) {
+    return true;
+  }
+  if (!global.isConnected) {
+    showToast(true, 'Connexion nécessaire', message, 2500);
+  }
+  return false;
+}
+
 // Called once the local collection is in sync with the server
 export function saveTimestamp() {
   setAndSaveGlobal('localTimestamp', global.serverTimestamp);

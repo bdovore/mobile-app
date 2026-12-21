@@ -39,7 +39,7 @@ jest.mock('../api/Helpers', () => ({
   toDict: item => ({...item}),
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
   getAlbumName: item => item.TITRE_TOME,
-  checkConnection: jest.fn(() => true),
+  checkConnectionToEdit: jest.fn(() => true),
   showToast: jest.fn(),
 }));
 jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
@@ -88,7 +88,7 @@ const button = label =>
 beforeEach(() => {
   jest.clearAllMocks();
   global.isConnected = true;
-  Helpers.checkConnection.mockReturnValue(true);
+  Helpers.checkConnectionToEdit.mockReturnValue(true);
 });
 
 afterEach(() => act(() => screen?.unmount()));
@@ -185,14 +185,12 @@ it('lends the album again when the return fails', () => {
 it('does not change a loan offline', () => {
   render(loans());
   global.isConnected = false;
-  Helpers.checkConnection.mockReturnValue(false);
+  Helpers.checkConnectionToEdit.mockReturnValue(false);
   act(() => button('Kariba, Tome 1 rendu').props.onPress());
   expect(CollectionManager.setAlbumLendFlag).not.toHaveBeenCalled();
-  expect(Helpers.showToast).toHaveBeenCalledWith(
-    true,
-    'Connexion nécessaire',
-    expect.any(String),
-    2500,
+  // The helper tells it (see Helpers-test)
+  expect(Helpers.checkConnectionToEdit).toHaveBeenCalledWith(
+    'Le prêt ne peut pas être modifié hors connexion.',
   );
 });
 

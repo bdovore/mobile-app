@@ -48,6 +48,7 @@ import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
+import {OfflineBanner} from '../components/OfflineBanner';
 import {
   CopyDetailsToggle,
   getCopySummary,
@@ -673,6 +674,8 @@ function AlbumScreen({route, navigation}) {
 
   return (
     <View style={CommonStyles.screenStyle}>
+      {/* Changes to the collection are not possible offline */}
+      <OfflineBanner navigation={navigation} />
       {/* Scrolls the focused field (price, loan...) above the virtual keyboard,
           also on Android 15+ where the window is no longer resized for it */}
       <KeyboardAwareScrollView
