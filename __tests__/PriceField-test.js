@@ -35,11 +35,11 @@ const borderOf = tree =>
 
 it('montre une bordure pendant la saisie seulement', () => {
   const tree = render();
-  expect(borderOf(tree)).toBe(getMenuTheme().fieldBorder);
+  expect(borderOf(tree)).toBe('transparent');
   act(() => tree.root.findByType(TextInput).props.onFocus());
   expect(borderOf(tree)).toBe(getMenuTheme().muted);
   act(() => tree.root.findByType(TextInput).props.onBlur());
-  expect(borderOf(tree)).toBe(getMenuTheme().fieldBorder);
+  expect(borderOf(tree)).toBe('transparent');
 });
 
 it.each(['invalid', 'error'])(
@@ -65,4 +65,5 @@ it('suit le mode clair', () => {
   const input = tree.root.findByType(TextInput);
   expect([input.props.style].flat().pop().color).toBe(getMenuTheme().text);
   expect(input.props.placeholderTextColor).toBe(getMenuTheme().muted);
+  expect(borderOf(tree)).toBe('transparent');
 });

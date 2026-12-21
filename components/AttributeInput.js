@@ -51,7 +51,7 @@ export function AttributeInput({
     ? theme.accent
     : focused
     ? theme.muted
-    : theme.fieldBorder;
+    : 'transparent';
   return (
     <View
       testID="attribute-input"

@@ -49,7 +49,7 @@ export function PriceField({value, status, onChangeText, onSave}) {
     ? theme.accent
     : focused
     ? theme.muted
-    : theme.fieldBorder;
+    : 'transparent';
 
   return (
     <View
