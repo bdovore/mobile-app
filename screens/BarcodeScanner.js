@@ -50,6 +50,15 @@ import {Icon} from '../components/Icon';
 import {GridColors} from '../components/GridMarkers';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
+import {
+  addPendingScan,
+  getPendingScans,
+  loadPendingScans,
+  removePendingScan,
+  scheduleProcessing,
+  subscribeToPendingScans,
+} from '../api/PendingScans';
+import {useConnectivity} from '../hooks/useConnectivity';
 import Toast from 'react-native-toast-message';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
@@ -124,7 +133,8 @@ function BarcodeScanner({route, navigation}) {
   const [torchOn, setTorchOn] = useState(false);
   // Albums added during this session, the last one first:
   // [{uid, ean, name, album, target, wasWished, removing}], target being
-  // 'collection' or 'wishlist'
+  // 'collection' or 'wishlist'. The codes scanned without connection are
+  // listed too, with 'pendingId' (and no album) until they are processed.
   const [addedAlbums, setAddedAlbums] = useState([]);
   const [showAddedAlbums, setShowAddedAlbums] = useState(false);
   // Album scanned in an adding mode and already owned: its copy in the
@@ -132,6 +142,7 @@ function BarcodeScanner({route, navigation}) {
   const [ownedAlbum, setOwnedAlbum] = useState(null);
   const [showPropositionButton, setShowPropositionButton] = useState(false);
   const [lastScannedEan, setLastScannedEan] = useState('');
+  const {isConnected} = useConnectivity();
   const [hasPermission, setHasPermission] = useState(null);
   // The camera access was asked and refused: the system no longer shows its
   // dialog (always on iOS), the access must be given in the settings
@@ -236,6 +247,58 @@ function BarcodeScanner({route, navigation}) {
   // reported as added once the server has confirmed it (an error is shown by
   // the CollectionManager otherwise). Until then it is not added again if it
   // is scanned again.
+  // Row of the list of the session for a code waiting for the connection
+  const pendingRow = scan => ({
+    uid: 'pending-' + scan.id,
+    pendingId: scan.id,
+    ean: scan.ean,
+    name: 'Code ' + scan.ean,
+    target: scan.target,
+  });
+
+  // The codes still waiting (scanned before, even in a previous session) are
+  // listed, and replaced by their album once processed
+  useEffect(() => {
+    loadPendingScans().then(() =>
+      setAddedAlbums(albums => [
+        ...albums,
+        ...getPendingScans()
+          .reverse()
+          .filter(scan => !albums.some(row => row.pendingId === scan.id))
+          .map(pendingRow),
+      ]),
+    );
+    return subscribeToPendingScans(event => {
+      if (event.type !== 'processed') {
+        return;
+      }
+      const {scan, status, album, wasWished} = event;
+      setAddedAlbums(albums =>
+        status === 'added'
+          ? albums.map(row =>
+              row.pendingId === scan.id
+                ? {
+                    uid: Helpers.getAlbumUID(album),
+                    ean: scan.ean,
+                    name: albumNameOf(album),
+                    album,
+                    target: scan.target,
+                    wasWished,
+                  }
+                : row,
+            )
+          : albums.filter(row => row.pendingId !== scan.id),
+      );
+    });
+  }, []);
+
+  // Back in the scanner with the connection: the codes waiting are processed
+  useEffect(() => {
+    if (isConnected) {
+      scheduleProcessing(1000);
+    }
+  }, [isConnected]);
+
   const addAlbum = (album, ean, target) => {
     const albumName = albumNameOf(album);
     const albumUID = Helpers.getAlbumUID(album);
@@ -314,6 +377,13 @@ function BarcodeScanner({route, navigation}) {
     APIManager.fetchAlbum(result => {
       if (result.error == '' && result.items.length > 0) {
         addAlbum(result.items[0], ean, target);
+      } else if (
+        result.error === APIManager.NETWORK_ERROR ||
+        (result.error && !global.isConnected)
+      ) {
+        // The connection was lost: the code is added later
+        setLastEan('');
+        addLater(ean, target);
       } else {
         // The same code can be scanned again (e.g. after a network error)
         setLastEan('');
@@ -371,13 +441,36 @@ function BarcodeScanner({route, navigation}) {
     if (global.isConnected) {
       searchAndAddAlbumWithEAN(ean, target);
     } else {
-      Helpers.showToast(
-        true,
-        'Connexion internet désactivée',
-        "Rechercher de l'album impossible",
-      );
-      isScanning.current = false;
+      addLater(ean, target);
     }
+  };
+
+  // Without connection, the code is saved: its album is added once the
+  // connection is back (see PendingScans)
+  const addLater = (ean, target) => {
+    setTimeout(() => {
+      isScanning.current = false;
+    }, 2000);
+    if (lastEan === ean) {
+      return;
+    }
+    setLastEan(ean);
+    setOwnedAlbum(null);
+    const scan = addPendingScan(ean, target);
+    if (!scan) {
+      Helpers.showToast(false, 'Code déjà en attente', ean);
+      return;
+    }
+    ReactNativeHapticFeedback.trigger('notificationSuccess', options);
+    Helpers.showToast(
+      false,
+      'Hors connexion : code enregistré',
+      target === 'wishlist'
+        ? "L'album sera ajouté à votre wishlist au retour du réseau"
+        : "L'album sera ajouté à votre collection au retour du réseau",
+      3000,
+    );
+    setAddedAlbums(albums => [pendingRow(scan), ...albums]);
   };
 
   const handleManualSearch = ean => {
@@ -406,6 +499,13 @@ function BarcodeScanner({route, navigation}) {
   // Undoes the add of an album of the session: removes it from the collection
   // (and puts it back in the wishlist if it was there)
   const onUndoAdd = added => {
+    if (added.pendingId) {
+      // Not added yet: the code is forgotten
+      removePendingScan(added.pendingId);
+      removeRow(added);
+      Helpers.showToast(false, 'Ajout annulé', added.name);
+      return;
+    }
     if (added.removing || !Helpers.checkConnection()) {
       return;
     }
@@ -423,17 +523,22 @@ function BarcodeScanner({route, navigation}) {
       if (added.wasWished) {
         CollectionManager.addAlbumToWishlist(added.album);
       }
-      setAddedAlbums(albums => {
-        const remaining = albums.filter(other => other.uid !== added.uid);
-        if (remaining.length === 0) {
-          setShowAddedAlbums(false);
-        }
-        return remaining;
-      });
-      // The album can be scanned again to add it
-      setLastEan(current => (current === added.ean ? '' : current));
+      removeRow(added);
       Helpers.showToast(false, 'Ajout annulé', added.name);
     });
+  };
+
+  // Removes an album (or a code waiting) from the list of the session
+  const removeRow = added => {
+    setAddedAlbums(albums => {
+      const remaining = albums.filter(other => other.uid !== added.uid);
+      if (remaining.length === 0) {
+        setShowAddedAlbums(false);
+      }
+      return remaining;
+    });
+    // The album can be scanned again to add it
+    setLastEan(current => (current === added.ean ? '' : current));
   };
 
   const onTorchPress = () => {
@@ -441,14 +546,6 @@ function BarcodeScanner({route, navigation}) {
   };
 
   const onModePress = newMode => {
-    if (newMode !== 'search' && !global.isConnected) {
-      Helpers.showToast(
-        true,
-        'Connexion internet désactivée',
-        "L'ajout d'albums nécessite une connexion",
-      );
-      return;
-    }
     setMode(newMode);
     setOwnedAlbum(null);
     // An album already scanned can be added in the new mode
@@ -600,17 +697,31 @@ function BarcodeScanner({route, navigation}) {
   const addMode = mode !== 'search';
   const color = modeColor(mode);
   const nbAddedAlbums = addedAlbums.length;
-  const nbOwned = addedAlbums.filter(a => a.target === 'collection').length;
-  const nbWished = nbAddedAlbums - nbOwned;
+  const nbPending = addedAlbums.filter(a => a.pendingId).length;
+  const nbOwned = addedAlbums.filter(
+    a => !a.pendingId && a.target === 'collection',
+  ).length;
+  const nbWished = nbAddedAlbums - nbPending - nbOwned;
   // The list of the albums added can be shown from the status pill
   const canShowAddedAlbums = addMode && !loading && nbAddedAlbums > 0;
-  const addedSummary = !nbWished
-    ? Helpers.pluralWord(nbOwned, 'album') +
-      ' ' +
-      Helpers.pluralize(nbOwned, 'ajouté')
-    : !nbOwned
-    ? Helpers.pluralWord(nbWished, 'album') + ' en wishlist'
-    : nbOwned + ' en collection · ' + nbWished + ' en wishlist';
+  const addedSummary = [
+    nbOwned && !nbWished
+      ? Helpers.pluralWord(nbOwned, 'album') +
+        ' ' +
+        Helpers.pluralize(nbOwned, 'ajouté')
+      : nbWished && !nbOwned
+      ? Helpers.pluralWord(nbWished, 'album') + ' en wishlist'
+      : nbOwned
+      ? nbOwned + ' en collection · ' + nbWished + ' en wishlist'
+      : null,
+    nbPending
+      ? nbOwned || nbWished
+        ? nbPending + ' en attente'
+        : Helpers.pluralWord(nbPending, 'code') + ' en attente'
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const statusTitle = loading
     ? "Recherche de l'album…"
     : !addMode
@@ -624,6 +735,8 @@ function BarcodeScanner({route, navigation}) {
     ? null
     : !addMode
     ? "La fiche de l'album s'ouvre automatiquement"
+    : !isConnected
+    ? 'Hors connexion : les albums seront ajoutés au retour du réseau'
     : nbAddedAlbums > 0
     ? 'Dernier : ' + addedAlbums[0].name
     : mode === 'wishlist'
@@ -729,14 +842,19 @@ function BarcodeScanner({route, navigation}) {
               {addedAlbums.map(added => (
                 <View key={added.uid} style={styles.addedRow}>
                   <Icon
-                    name={added.target === 'wishlist' ? 'heart' : 'check'}
+                    name={
+                      added.pendingId
+                        ? 'clock-outline'
+                        : added.target === 'wishlist'
+                        ? 'heart'
+                        : 'check'
+                    }
                     size={16}
                     color={modeColor(added.target)}
                     style={styles.addedIcon}
                     accessibilityLabel={
-                      added.target === 'wishlist'
-                        ? 'En wishlist'
-                        : 'En collection'
+                      (added.pendingId ? 'En attente pour la ' : 'En ') +
+                      (added.target === 'wishlist' ? 'wishlist' : 'collection')
                     }
                   />
                   <Text style={styles.addedName} numberOfLines={2}>

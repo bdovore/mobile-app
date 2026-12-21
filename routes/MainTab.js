@@ -49,6 +49,7 @@ import {Icon} from '../components/Icon';
 import {getMenuTheme, TabBarHeight} from '../styles/MenuTheme';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
+import {startPendingScansProcessing} from '../api/PendingScans';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
 import AlbumScreenBase from '../screens/AlbumScreen';
@@ -788,6 +789,9 @@ function MainTab() {
       appState.remove();
     };
   }, []);
+
+  // The codes scanned without connection are added once it is back
+  useEffect(() => startPendingScansProcessing(), []);
 
   useEffect(() => {
     if (initialRouteName) {
