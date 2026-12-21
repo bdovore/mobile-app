@@ -881,71 +881,68 @@ function AlbumScreen({route, navigation}) {
               )
             : null}
           {showMore ? (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: 10,
-              }}>
-              <Text style={CommonStyles.defaultText}>Acheté le :</Text>
-              {Platform.OS === 'ios' ? (
-                <DateTimePicker
-                  value={Helpers.isoToDate(purchaseDate)}
-                  mode="date"
-                  display="compact"
-                  locale="fr-FR"
-                  maximumDate={new Date()}
-                  themeVariant={global.isDarkMode ? 'dark' : 'light'}
-                  onValueChange={onPurchaseDateChange}
-                  style={{marginLeft: 5}}
-                />
-              ) : (
-                <TouchableOpacity
-                  onPress={onShowPurchaseDatePicker}
-                  title="Date d'achat"
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    marginLeft: 5,
-                  }}>
-                  <Text
-                    style={[CommonStyles.defaultText, CommonStyles.linkText]}>
-                    {purchaseDate
-                      ? Helpers.convertDate(purchaseDate)
-                      : 'JJ/MM/AAAA'}
-                  </Text>
-                  <Icon
-                    name="calendar"
-                    size={18}
-                    color={CommonStyles.markIconDisabled.color}
-                    style={{marginLeft: 3}}
+            // Purchase date and price, on two lines when the screen is narrow
+            <View style={styles.purchaseRow}>
+              <View style={styles.purchaseGroup}>
+                <Text style={CommonStyles.defaultText}>Acheté le :</Text>
+                {Platform.OS === 'ios' ? (
+                  <DateTimePicker
+                    value={Helpers.isoToDate(purchaseDate)}
+                    mode="date"
+                    display="compact"
+                    locale="fr-FR"
+                    maximumDate={new Date()}
+                    themeVariant={global.isDarkMode ? 'dark' : 'light'}
+                    onValueChange={onPurchaseDateChange}
+                    style={{marginLeft: 5}}
                   />
-                </TouchableOpacity>
-              )}
-              <SaveStatusIcon
-                testID="purchase-date-status"
-                status={saveStatus('purchaseDate')}
-                reserveSpace
-              />
-              <Text style={[CommonStyles.defaultText, {marginLeft: 6}]}>
-                Prix/cote :
-              </Text>
-              <PriceField
-                value={price}
-                status={saveStatus('price')}
-                onChangeText={text => {
-                  onEdited('price');
-                  setPrice(text);
-                  if (
-                    saveStatus('price') === 'invalid' ||
-                    saveStatus('price') === 'error'
-                  ) {
-                    setSaveStatus('price', null);
-                  }
-                }}
-                onSave={onSavePrice}
-              />
+                ) : (
+                  <TouchableOpacity
+                    onPress={onShowPurchaseDatePicker}
+                    title="Date d'achat"
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      marginLeft: 5,
+                    }}>
+                    <Text
+                      style={[CommonStyles.defaultText, CommonStyles.linkText]}>
+                      {purchaseDate
+                        ? Helpers.convertDate(purchaseDate)
+                        : 'JJ/MM/AAAA'}
+                    </Text>
+                    <Icon
+                      name="calendar"
+                      size={18}
+                      color={CommonStyles.markIconDisabled.color}
+                      style={{marginLeft: 3}}
+                    />
+                  </TouchableOpacity>
+                )}
+                <SaveStatusIcon
+                  testID="purchase-date-status"
+                  status={saveStatus('purchaseDate')}
+                  reserveSpace
+                />
+              </View>
+              <View style={styles.purchaseGroup}>
+                <Text style={CommonStyles.defaultText}>Prix/cote :</Text>
+                <PriceField
+                  value={price}
+                  status={saveStatus('price')}
+                  onChangeText={text => {
+                    onEdited('price');
+                    setPrice(text);
+                    if (
+                      saveStatus('price') === 'invalid' ||
+                      saveStatus('price') === 'error'
+                    ) {
+                      setSaveStatus('price', null);
+                    }
+                  }}
+                  onSave={onSavePrice}
+                />
+              </View>
             </View>
           ) : null}
           {showMore && saveStatus('purchaseDate') === 'error'
@@ -1252,6 +1249,19 @@ const styles = StyleSheet.create({
   },
   details: {
     marginTop: 12,
+  },
+  purchaseRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: 4,
+    rowGap: 8,
+    marginTop: 10,
+  },
+  purchaseGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   attributeRow: {
     flexDirection: 'row',
