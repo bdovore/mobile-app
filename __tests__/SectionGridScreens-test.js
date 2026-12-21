@@ -43,6 +43,8 @@ jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));
 jest.mock('../components/MenuSheet', () => ({
   OptionSheet: 'OptionSheet',
   ReverseOrderCard: 'ReverseOrderCard',
+  MenuCard: 'MenuCard',
+  MenuRow: 'MenuRow',
 }));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('react-native-elements', () => {
@@ -66,6 +68,8 @@ jest.mock('../api/CollectionManager', () => ({
   getNbOfTomesInCollection: () => 1,
   getFirstAlbumEditionOfSerieInCollection: album => album,
   isAlbumExcluded: jest.fn(() => false),
+  isAlbumInWishlist: jest.fn(() => false),
+  getAlbumEditionsInCollection: jest.fn(() => []),
   setAlbumExcludedFlag: jest.fn(),
   getAlbumsInSerie: () => [],
   refreshAlbumSeries: jest.fn(),
@@ -236,10 +240,8 @@ describe('SerieScreen', () => {
     expect(ids).not.toContain(102);
     expect(ids).toHaveLength(albums.length - 1);
     // Showing excluded albums puts it back
-    const switchView = tree.root.findAll(
-      node => node.props.onValueChange && node.props.value === false,
-    )[0];
-    act(() => switchView.props.onValueChange(true));
+    const toggle = tree.root.findByType('MenuRow');
+    act(() => toggle.props.onPress());
     ids = sections()[0]
       .data.flat()
       .map(a => a.ID_TOME);
@@ -300,13 +302,110 @@ describe('SerieScreen', () => {
     expect(header.props.count).toBe(albums.length - 1);
   });
 
-  it('keeps the switch of the excluded albums when all are hidden', () => {
+  it('keeps the button of the filters when all are hidden', () => {
     CollectionManager.isAlbumExcluded.mockImplementation(() => true);
     renderSerie();
     expect(sections()).toHaveLength(1);
     expect(sections()[0].data).toHaveLength(0);
     const header = list().props.renderSectionHeader({section: sections()[0]});
     expect(header.props.right).not.toBeNull();
+  });
+
+  describe('filters', () => {
+    // Albums 101 and 103 are owned: 101 is lent and not read, 103 is digital
+    const owned = {
+      101: [{ID_EDITION: 1, FLG_PRET: 'O', FLG_LU: 'N', FLG_NUM: 'N'}],
+      103: [{ID_EDITION: 1, FLG_PRET: 'N', FLG_LU: 'O', FLG_NUM: 'O'}],
+    };
+    const sheet = () => tree.root.findByType('OptionSheet');
+    const chooseFilter = key => act(() => sheet().props.onSelect(key));
+    const shownTomes = () => sections()[0].data.map(album => album.ID_TOME);
+    // Texts of the message shown under the list, when no album is shown
+    const footerLines = () =>
+      [list().props.ListFooterComponent?.props.children].flat().filter(Boolean);
+    const footerTexts = () => footerLines().map(line => line.props.children);
+
+    beforeEach(() => {
+      CollectionManager.getAlbumEditionsInCollection.mockImplementation(
+        id_tome => owned[id_tome] ?? [],
+      );
+      CollectionManager.isAlbumInWishlist.mockImplementation(
+        album => album.ID_TOME === 104,
+      );
+    });
+
+    it('shows all the albums by default', () => {
+      renderSerie();
+      expect(shownTomes()).toHaveLength(albums.length);
+      expect(sheet().props.selectedKey).toBe('all');
+      expect(footerTexts()).toEqual([]);
+    });
+
+    it.each([
+      ['missing', [102, 104, 105, 106, 107]],
+      ['owned', [101, 103]],
+      ['wishlist', [104]],
+      ['notRead', [101]],
+      ['lent', [101]],
+      ['digital', [103]],
+    ])('keeps only the albums of the filter %s', (key, tomes) => {
+      renderSerie();
+      chooseFilter(key);
+      expect(shownTomes()).toEqual(tomes);
+      const header = list().props.renderSectionHeader({section: sections()[0]});
+      expect(header.props.count).toBe(tomes.length);
+    });
+
+    it('opens the filters from the header of the first section', () => {
+      renderSerie();
+      const header = list().props.renderSectionHeader({section: sections()[0]});
+      expect(sheet().props.isVisible).toBe(false);
+      act(() => header.props.right.props.onPress());
+      expect(sheet().props.isVisible).toBe(true);
+      chooseFilter('lent');
+      expect(sheet().props.isVisible).toBe(false);
+      const filtered = list().props.renderSectionHeader({
+        section: sections()[0],
+      });
+      expect(filtered.props.right.props.accessibilityLabel).toBe(
+        'Filtrer les albums : Prêtés',
+      );
+    });
+
+    it('tells when no album matches, with a way to see them all', () => {
+      CollectionManager.getAlbumEditionsInCollection.mockImplementation(
+        () => [],
+      );
+      renderSerie();
+      chooseFilter('lent');
+      expect(sections()[0].data).toHaveLength(0);
+      expect(footerTexts()).toEqual([
+        'Aucun album prêté dans cette série',
+        'Voir tous les albums',
+      ]);
+      act(() => footerLines()[1].props.onPress());
+      expect(shownTomes()).toHaveLength(albums.length);
+    });
+
+    it('hides the excluded albums whatever the filter', () => {
+      CollectionManager.isAlbumExcluded.mockImplementation(
+        album => album.ID_TOME === 102,
+      );
+      renderSerie();
+      chooseFilter('missing');
+      expect(shownTomes()).toEqual([104, 105, 106, 107]);
+    });
+
+    it('shows the excluded albums from the sheet of the filters', () => {
+      CollectionManager.isAlbumExcluded.mockImplementation(
+        album => album.ID_TOME === 102,
+      );
+      renderSerie();
+      const toggle = tree.root.findByType('MenuRow');
+      expect(toggle.props.title).toBe('Voir les albums ignorés');
+      act(() => toggle.props.onPress());
+      expect(shownTomes()).toContain(102);
+    });
   });
 
   it('switches between list and grid without losing albums', () => {
