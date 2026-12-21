@@ -347,6 +347,12 @@ describe('collection lookups', () => {
 });
 
 describe('wishlist', () => {
+  it('finds a tome wished in another edition', () => {
+    addLocal('Wishes', [album(1, 10, 100)]);
+    expect(CollectionManager.isTomeInWishlist(album(1, 11, 100))).toBe(true);
+    expect(CollectionManager.isTomeInWishlist(album(2, 10, 100))).toBe(false);
+  });
+
   it('answers with an error when the album is already owned', () => {
     addLocal('Albums', [album(1, 10, 100)]);
     const callback = jest.fn();

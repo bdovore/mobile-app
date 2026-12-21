@@ -1317,6 +1317,14 @@ class CCollectionManager {
     return ret.length > 0 ? ret[0] : null;
   }
 
+  // Is an edition of the tome of the album in the wishlist
+  isTomeInWishlist(album) {
+    return (
+      this.getWishes().filtered('ID_TOME == $0', parseInt(album.ID_TOME, 10))
+        .length > 0
+    );
+  }
+
   getAlbumInWishlist(album) {
     return (
       global.db?.objectForPrimaryKey('Wishes', Helpers.getAlbumUID(album)) ??
