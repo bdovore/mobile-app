@@ -425,6 +425,61 @@ describe('request timeout', () => {
 });
 
 describe('updateCollection', () => {
+  describe('free texts of majcollection', () => {
+    const lastRequest = () => global.fetch.mock.calls.at(-1);
+
+    it('sends the comment and the borrower in a POST body', async () => {
+      server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+      const callback = jest.fn();
+      APIManager.updateAlbumInCollection(12, callback, {
+        id_edition: 34,
+        flg_pret: 'O',
+        comment: 'Très bien & drôle = 100% ?#',
+        nom_pret: 'Ami',
+        email_pret: 'a+b@example.com',
+      });
+      await flush();
+      expect(callback).toHaveBeenCalledWith({error: ''});
+      const [url, init] = lastRequest();
+      expect(url).toContain('/macollection/majcollection?api_version=2');
+      expect(url).toContain('&id_tome=12&id_edition=34&flg_pret=O');
+      expect(url).not.toMatch(/comment|nom_pret|email_pret/);
+      expect(init.method).toBe('POST');
+      expect(init.headers.get('Content-Type')).toBe(
+        'application/x-www-form-urlencoded',
+      );
+      expect(Object.fromEntries(new URLSearchParams(init.body))).toEqual({
+        comment: 'Très bien & drôle = 100% ?#',
+        nom_pret: 'Ami',
+        email_pret: 'a+b@example.com',
+      });
+    });
+
+    it('sends an emptied comment, so that the server clears it', async () => {
+      server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+      APIManager.updateAlbumInCollection(12, jest.fn(), {comment: ''});
+      await flush();
+      expect(lastRequest()[1].body).toBe('comment=');
+    });
+
+    it('stays a GET without free text', async () => {
+      server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+      APIManager.updateAlbumInCollection(12, jest.fn(), {flg_achat: 'O'});
+      await flush();
+      const [url, init] = lastRequest();
+      expect(url).toContain('&id_tome=12&flg_achat=O');
+      expect(init.method).toBe('GET');
+      expect(init.body).toBeUndefined();
+    });
+
+    it('keeps the other collection requests in GET', async () => {
+      server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+      APIManager.updateCollection('deleteAlbum', jest.fn(), {id_edition: 3});
+      await flush();
+      expect(lastRequest()[1].method).toBe('GET');
+    });
+  });
+
   it('reports HTTP errors instead of a JSON parse error', async () => {
     server.dataResponses = [jsonResponse(null, 401)];
     const callback = jest.fn();

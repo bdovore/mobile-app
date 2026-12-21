@@ -101,7 +101,8 @@ export const REQUEST_TIMEOUT = 45000;
 export const TIMEOUT_ERROR =
   'Le serveur ne répond pas. Vérifiez votre connexion et réessayez.';
 
-const fetchZIP = async (url, signal) => {
+// body: parameters sent in a form-urlencoded POST body instead of the URL
+const fetchZIP = async (url, signal, body = null) => {
   await AuthManager.initialize();
   if (global.forceOffline) {
     throw new Error('Mode hors ligne activé.');
@@ -110,6 +111,9 @@ const fetchZIP = async (url, signal) => {
   const headers = new Headers(GETHeaders);
   if (token) {
     headers.set('Authorization', 'Bearer ' + token);
+  }
+  if (body) {
+    headers.set('Content-Type', 'application/x-www-form-urlencoded');
   }
   const controller = new AbortController();
   let timedOut = false;
@@ -134,8 +138,9 @@ const fetchZIP = async (url, signal) => {
   let response;
   try {
     response = await fetch(url, {
-      method: 'GET',
+      method: body ? 'POST' : 'GET',
       headers,
+      ...(body ? {body: concatParamsToURL('', body).slice(1)} : {}),
       credentials: 'omit',
       signal: controller.signal,
     });
@@ -771,14 +776,22 @@ function onCollectionUpdated({timestamp, previous_timestamp: previous}) {
   }
 }
 
-export async function updateCollection(func, callback, params = {}) {
+// bodyParams: parameters sent in a POST body rather than in the URL, for the
+// free texts (comment, borrower) which may be long and should not end up in the
+// server logs. Only majcollection reads them there.
+export async function updateCollection(
+  func,
+  callback,
+  params = {},
+  bodyParams = null,
+) {
   checkForToken();
   const url = concatParamsToURL(
     bdovoreBaseURL + '/macollection/' + func + '?api_version=2',
     params,
   );
 
-  fetchZIP(url)
+  fetchZIP(url, undefined, bodyParams)
     .then(checkHTTPStatus)
     .then(resp => resp.json())
     .then(response => {
@@ -798,13 +811,25 @@ export async function updateCollection(func, callback, params = {}) {
     });
 }
 
+// Free texts of majcollection, sent in the POST body
+const MAJ_COLLECTION_BODY_PARAMS = ['comment', 'nom_pret', 'email_pret'];
+
 export async function updateAlbumInCollection(id_tome, callback, params = {}) {
-  updateCollection('majcollection', callback, {
-    ...{
-      id_tome,
-    },
-    ...params,
-  });
+  const urlParams = {id_tome};
+  const bodyParams = {};
+  for (const key in params) {
+    if (MAJ_COLLECTION_BODY_PARAMS.includes(key)) {
+      bodyParams[key] = params[key];
+    } else {
+      urlParams[key] = params[key];
+    }
+  }
+  updateCollection(
+    'majcollection',
+    callback,
+    urlParams,
+    Object.keys(bodyParams).length ? bodyParams : null,
+  );
 }
 
 export async function deleteAlbumInCollection(
