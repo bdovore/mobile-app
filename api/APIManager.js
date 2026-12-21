@@ -33,6 +33,7 @@ import * as Helpers from '../api/Helpers';
 import SettingsManager from './SettingsManager';
 import * as AuthManager from './AuthManager';
 import {bdovoreBaseURL} from './Config';
+import {acquireSlot, Priority} from './Network';
 
 const bdovoreUserAgent = 'bdovore ' + Platform.OS + ' v0.1';
 
@@ -107,12 +108,20 @@ export const NETWORK_ERROR =
 export const INVALID_RESPONSE_ERROR =
   'Réponse du serveur invalide. Réessayez plus tard.';
 
-// body: parameters sent in a form-urlencoded POST body instead of the URL
-const fetchZIP = async (url, signal, body = null) => {
+// body: parameters sent in a form-urlencoded POST body instead of the URL.
+// The request waits for its turn in the queue of the requests (see Network):
+// its timeout only starts then.
+const fetchZIP = async (
+  url,
+  signal,
+  body = null,
+  priority = Priority.interactive,
+) => {
   await AuthManager.initialize();
   if (global.forceOffline) {
     throw new Error('Mode hors ligne activé.');
   }
+  const release = await acquireSlot({priority, signal});
   const token = AuthManager.getToken();
   const headers = new Headers(GETHeaders);
   if (token) {
@@ -126,6 +135,8 @@ const fetchZIP = async (url, signal, body = null) => {
   const timeout = setTimeout(() => {
     timedOut = true;
     controller.abort();
+    // Even if the response is never read
+    release();
   }, REQUEST_TIMEOUT);
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort);
@@ -135,6 +146,7 @@ const fetchZIP = async (url, signal, body = null) => {
   const done = () => {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', abort);
+    release();
   };
   // Error of the request, with a readable message. A timeout is not
   // retried: the network already did not answer for REQUEST_TIMEOUT. A
@@ -400,7 +412,7 @@ export async function fetchJSON(
 
           const loadPage = (page, pageRetry = 3) => {
             const pageUrl = baseUrl + '&page=' + page + '&length=' + pageLength;
-            fetchZIP(pageUrl)
+            fetchZIP(pageUrl, undefined, null, Priority.background)
               .then(checkHTTPStatus)
               .then(response => response.json())
               .then(pageJson => {

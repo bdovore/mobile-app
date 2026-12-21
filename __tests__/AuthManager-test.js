@@ -22,6 +22,7 @@ jest.mock('react-native-keychain', () => ({
 const storage = require('@react-native-async-storage/async-storage');
 const keychain = require('react-native-keychain');
 let auth;
+let network;
 const user = {
   user_id: 7,
   public_id: 9414,
@@ -79,7 +80,27 @@ beforeEach(() => {
   }
   jest.isolateModules(() => {
     auth = require('../api/AuthManager');
+    network = require('../api/Network');
   });
+});
+
+it('attend son tour dans la file des requêtes', async () => {
+  const releases = [];
+  for (let i = 0; i < network.MaxConcurrentRequests; i++) {
+    releases.push(await network.acquireSlot());
+  }
+  global.fetch.mockResolvedValue(reply(result()));
+  const pending = auth.login('tom', 'secret');
+  await new Promise(resolve => setImmediate(resolve));
+  expect(global.fetch).not.toHaveBeenCalled();
+
+  releases[0]();
+  await pending;
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(network.getNetworkState().running).toBe(
+    network.MaxConcurrentRequests - 1,
+  );
+  releases.slice(1).forEach(release => release());
 });
 
 it('migre les secrets historiques sans effacer la collection', async () => {

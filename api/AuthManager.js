@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import {Platform} from 'react-native';
 import {bdovoreBaseURL} from './Config';
+import {acquireSlot} from './Network';
 
 const service = 'com.bdovore.account.v2';
 let session = null;
@@ -162,6 +163,8 @@ export async function request(
   if (authenticated && !isSessionToken(token)) {
     throw new AccountError('Veuillez vous connecter.', 'invalid_session', 401);
   }
+  // In the queue of the requests (see Network): the timeout starts once sent
+  const release = await acquireSlot();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   let response;
@@ -205,6 +208,7 @@ export async function request(
     );
   } finally {
     clearTimeout(timeout);
+    release();
   }
 }
 

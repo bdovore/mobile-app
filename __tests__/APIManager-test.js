@@ -45,10 +45,11 @@ const items = (page, n) =>
 beforeEach(() => {
   requests = [];
   global.fetch = jest.fn(
-    url =>
+    (url, options) =>
       new Promise((resolve, reject) => {
         requests.push({
           url,
+          signal: options?.signal,
           page: pageOf(url),
           resolve,
           reject,
@@ -64,6 +65,61 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+describe('queue of the requests', () => {
+  it('sends at most 4 requests at once, the timeout starting when sent', async () => {
+    jest.useFakeTimers();
+    const results = [];
+    for (let id = 1; id <= 6; id++) {
+      APIManager.fetchSerie(id, result => results.push(result));
+    }
+    await flush();
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+
+    // Just before the timeout of the first ones, they are answered
+    jest.advanceTimersByTime(APIManager.REQUEST_TIMEOUT - 1000);
+    for (let i = 0; i < 4; i++) {
+      respond(0, {data: [{ID_SERIE: i + 1}]});
+    }
+    await flush();
+    expect(global.fetch).toHaveBeenCalledTimes(6);
+
+    // The last ones have their own time
+    jest.advanceTimersByTime(2000);
+    await flush();
+    const last = requests.slice(4);
+    expect(last.every(r => !r.signal.aborted)).toBe(true);
+    last.forEach(() => respond(0, {data: []}));
+    await flush();
+    expect(results.length).toBe(6);
+    expect(results.every(r => r.error === '')).toBe(true);
+  });
+
+  it('fetches the next pages of a list after the other requests', async () => {
+    const results = [];
+    APIManager.fetchCollectionData('Useralbum', null, result =>
+      results.push(result),
+    );
+    await flush();
+    // 7 pages: 3 sent with the first one, the others wait
+    respond(1, {nbTotal: '7000', data: items(1, 1000)});
+    await flush();
+    expect(requests.filter(r => !r.settled).length).toBe(4);
+    // A screen asks for a serie: sent before the waiting pages
+    APIManager.fetchSerie(1, () => {});
+    respond(2, {data: items(2, 1000)});
+    await flush();
+    const sent = requests.map(r => (r.page ? r.page : 'série'));
+    expect(sent).toEqual([1, 2, 3, 4, 5, 'série']);
+    for (const page of [3, 4, 5, 6, 7]) {
+      await flush();
+      respond(page, {data: items(page, 1000)});
+    }
+    respond(0, {data: []});
+    await flush();
+    expect(results[results.length - 1].done).toBe(true);
+  });
 });
 
 describe('multipage fetch', () => {
