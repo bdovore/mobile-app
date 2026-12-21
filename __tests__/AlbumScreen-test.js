@@ -9,6 +9,7 @@ import renderer, {act} from 'react-test-renderer';
 import {Keyboard, Text, TextInput} from 'react-native';
 import AlbumScreen from '../screens/AlbumScreen';
 import CollectionManager from '../api/CollectionManager';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 jest.mock('react-native-keyboard-controller', () => ({
   KeyboardAwareScrollView: 'KeyboardAwareScrollView',
@@ -472,4 +473,45 @@ describe('saving feedback of the purchase date', () => {
     );
     expect(errors()).toEqual([]);
   });
+});
+
+describe('own rating', () => {
+  const pillTexts = () =>
+    tree.root
+      .findByProps({testID: 'user-rating-pill'})
+      .findAllByType(Text)
+      .filter(node => typeof node.props.children === 'string');
+  const colorOf = node =>
+    [node.props.style].flat().reduce((acc, s) => ({...acc, ...s}), {}).color;
+
+  it.each([true, false])(
+    'stays readable on the cover (dark mode: %s)',
+    dark => {
+      global.isDarkMode = dark;
+      CollectionManager.getUserRating.mockReturnValue({note: 5});
+      act(() =>
+        tree.update(
+          <AlbumScreen
+            route={{params: {item: album}}}
+            navigation={{push: jest.fn(), addListener: () => () => {}}}
+          />,
+        ),
+      );
+      const theme = getMenuTheme();
+      const [value, caption] = pillTexts();
+      expect(value.props.children).toBe('2.5');
+      // Neutral text instead of red on red
+      expect(colorOf(value)).toBe(theme.text);
+      expect(colorOf(caption)).toBe(theme.muted);
+      const pill = [
+        tree.root.findByProps({testID: 'user-rating-pill'}).props.style,
+      ]
+        .flat(2)
+        .reduce((acc, s) => ({...acc, ...s}), {});
+      expect(pill.backgroundColor).toBe(theme.chip);
+      expect(pill.borderColor).toBe(theme.accent);
+      CollectionManager.getUserRating.mockReturnValue(0);
+      global.isDarkMode = false;
+    },
+  );
 });

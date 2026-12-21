@@ -745,21 +745,29 @@ function AlbumScreen({route, navigation}) {
             {isAlbumInCollection && global.isConnected ? (
               <TouchableOpacity
                 onPress={() => setShowUserComment(true)}
+                testID="user-rating-pill"
                 style={[
                   styles.heroPill,
-                  {
-                    backgroundColor:
-                      getUserRating() != null ? theme.activeBg : theme.accent,
-                  },
+                  getUserRating() != null
+                    ? // Readable on any cover: the red star and border tell
+                      // it is the user's own rating, the text stays neutral
+                      [
+                        styles.userRatingPill,
+                        {
+                          backgroundColor: theme.chip,
+                          borderColor: theme.accent,
+                        },
+                      ]
+                    : {backgroundColor: theme.accent},
                 ]}>
                 {getUserRating() != null ? (
                   <>
                     <Icon name="star" size={16} color={theme.accent} />
-                    <Text style={[styles.heroPillValue, {color: theme.accent}]}>
+                    <Text style={[styles.heroPillValue, {color: theme.text}]}>
                       {(getUserRating() / 2).toFixed(1)}
                     </Text>
                     <Text
-                      style={[styles.heroPillCaption, {color: theme.accent}]}>
+                      style={[styles.heroPillCaption, {color: theme.muted}]}>
                       ma note
                     </Text>
                     <Icon
@@ -1192,6 +1200,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginTop: 10,
+  },
+  userRatingPill: {
+    borderWidth: 1,
   },
   heroPill: {
     flexDirection: 'row',
