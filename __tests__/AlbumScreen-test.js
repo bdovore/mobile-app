@@ -232,7 +232,7 @@ describe('text typed and not saved yet', () => {
 
 describe('saving feedback of the price', () => {
   const message = () =>
-    tree.root.findAllByProps({testID: 'price-message'})[0]?.props.children;
+    tree.root.findAllByProps({testID: 'save-error'})[0]?.props.children;
   const isShown = props => tree.root.findAllByProps(props).length > 0;
 
   it('shows a spinner while saving, then a check that disappears', () => {
@@ -240,12 +240,12 @@ describe('saving feedback of the price', () => {
     type('0,00', '12,5');
     expect(input('0,00').props.value).toBe('12,50');
     expect(input('0,00').props.editable).toBe(false);
-    expect(isShown({testID: 'price-saving'})).toBe(true);
+    expect(isShown({testID: 'save-saving'})).toBe(true);
 
     const callback = CollectionManager.setAlbumPrice.mock.calls[0][2];
     saved.cote = '12.50';
     act(() => callback({error: ''}));
-    expect(isShown({testID: 'price-saving'})).toBe(false);
+    expect(isShown({testID: 'save-saving'})).toBe(false);
     expect(isShown({name: 'check-circle'})).toBe(true);
     expect(input('0,00').props.editable).toBe(true);
 
@@ -293,6 +293,107 @@ describe('saving feedback of the price', () => {
     saved.cote = '12.50';
     act(() => input('0,00').props.onEndEditing());
     expect(CollectionManager.setAlbumPrice).toHaveBeenCalledTimes(1);
-    expect(isShown({testID: 'price-saving'})).toBe(true);
+    expect(isShown({testID: 'save-saving'})).toBe(true);
+  });
+});
+
+describe('saving feedback of the memo and the borrower', () => {
+  const MEMO = 'Entrez vos remarques ici';
+  const errors = () =>
+    tree.root
+      .findAllByProps({testID: 'save-error'})
+      .filter(node => typeof node.type === 'function')
+      .map(node => node.props.children);
+  const statusOf = placeholder =>
+    tree.root
+      .findAllByProps({testID: 'attribute-input'})
+      .find(
+        box =>
+          box.findAllByType(TextInput)[0].props.placeholder === placeholder,
+      )
+      .findAllByProps({testID: 'save-saving'}).length > 0
+      ? 'saving'
+      : null;
+  const showMemo = () =>
+    act(() =>
+      tree.root
+        .findAllByType(Text)
+        .find(text => text.props.children === 'Ajouter un mémo privé')
+        .props.onPress(),
+    );
+  const checks = () => tree.root.findAllByProps({name: 'check-circle'}).length;
+
+  it('keeps the memo visible while saving, then shows a check', () => {
+    jest.useFakeTimers();
+    showMemo();
+    type(MEMO, 'Très bon état');
+    expect(input(MEMO).props.value).toBe('Très bon état');
+    expect(statusOf(MEMO)).toBe('saving');
+
+    const callback = CollectionManager.setAlbumComment.mock.calls[0][2];
+    saved.comment = 'Très bon état';
+    act(() => callback({error: ''}));
+    expect(statusOf(MEMO)).toBeNull();
+    expect(checks()).toBe(1);
+    act(() => jest.advanceTimersByTime(2000));
+    expect(checks()).toBe(0);
+    jest.useRealTimers();
+  });
+
+  it('tells when the memo could not be saved, and keeps it', () => {
+    showMemo();
+    type(MEMO, 'Très bon état');
+    const callback = CollectionManager.setAlbumComment.mock.calls[0][2];
+    act(() => callback({error: 'Erreur de connexion au serveur.'}));
+    expect(input(MEMO).props.value).toBe('Très bon état');
+    expect(errors()).toEqual([
+      'Mémo non enregistré : il sera renvoyé à la prochaine modification',
+    ]);
+
+    // Sent again at the next end of editing: the message disappears once saved
+    act(() => input(MEMO).props.onEndEditing());
+    expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(2);
+    act(() => CollectionManager.setAlbumComment.mock.calls[1][2]({error: ''}));
+    expect(errors()).toEqual([]);
+  });
+
+  it('keeps the memo typed offline, even on refresh, and tells it', () => {
+    global.isConnected = false;
+    showMemo();
+    type(MEMO, 'Très bon état');
+    expect(CollectionManager.setAlbumComment).not.toHaveBeenCalled();
+    expect(errors()).toEqual([
+      'Mémo non enregistré : il sera renvoyé à la prochaine modification',
+    ]);
+    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    expect(input(MEMO).props.value).toBe('Très bon état');
+  });
+
+  it('shows a check once the borrower is saved', () => {
+    type('Nom', 'Jacques');
+    expect(statusOf('Nom')).toBe('saving');
+    saved.NOM_PRET = 'Jacques';
+    act(() => CollectionManager.setAlbumBorrower.mock.calls[0][2]({error: ''}));
+    expect(checks()).toBe(1);
+    expect(errors()).toEqual([]);
+  });
+
+  it('tells when the borrower could not be saved', () => {
+    type('Email / Tel', 'paul@example.com');
+    act(() =>
+      CollectionManager.setAlbumBorrowerEmail.mock.calls[0][2]({
+        error: 'Erreur de connexion au serveur.',
+      }),
+    );
+    expect(input('Email / Tel').props.value).toBe('');
+    expect(errors()).toEqual(["L'emprunteur n'a pas pu être enregistré"]);
+  });
+
+  it('tells when the price could not be saved offline', () => {
+    global.isConnected = false;
+    type('0,00', '12,50');
+    expect(CollectionManager.setAlbumPrice).not.toHaveBeenCalled();
+    expect(input('0,00').props.value).toBe('');
+    expect(errors()).toEqual(["Le prix n'a pas pu être enregistré"]);
   });
 });

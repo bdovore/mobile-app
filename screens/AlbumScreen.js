@@ -65,6 +65,7 @@ import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {useProcessingFlags} from '../hooks/useProcessingFlags';
+import {useSaveStatus} from '../hooks/useSaveStatus';
 import CollectionManager from '../api/CollectionManager';
 import SettingsManager from '../api/SettingsManager';
 import CommentsPanel from '../panels/CommentsPanel';
@@ -75,6 +76,12 @@ const AUTHOR_ROLE_ICONS = {
   scenario: 'notebook-edit-outline',
   dessin: 'draw',
   couleurs: 'palette-outline',
+};
+
+// Messages under the attributes of the album in the collection not saved
+const SaveErrorMessages = {
+  borrower: "L'emprunteur n'a pas pu être enregistré",
+  comment: 'Mémo non enregistré : il sera renvoyé à la prochaine modification',
 };
 
 // Tile of the "Infos Album" section: icon, value in bold and caption below
@@ -125,9 +132,8 @@ function AlbumScreen({route, navigation}) {
   const [showMore, setShowMore] = useState(false);
   const [isBorrowed, setIsBorrowed] = useState(false);
   const [showBorrowerInfos, setShowBorrowerInfos] = useState(false);
-  // Enregistrement du prix : 'saving', 'saved', 'invalid', 'error' ou null
-  const [priceStatus, setPriceStatus] = useState(null);
-  const priceStatusTimer = useRef(null);
+  // Saving state of the attributes typed (borrower, email, price, memo)
+  const [saveStatus, setSaveStatus] = useSaveStatus();
   // Fields being saved on the server (a spinner is shown next to them)
   const [isSavingBit, setSavingBit] = useProcessingFlags();
   // Text fields typed in and not saved yet: a refresh (e.g. after a marker
@@ -272,14 +278,15 @@ function AlbumScreen({route, navigation}) {
       const prevBorrower = colAlb.NOM_PRET;
       if (!Helpers.checkConnection()) {
         setBorrower(prevBorrower);
+        setSaveStatus('borrower', 'error');
         return;
       }
-      setSavingBit('borrower', true);
+      setSaveStatus('borrower', 'saving');
       CollectionManager.setAlbumBorrower(album, borrower, result => {
-        setSavingBit('borrower', false);
         if (result.error) {
           setBorrower(prevBorrower);
         }
+        setSaveStatus('borrower', result.error ? 'error' : 'saved');
       });
     }
   };
@@ -291,14 +298,15 @@ function AlbumScreen({route, navigation}) {
       const prevEmail = colAlb.EMAIL_PRET;
       if (!Helpers.checkConnection()) {
         setBorrowerEmail(prevEmail);
+        setSaveStatus('borrowerEmail', 'error');
         return;
       }
-      setSavingBit('borrowerEmail', true);
+      setSaveStatus('borrowerEmail', 'saving');
       CollectionManager.setAlbumBorrowerEmail(album, borrowerEmail, result => {
-        setSavingBit('borrowerEmail', false);
         if (result.error) {
           setBorrowerEmail(prevEmail);
         }
+        setSaveStatus('borrowerEmail', result.error ? 'error' : 'saved');
       });
     }
   };
@@ -310,14 +318,17 @@ function AlbumScreen({route, navigation}) {
     // at the next end of editing
     if (comment != colAlb.comment) {
       if (!Helpers.checkConnection()) {
+        // Kept, and not replaced by a refresh meanwhile
+        onEdited('comment');
+        setSaveStatus('comment', 'error');
         return;
       }
-      setSavingBit('comment', true);
+      setSaveStatus('comment', 'saving');
       CollectionManager.setAlbumComment(album, comment, result => {
-        setSavingBit('comment', false);
         if (result.error) {
           onEdited('comment');
         }
+        setSaveStatus('comment', result.error ? 'error' : 'saved');
       });
     }
   };
@@ -360,17 +371,6 @@ function AlbumScreen({route, navigation}) {
     });
   };
 
-  // Shows the result of the price saving; the "saved" check disappears after a while
-  const showPriceStatus = status => {
-    clearTimeout(priceStatusTimer.current);
-    setPriceStatus(status);
-    if (status === 'saved') {
-      priceStatusTimer.current = setTimeout(() => setPriceStatus(null), 2000);
-    }
-  };
-
-  useEffect(() => () => clearTimeout(priceStatusTimer.current), []);
-
   const onSavePrice = () => {
     editedFields.current.delete('price');
     const colAlb = CollectionManager.getAlbumInCollection(album) ?? album;
@@ -380,23 +380,23 @@ function AlbumScreen({route, navigation}) {
     if (newPrice == null) {
       // Keeps the text typed to let the user fix it (a refresh does not replace it)
       editedFields.current.add('price');
-      showPriceStatus('invalid');
+      setSaveStatus('price', 'invalid');
       return;
     }
     setPrice(Helpers.priceToString(newPrice));
     if (newPrice != prevPrice) {
       if (!Helpers.checkConnection()) {
         setPrice(Helpers.priceToString(colAlb.cote));
-        showPriceStatus(null);
+        setSaveStatus('price', 'error');
         return;
       }
-      showPriceStatus('saving');
+      setSaveStatus('price', 'saving');
       CollectionManager.setAlbumPrice(album, newPrice, result => {
         if (result.error) {
           setPrice(Helpers.priceToString(colAlb.cote));
-          showPriceStatus('error');
+          setSaveStatus('price', 'error');
         } else {
-          showPriceStatus('saved');
+          setSaveStatus('price', 'saved');
         }
       });
     }
@@ -417,6 +417,17 @@ function AlbumScreen({route, navigation}) {
     });
     return rate > 0 ? rate : null;
   };
+
+  // Message under a field which could not be saved
+  const renderSaveError = message =>
+    message ? (
+      <Text
+        testID="save-error"
+        accessibilityLiveRegion="polite"
+        style={[styles.saveError, {color: theme.accent}]}>
+        {message}
+      </Text>
+    ) : null;
 
   const renderBitLoadingIndicator = () => (
     <ActivityIndicator
@@ -813,53 +824,47 @@ function AlbumScreen({route, navigation}) {
           (borrower || borrowerEmail || showBorrowerInfos) ? (
             <View style={styles.attributeRow}>
               <Text style={CommonStyles.defaultText}>Emprunteur :</Text>
-              {isSavingBit('borrower') ? (
-                renderBitLoadingIndicator({})
-              ) : (
-                <AttributeInput
-                  multiline={false}
-                  placeholder="Nom"
-                  numberOfLines={1}
-                  editable
-                  autoComplete="name"
-                  textContentType="none"
-                  autoCapitalize="sentences"
-                  style={styles.attributeInput}
-                  onChangeText={name => {
-                    onEdited('borrower');
-                    setBorrower(name);
-                    setShowBorrowerInfos(true);
-                  }}
-                  onEndEditing={onSaveBorrower}
-                  onSubmitEditing={onSaveBorrower}
-                  value={borrower}
-                  autoFocus={false}
-                />
-              )}
-              {isSavingBit('borrowerEmail') ? (
-                renderBitLoadingIndicator({})
-              ) : (
-                <AttributeInput
-                  multiline={false}
-                  placeholder="Email / Tel"
-                  numberOfLines={1}
-                  editable
-                  autoComplete="email"
-                  keyboardType="email-address"
-                  textContentType="emailAddress"
-                  autoCapitalize="none"
-                  style={styles.attributeInput}
-                  onChangeText={email => {
-                    onEdited('borrowerEmail');
-                    setBorrowerEmail(email);
-                    setShowBorrowerInfos(true);
-                  }}
-                  onEndEditing={onSaveBorrowerEmail}
-                  onSubmitEditing={onSaveBorrowerEmail}
-                  value={borrowerEmail}
-                  autoFocus={false}
-                />
-              )}
+              <AttributeInput
+                multiline={false}
+                status={saveStatus('borrower')}
+                placeholder="Nom"
+                numberOfLines={1}
+                editable
+                autoComplete="name"
+                textContentType="none"
+                autoCapitalize="sentences"
+                style={styles.attributeInput}
+                onChangeText={name => {
+                  onEdited('borrower');
+                  setBorrower(name);
+                  setShowBorrowerInfos(true);
+                }}
+                onEndEditing={onSaveBorrower}
+                onSubmitEditing={onSaveBorrower}
+                value={borrower}
+                autoFocus={false}
+              />
+              <AttributeInput
+                multiline={false}
+                status={saveStatus('borrowerEmail')}
+                placeholder="Email / Tel"
+                numberOfLines={1}
+                editable
+                autoComplete="email"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                autoCapitalize="none"
+                style={styles.attributeInput}
+                onChangeText={email => {
+                  onEdited('borrowerEmail');
+                  setBorrowerEmail(email);
+                  setShowBorrowerInfos(true);
+                }}
+                onEndEditing={onSaveBorrowerEmail}
+                onSubmitEditing={onSaveBorrowerEmail}
+                value={borrowerEmail}
+                autoFocus={false}
+              />
             </View>
           ) : null}
           {showMore &&
@@ -873,6 +878,14 @@ function AlbumScreen({route, navigation}) {
               Ajouter les infos emprunteur
             </Text>
           ) : null}
+          {showMore && isBorrowed
+            ? renderSaveError(
+                saveStatus('borrower') === 'error' ||
+                  saveStatus('borrowerEmail') === 'error'
+                  ? SaveErrorMessages.borrower
+                  : null,
+              )
+            : null}
           {showMore ? (
             <View
               style={{
@@ -923,53 +936,48 @@ function AlbumScreen({route, navigation}) {
               </Text>
               <PriceField
                 value={price}
-                status={priceStatus}
+                status={saveStatus('price')}
                 onChangeText={text => {
                   onEdited('price');
                   setPrice(text);
-                  if (priceStatus === 'invalid' || priceStatus === 'error') {
-                    showPriceStatus(null);
+                  if (
+                    saveStatus('price') === 'invalid' ||
+                    saveStatus('price') === 'error'
+                  ) {
+                    setSaveStatus('price', null);
                   }
                 }}
                 onSave={onSavePrice}
               />
             </View>
           ) : null}
-          {showMore && PriceFieldMessages[priceStatus] ? (
-            <Text
-              testID="price-message"
-              accessibilityLiveRegion="polite"
-              style={[styles.priceMessage, {color: theme.accent}]}>
-              {PriceFieldMessages[priceStatus]}
-            </Text>
-          ) : null}
+          {showMore
+            ? renderSaveError(PriceFieldMessages[saveStatus('price')])
+            : null}
           {showMore && (comment || showComment) ? (
             <View style={[styles.attributeRow, styles.memoRow]}>
               <Text style={[CommonStyles.defaultText, styles.memoLabel]}>
                 Mémo :
               </Text>
-              {isSavingBit('comment') ? (
-                renderBitLoadingIndicator({})
-              ) : (
-                <AttributeInput
-                  multiline={true}
-                  placeholder="Entrez vos remarques ici"
-                  editable
-                  textContentType="none"
-                  autoCapitalize="sentences"
-                  style={styles.attributeInput}
-                  onChangeText={text => {
-                    onEdited('comment');
-                    setComment(text ?? '');
-                    setShowComment(true);
-                  }}
-                  onEndEditing={onSaveComment}
-                  returnKeyType="done"
-                  //onSubmitEditing={onSaveComment}
-                  value={comment}
-                  autoFocus={false}
-                />
-              )}
+              <AttributeInput
+                multiline={true}
+                status={saveStatus('comment')}
+                placeholder="Entrez vos remarques ici"
+                editable
+                textContentType="none"
+                autoCapitalize="sentences"
+                style={styles.attributeInput}
+                onChangeText={text => {
+                  onEdited('comment');
+                  setComment(text ?? '');
+                  setShowComment(true);
+                }}
+                onEndEditing={onSaveComment}
+                returnKeyType="done"
+                //onSubmitEditing={onSaveComment}
+                value={comment}
+                autoFocus={false}
+              />
             </View>
           ) : null}
           {showMore && !comment && !showComment ? (
@@ -982,6 +990,9 @@ function AlbumScreen({route, navigation}) {
               Ajouter un mémo privé
             </Text>
           ) : null}
+          {showMore && saveStatus('comment') === 'error'
+            ? renderSaveError(SaveErrorMessages.comment)
+            : null}
         </CollapsableSection>
 
         <CollapsableSection
@@ -1257,7 +1268,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 8,
   },
-  priceMessage: {
+  saveError: {
     fontSize: 12,
     marginTop: 4,
     textAlign: 'center',

@@ -27,54 +27,90 @@
  */
 
 import React, {useState} from 'react';
-import {StyleSheet, TextInput} from 'react-native';
+import {StyleSheet, TextInput, View} from 'react-native';
 
+import {SaveStatusIcon} from './SaveStatusIcon';
 import {getMenuTheme} from '../styles/MenuTheme';
 
 // Champ de saisie des infos de l'exemplaire (emprunteur, mémo...) : couleurs du
-// thème clair/sombre et bordure pendant la saisie, comme le champ du prix/cote.
-export function AttributeInput({style, multiline, onFocus, onBlur, ...props}) {
+// thème clair/sombre, bordure pendant la saisie et état de l'enregistrement
+// (voir useSaveStatus), comme le champ du prix/cote. Le texte reste visible
+// pendant l'envoi.
+export function AttributeInput({
+  style,
+  multiline,
+  status,
+  onFocus,
+  onBlur,
+  ...props
+}) {
   const theme = getMenuTheme();
   const [focused, setFocused] = useState(false);
+  const failed = status === 'invalid' || status === 'error';
+  const borderColor = failed
+    ? theme.accent
+    : focused
+    ? theme.muted
+    : 'transparent';
   return (
-    <TextInput
-      {...props}
-      multiline={multiline}
-      placeholderTextColor={theme.muted}
-      onFocus={event => {
-        setFocused(true);
-        onFocus?.(event);
-      }}
-      onBlur={event => {
-        setFocused(false);
-        onBlur?.(event);
-      }}
+    <View
+      testID="attribute-input"
       style={[
-        styles.input,
-        multiline ? styles.multiline : null,
-        {
-          backgroundColor: theme.chip,
-          borderColor: focused ? theme.muted : 'transparent',
-          color: theme.text,
-        },
+        styles.box,
+        multiline ? styles.multilineBox : null,
+        {backgroundColor: theme.chip, borderColor},
         style,
-      ]}
-    />
+      ]}>
+      <TextInput
+        {...props}
+        multiline={multiline}
+        placeholderTextColor={theme.muted}
+        onFocus={event => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={event => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
+        style={[
+          styles.input,
+          multiline ? styles.multilineInput : null,
+          {color: theme.text},
+        ]}
+      />
+      <SaveStatusIcon
+        status={status}
+        style={multiline ? styles.multilineStatus : null}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
+  box: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 8,
     borderWidth: 1,
-    fontSize: 15,
     minHeight: 36,
+  },
+  multilineBox: {
+    alignItems: 'flex-start',
+    minHeight: 60,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
     paddingHorizontal: 10,
     paddingVertical: 6,
     textAlignVertical: 'center',
   },
-  multiline: {
-    minHeight: 60,
+  multilineInput: {
+    minHeight: 58,
     textAlignVertical: 'top',
+  },
+  multilineStatus: {
+    marginTop: 8,
   },
 });

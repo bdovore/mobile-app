@@ -55,7 +55,7 @@ it('bloque la saisie pendant l’enregistrement', () => {
   const tree = render({status: 'saving'});
   expect(tree.root.findByType(TextInput).props.editable).toBe(false);
   expect(
-    tree.root.findAllByProps({testID: 'price-saving'}).length,
+    tree.root.findAllByProps({testID: 'save-saving'}).length,
   ).toBeGreaterThan(0);
 });
 

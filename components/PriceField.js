@@ -27,15 +27,9 @@
  */
 
 import React, {useState} from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import {StyleSheet, Text, TextInput, View} from 'react-native';
 
-import {Icon} from './Icon';
+import {SaveStatusIcon} from './SaveStatusIcon';
 import {getMenuTheme} from '../styles/MenuTheme';
 
 // Messages à afficher sous le champ selon l'état de l'enregistrement
@@ -82,19 +76,7 @@ export function PriceField({value, status, onChangeText, onSave}) {
         autoFocus={false}
       />
       <Text style={[styles.suffix, {color: theme.muted}]}>€</Text>
-      <View style={styles.status}>
-        {status === 'saving' ? (
-          <ActivityIndicator
-            testID="price-saving"
-            size="small"
-            color={theme.accent}
-          />
-        ) : status === 'saved' ? (
-          <Icon name="check-circle" size={18} color={theme.success} />
-        ) : failed ? (
-          <Icon name="alert-circle" size={18} color={theme.accent} />
-        ) : null}
-      </View>
+      <SaveStatusIcon status={status} reserveSpace />
     </View>
   );
 }
@@ -119,9 +101,5 @@ const styles = StyleSheet.create({
   suffix: {
     fontSize: 15,
     marginLeft: 4,
-  },
-  status: {
-    width: 28,
-    alignItems: 'center',
   },
 });
