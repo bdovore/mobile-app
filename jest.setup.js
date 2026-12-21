@@ -19,6 +19,11 @@ jest.mock('react-native-keyboard-controller', () =>
   require('react-native-keyboard-controller/jest'),
 );
 
+jest.mock('react-native-in-app-review', () => ({
+  isAvailable: jest.fn(() => true),
+  RequestInAppReview: jest.fn(() => Promise.resolve(true)),
+}));
+
 jest.mock('react-native-haptic-feedback', () => ({trigger: jest.fn()}));
 
 jest.mock('react-native-inappbrowser-reborn', () => ({

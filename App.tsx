@@ -28,7 +28,7 @@
 
 import 'react-native-gesture-handler';
 
-import React from 'react';
+import React, {useEffect} from 'react';
 import {useColorScheme} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
@@ -38,12 +38,17 @@ import {DefaultTheme, DarkTheme} from '@react-navigation/native';
 import {rebuildSheet} from './styles/CommonStyles';
 import MainTab from './routes/MainTab';
 import {ErrorBoundary} from './components/ErrorBoundary';
+import * as ReviewManager from './api/ReviewManager';
 
 declare global {
   var isDarkMode: boolean;
 }
 
 const App = () => {
+  useEffect(() => {
+    ReviewManager.recordLaunch();
+  }, []);
+
   // Note: the splash screen is hidden by MainTab, once the session is loaded
 
   global.isDarkMode = useColorScheme() === 'dark';
