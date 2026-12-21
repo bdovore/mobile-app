@@ -69,6 +69,7 @@ jest.mock('../api/Helpers', () => ({
     global[name] = value;
   },
   lowerCaseNoAccentuatedChars: text => text.toLowerCase(),
+  titleSortKey: title => title,
   sliceSortByDate: jest.fn(items => [...items].reverse()),
   sliceSortByUserRating: jest.fn(items => [...items]),
   sliceSortAlbumsByTitle: jest.fn(items => [...(items ?? [])]),

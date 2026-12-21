@@ -201,11 +201,17 @@ export function sliceSortAlbumsBySerie(data, reversed = false) {
     .map(album => ({
       album,
       serie: album.NOM_SERIE,
+      serieKey: titleSortKey(album.NOM_SERIE),
       volume: volume(album),
       title: album.TITRE_TOME,
     }));
   entries.sort((entry1, entry2) => {
-    const order = compareNames(entry1.serie, entry2.serie);
+    const order = compareTitleKeys(
+      entry1.serieKey,
+      entry2.serieKey,
+      entry1.serie,
+      entry2.serie,
+    );
     if (order !== 0) {
       return reversed ? -order : order;
     }
@@ -223,17 +229,22 @@ export function sliceSortAlbumsByTitle(data, reversed = false) {
   const valid = Array.from(data ?? []).filter(isValid);
   const bySerie = sliceSortAlbumsBySerie(valid);
   const rank = new Map(bySerie.map((album, index) => [album, index]));
-  const entries = bySerie.map(album => ({
-    album,
-    title: (album.TITRE_TOME ?? '').trim(),
-  }));
+  const entries = bySerie.map(album => {
+    const title = (album.TITRE_TOME ?? '').trim();
+    return {album, title, key: titleSortKey(title)};
+  });
   entries.sort((entry1, entry2) => {
     if (!entry1.title || !entry2.title) {
       if (entry1.title || entry2.title) {
         return entry1.title ? -1 : 1;
       }
     } else {
-      const order = compareNames(entry1.title, entry2.title);
+      const order = compareTitleKeys(
+        entry1.key,
+        entry2.key,
+        entry1.title,
+        entry2.title,
+      );
       if (order !== 0) {
         return reversed ? -order : order;
       }
@@ -327,6 +338,37 @@ export function compareNames(name1, name2) {
           };
   }
   return nameCollator.compare(name1 ?? '', name2 ?? '');
+}
+
+// Leading signs ignored by the sort ('(As) comics', '« Les… »'…)
+const LEADING_SIGNS = /^[\s"'«»“”‘’„(\[{¿¡.,;:…–—-]+/;
+// Leading articles ignored by the sort, as on the website (see
+// sql_nom_sans_article): 'Les Tuniques bleues' is sorted at T, 'L'Incal' at I
+const LEADING_ARTICLE =
+  /^(?:(?:le|la|les|un|une|des|du|au|aux|the)\s+|[ld]['’]\s*)/i;
+
+// Sort key of a title or of a name of serie: without its leading signs and
+// article (when something remains)
+export function titleSortKey(title) {
+  const text = String(title ?? '').trim();
+  const withoutSigns = text.replace(LEADING_SIGNS, '') || text;
+  return withoutSigns.replace(LEADING_ARTICLE, '') || withoutSigns;
+}
+
+// Compares two sort keys of titles (see titleSortKey), then the full titles
+// for the same keys ('Le pirate' and 'Pirate' always in the same order)
+export function compareTitleKeys(key1, key2, title1, title2) {
+  return compareNames(key1, key2) || compareNames(title1, title2);
+}
+
+// Compares titles regardless of their leading article (see titleSortKey)
+export function compareTitles(title1, title2) {
+  return compareTitleKeys(
+    titleSortKey(title1),
+    titleSortKey(title2),
+    title1,
+    title2,
+  );
 }
 
 // Sort criteria of the series of the collection: album field of the criterion
@@ -438,19 +480,27 @@ export function sliceSortSeries(
   values = null,
   reversed = false,
 ) {
-  const items = Array.from(series ?? []).filter(isValid);
   const criterion = SerieSortCriteria[parseInt(mode, 10)] ?? null;
   const direction = reversed ? -1 : 1;
-  const byTitle = (serie1, serie2) =>
-    compareNames(serie1.NOM_SERIE, serie2.NOM_SERIE);
+  // Read the names and values once, not at each comparison
+  const entries = Array.from(series ?? [])
+    .filter(isValid)
+    .map(serie => ({
+      serie,
+      name: serie.NOM_SERIE,
+      key: titleSortKey(serie.NOM_SERIE),
+      value:
+        criterion && values
+          ? values.get(parseInt(serie.ID_SERIE, 10))
+          : undefined,
+    }));
+  const byTitle = (entry1, entry2) =>
+    compareTitleKeys(entry1.key, entry2.key, entry1.name, entry2.name);
   if (!criterion || !values) {
-    return items.sort((serie1, serie2) => direction * byTitle(serie1, serie2));
+    return entries
+      .sort((entry1, entry2) => direction * byTitle(entry1, entry2))
+      .map(entry => entry.serie);
   }
-  // Read the values once, not at each comparison
-  const entries = items.map(serie => ({
-    serie,
-    value: values.get(parseInt(serie.ID_SERIE, 10)),
-  }));
   entries.sort((entry1, entry2) => {
     const valid1 = entry1.value !== undefined;
     const valid2 = entry2.value !== undefined;
@@ -467,7 +517,7 @@ export function sliceSortSeries(
         return direction * order;
       }
     }
-    return byTitle(entry1.serie, entry2.serie);
+    return byTitle(entry1, entry2);
   });
   return entries.map(entry => entry.serie);
 }

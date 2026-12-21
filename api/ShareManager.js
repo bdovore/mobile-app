@@ -95,8 +95,7 @@ const tomeNumber = album => {
   return Number.isNaN(num) ? Number.MAX_SAFE_INTEGER : num;
 };
 
-const compareText = (a, b) =>
-  (a ?? '').localeCompare(b ?? '', 'fr', {sensitivity: 'base'});
+const compareText = (a, b) => Helpers.compareNames(a, b);
 
 // One line of an album of the shared wishlist: title, publisher and ISBN
 const wishlistLine = (album, withTome) => {
@@ -127,7 +126,7 @@ export function formatWishlistText(albums, genre = null) {
       ' : ' +
       Helpers.pluralWord(albums.length, 'album'),
   ];
-  [...series.keys()].sort(compareText).forEach(name => {
+  [...series.keys()].sort(Helpers.compareTitles).forEach(name => {
     const serieAlbums = series
       .get(name)
       .sort(
