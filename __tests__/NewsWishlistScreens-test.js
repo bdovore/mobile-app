@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {FlatList, RefreshControl, Text} from 'react-native';
+import {FlatList, RefreshControl, Share, Text} from 'react-native';
 import NewsScreen from '../screens/NewsScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {IconButton} from '../components/IconButton';
@@ -397,6 +397,57 @@ describe('Wishlist', () => {
     act(() => onFocus());
 
     expect(displayed()).toEqual([3, 2, 1]);
+  });
+
+  describe('share', () => {
+    const shareSheet = () =>
+      tree.root.find(
+        node =>
+          node.props.title === 'Partager ma wishlist' && node.props.onSelect,
+      );
+    // The share button set in the header by the screen
+    const pressShare = () => {
+      const options = navigation.setOptions.mock.calls.at(-1)[0];
+      act(() => options.headerRight().props.onPress());
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(Share, 'share').mockResolvedValue({});
+    });
+
+    afterEach(() => {
+      delete global.openCollection;
+      Share.share.mockRestore();
+      jest.useRealTimers();
+    });
+
+    it('sends the list of the albums shown', () => {
+      CollectionManager.getWishes.mockReturnValue(wishes);
+      renderWishlist();
+      expect(shareSheet().props.isVisible).toBe(false);
+      pressShare();
+      expect(shareSheet().props.isVisible).toBe(true);
+
+      act(() => shareSheet().props.onSelect('list'));
+      expect(shareSheet().props.isVisible).toBe(false);
+      act(() => jest.runAllTimers());
+      const {message} = Share.share.mock.calls[0][0];
+      expect(message).toMatch(/^Ma wishlist BDovore : 3 albums/);
+      expect(message).toContain('Série 2\n• Album 2');
+    });
+
+    it('shares the link of the public page', () => {
+      global.openCollection = true;
+      CollectionManager.getWishes.mockReturnValue(wishes);
+      renderWishlist();
+      pressShare();
+      act(() => shareSheet().props.onSelect('link'));
+      act(() => jest.runAllTimers());
+      expect(Share.share.mock.calls[0][0].message).toContain(
+        '/guest/wishlist?user=',
+      );
+    });
   });
 });
 
