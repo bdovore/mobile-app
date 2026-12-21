@@ -28,11 +28,9 @@
 
 import React, {useEffect, useState} from 'react';
 import {
-  Alert,
   AppState,
   Platform,
   Pressable,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -51,6 +49,11 @@ import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import SettingsManager from '../api/SettingsManager';
 import * as Helpers from '../api/Helpers';
+import {
+  ShareIconName,
+  onShareCollectionPress,
+  shareUrl,
+} from '../api/ShareManager';
 import AlbumScreenBase from '../screens/AlbumScreen';
 import AuteurScreenBase from '../screens/AuteurScreen';
 import BarcodeScannerBase from '../screens/BarcodeScanner';
@@ -106,64 +109,6 @@ const SearchStack = createStackNavigator();
 const StatsStack = createStackNavigator();
 const DashboardStack = createStackNavigator();
 const CommentsStack = createStackNavigator();
-
-const ShareIconName =
-  Platform.OS === 'ios'
-    ? 'Ionicons/share-outline'
-    : 'Ionicons/share-social-outline';
-
-const shareUrl = url => {
-  Share.share({
-    message: url,
-    url: url,
-  });
-};
-
-// Share the public page of the collection or of the wishlist: it can only be
-// seen by others once the collection is open (Compte > Mon profil)
-const sharePublicPage = (path, title, closedMessage) => {
-  const share = () =>
-    shareUrl(
-      APIManager.bdovoreBaseURL + path + '?user=' + Helpers.getLoggedUserid(),
-    );
-
-  if (global.openCollection) {
-    share();
-  } else {
-    Alert.alert(
-      title,
-      closedMessage,
-      [
-        {
-          text: 'Oui',
-          onPress: share,
-        },
-        {
-          text: 'Annuler',
-          onPress: () => {},
-          style: 'cancel',
-        },
-      ],
-      {cancelable: true},
-    );
-  }
-};
-
-const onShareCollectionPress = () =>
-  sharePublicPage(
-    '/guest',
-    'Partager ma collection',
-    "Le lien partagé ne fonctionnera qu'après avoir autorisé la consultation de " +
-      "votre collection par d'autres utilisateurs dans Compte > Mon profil.",
-  );
-
-const onShareWishlistPress = () =>
-  sharePublicPage(
-    '/guest/wishlist',
-    'Partager ma wishlist',
-    'Le lien partagé ne fonctionnera que si vous avez autorisé la consultation de ' +
-      "votre collection par d'autres utilisateurs dans Compte > Mon profil.",
-  );
 
 // Buttons on the right of a header
 const HeaderButtons = ({children}) => (
@@ -394,17 +339,9 @@ function WishlistScreens({navigation}) {
         component={WishlistScreen}
         options={({route}) => {
           route.params = {collectionGenre: collectionGenre};
+          // The share button is set by the screen: it shares the albums shown
           return {
             headerTitle: genreTitle(route, navigation),
-            headerRight: () => (
-              <HeaderButtons>
-                <HeaderButton
-                  icon={ShareIconName}
-                  onPress={onShareWishlistPress}
-                  accessibilityLabel="Partager"
-                />
-              </HeaderButtons>
-            ),
           };
         }}
       />

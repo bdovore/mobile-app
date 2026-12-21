@@ -36,7 +36,8 @@ import {
 } from '../components/GridLayout';
 import {AlbumItem} from '../components/AlbumItem';
 import {PresentationToggle} from '../components/PresentationToggle';
-import {IconButton} from '../components/IconButton';
+import {HeaderButton, IconButton} from '../components/IconButton';
+import {OptionSheet} from '../components/MenuSheet';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
@@ -54,6 +55,29 @@ import {
 } from '../api/AlbumSort';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+import {
+  ShareIconName,
+  onShareWishlistPress,
+  shareWishlistText,
+} from '../api/ShareManager';
+
+const headerButtonStyle = {marginRight: 12};
+
+// What can be shared from the wishlist
+const shareOptions = [
+  {
+    key: 'list',
+    label: 'Envoyer la liste des albums',
+    subtitle: 'Titres, éditeurs et ISBN des albums affichés, par message',
+    icon: 'format-list-bulleted',
+  },
+  {
+    key: 'link',
+    label: 'Partager le lien de ma page',
+    subtitle: 'Votre wishlist publique sur bdovore.com',
+    icon: 'link-variant',
+  },
+];
 
 // Sort modes of the wishlist (see AlbumSortModes), in the order of the menu
 const wishSortModes = ['titre', 'serie', 'ajout', 'parution', 'moyenne'];
@@ -77,6 +101,7 @@ function WishlistScreen({route, navigation}) {
   );
   const [filteredData, setFilteredData] = useState(null);
   const [keywords, setKeywords] = useState('');
+  const [showShareSheet, setShowShareSheet] = useState(false);
   const flatList = useRef();
 
   if (route.params.collectionGenre != collectionGenre) {
@@ -108,6 +133,14 @@ function WishlistScreen({route, navigation}) {
         (collectionGenre > 0
           ? ' - ' + CollectionManager.CollectionGenres[collectionGenre][0]
           : ''),
+      headerRight: () => (
+        <HeaderButton
+          icon={ShareIconName}
+          onPress={() => setShowShareSheet(true)}
+          accessibilityLabel="Partager"
+          style={headerButtonStyle}
+        />
+      ),
     });
     refreshData();
     Helpers.safeScrollToOffset(flatList, {offset: 40, animated: false});
@@ -282,6 +315,30 @@ function WishlistScreen({route, navigation}) {
         />
       )}
       <AlbumSortSheet modes={wishSortModes} sort={albumSort} />
+      <OptionSheet
+        isVisible={showShareSheet}
+        visibleSetter={setShowShareSheet}
+        title="Partager ma wishlist"
+        options={shareOptions}
+        onSelect={key => {
+          setShowShareSheet(false);
+          // The system share sheet is opened once this one is closed
+          setTimeout(() => {
+            if (key === 'list' && !listData?.length) {
+              Helpers.showToast(true, 'Aucun album à partager');
+            } else if (key === 'list') {
+              shareWishlistText(
+                listData,
+                collectionGenre > 0
+                  ? CollectionManager.CollectionGenres[collectionGenre][0]
+                  : null,
+              );
+            } else {
+              onShareWishlistPress();
+            }
+          }, 400);
+        }}
+      />
     </View>
   );
 }
