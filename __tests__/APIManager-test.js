@@ -134,6 +134,30 @@ describe('queue of the requests', () => {
 });
 
 describe('pause after a network error', () => {
+  it('reports the error after about 7 s when the server cannot be reached', async () => {
+    jest.useFakeTimers();
+    const results = [];
+    APIManager.fetchSerie(1, result => results.push(result));
+    let elapsed = 0;
+    while (results.length === 0 && elapsed < 60000) {
+      await flush();
+      requests
+        .filter(r => !r.settled)
+        .forEach(r => {
+          r.settled = true;
+          r.reject(new Error('Network request failed'));
+        });
+      await flush();
+      jest.advanceTimersByTime(100);
+      elapsed += 100;
+    }
+    // First try and the tries again
+    expect(requests.length).toBe(1 + APIManager.FetchRetries);
+    expect(results[0].error).toBe(APIManager.NETWORK_ERROR);
+    expect(elapsed).toBeGreaterThanOrEqual(5000);
+    expect(elapsed).toBeLessThanOrEqual(9000);
+  });
+
   it('sends the next requests once the network is probably back', async () => {
     jest.useFakeTimers();
     const results = [];

@@ -231,6 +231,11 @@ const fetchZIP = async (
   return response;
 };
 
+// Tries again of a request after a network error: the queue of the requests
+// is paused meanwhile, longer at each error (see Network), so that the error
+// is reported after about 7 s when the server cannot be reached
+export const FetchRetries = 3;
+
 // Call the callback once a valid token is available (relogin if needed).
 // failCallback(error) is called if no token can be obtained.
 export function checkForToken(
@@ -321,7 +326,7 @@ export async function fetchJSON(
   multipage = false,
   multipageTotalField = 'nbTotal',
   pageLength = 1000,
-  retry = 5,
+  retry = FetchRetries,
 ) {
   const formatResult = (
     items = [],
@@ -487,11 +492,13 @@ export async function fetchJSON(
               Helpers.showToast(
                 true,
                 'Connexion perdue. Reconnexion en cours...',
-                'Tentative n°' + (5 - retry + 1),
+                'Tentative n°' + (FetchRetries - retry + 1),
               );
             }
             setTimeout(() => {
-              console.debug('Retry ' + (5 - retry + 1) + ' / 5');
+              console.debug(
+                'Retry ' + (FetchRetries - retry + 1) + ' / ' + FetchRetries,
+              );
               reloginBDovore(
                 context ? context.navigation : null,
                 () => {
@@ -512,7 +519,7 @@ export async function fetchJSON(
                   onFailure(reloginError);
                 },
               );
-            }, 1000 + (5 - retry) * 100);
+            }, 1000 + (FetchRetries - retry) * 100);
           } else {
             console.debug('Error: ' + error);
             const message = error.message ?? error.toString();
