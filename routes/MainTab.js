@@ -587,6 +587,7 @@ function CoreTab() {
           component={CollectionScreens}
           options={{
             headerShown: false,
+            tabBarItemStyle: tabStyles.wideItem,
             tabBarIcon: p => {
               return getIcon('Ionicons/library-outline', p, 'Ionicons/library');
             },
@@ -644,6 +645,7 @@ function CoreTab() {
           name="Plus"
           component={SearchScreens}
           options={{
+            tabBarItemStyle: tabStyles.narrowItem,
             tabBarButton: ({onPress, onLongPress, ...props}) => (
               <Pressable
                 {...props}
@@ -720,9 +722,21 @@ function CoreTab() {
   );
 }
 
+// The tabs share the width according to their label: « Ma collection » takes
+// the room « Plus » does not need, so that it is not cut on a 384 dp screen
+export const TabFlex = {wide: 1.2, narrow: 0.8};
+
 const tabStyles = StyleSheet.create({
   item: {
     paddingVertical: 0,
+  },
+  wideItem: {
+    paddingVertical: 0,
+    flex: TabFlex.wide,
+  },
+  narrowItem: {
+    paddingVertical: 0,
+    flex: TabFlex.narrow,
   },
   iconPill: {
     width: 48,
