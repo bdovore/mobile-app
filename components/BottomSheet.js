@@ -26,8 +26,14 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React from 'react';
-import {Pressable, StyleSheet, ScrollView} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+} from 'react-native';
 import Modal from 'react-native-modal';
 
 export function BottomSheet({
@@ -38,6 +44,43 @@ export function BottomSheet({
   modalProps = {},
   children,
 }) {
+  const scrollRef = useRef(null);
+  // Room made below the sheet for the keyboard. Android does not resize the
+  // window of a modal for the keyboard (nor iOS): the keyboard covers the
+  // bottom of the sheet, over its whole height.
+  const [keyboardInset, setKeyboardInset] = useState(0);
+
+  // A sheet opens at its top: once the keyboard is shown, make room below the
+  // sheet for the keyboard, then scroll it so that the focused field is above
+  // the keyboard instead of hidden below it.
+  useEffect(() => {
+    if (!isVisible) {
+      return;
+    }
+    const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
+      setKeyboardInset(Math.max(0, event.endCoordinates.height));
+      // Once the room is made below the sheet
+      requestAnimationFrame(() => {
+        const input = TextInput.State.currentlyFocusedInput();
+        if (input && scrollRef.current) {
+          scrollRef.current.scrollResponderScrollNativeHandleToKeyboard(
+            input,
+            KeyboardMargin,
+            true,
+          );
+        }
+      });
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardInset(0),
+    );
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+      setKeyboardInset(0);
+    };
+  }, [isVisible]);
+
   return (
     <Modal
       animationType="slide"
@@ -57,8 +100,13 @@ export function BottomSheet({
           of reach (title and close button hidden with large texts). */}
       <ScrollView
         testID="bottom-sheet-scroll"
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         style={styles.scrollViewStyle}
-        contentContainerStyle={styles.contentStyle}>
+        contentContainerStyle={[
+          styles.contentStyle,
+          {paddingBottom: keyboardInset},
+        ]}>
         <Pressable
           testID="bottom-sheet-backdrop"
           style={styles.spacerStyle}
@@ -70,6 +118,9 @@ export function BottomSheet({
     </Modal>
   );
 }
+
+// Space kept between the focused field and the keyboard
+export const KeyboardMargin = 16;
 
 const styles = StyleSheet.create({
   modalStyle: {
