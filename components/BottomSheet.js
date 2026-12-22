@@ -27,7 +27,7 @@
  */
 
 import React from 'react';
-import {StyleSheet, ScrollView} from 'react-native';
+import {Pressable, StyleSheet, ScrollView} from 'react-native';
 import Modal from 'react-native-modal';
 
 export function BottomSheet({
@@ -51,7 +51,22 @@ export function BottomSheet({
       propagateSwipe={true}
       {...modalProps}
       style={styles.modalStyle}>
-      <ScrollView style={styles.scrollViewStyle}>{children}</ScrollView>
+      {/* The sheet is pushed to the bottom by an empty space above it (a tap
+          there closes it, as on the backdrop). Taller than the screen, it
+          scrolls from its top: it no longer overflows above the screen, out
+          of reach (title and close button hidden with large texts). */}
+      <ScrollView
+        testID="bottom-sheet-scroll"
+        style={styles.scrollViewStyle}
+        contentContainerStyle={styles.contentStyle}>
+        <Pressable
+          testID="bottom-sheet-backdrop"
+          style={styles.spacerStyle}
+          onPress={() => visibleSetter(false)}
+          accessible={false}
+        />
+        {children}
+      </ScrollView>
     </Modal>
   );
 }
@@ -65,7 +80,12 @@ const styles = StyleSheet.create({
 
   scrollViewStyle: {
     flex: 1,
-    flexDirection: 'column-reverse',
+  },
+  contentStyle: {
+    flexGrow: 1,
+  },
+  spacerStyle: {
+    flexGrow: 1,
   },
   listContainer: {backgroundColor: 'white'},
 });
