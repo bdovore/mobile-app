@@ -51,6 +51,7 @@ function CommentsPanel({comments, isVisible, visibleSetter}) {
       title="Avis des lecteurs"
       subtitle={ratedComments.length + ' avis'}>
       <ScrollView
+        nestedScrollEnabled
         style={{maxHeight: windowHeight * 0.75}}
         contentContainerStyle={styles.list}>
         {ratedComments.length > 0 ? (
