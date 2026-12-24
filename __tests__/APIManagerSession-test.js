@@ -20,6 +20,7 @@ const api = require('../api/APIManager');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 let token;
 beforeEach(() => {
+  require('../api/Network').resetNetworkPause();
   jest.clearAllMocks();
   token = 'test-session';
   global.token = token;

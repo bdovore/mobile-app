@@ -31,6 +31,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Helpers from '../api/Helpers';
 import NetInfo from '@react-native-community/netinfo';
 import * as AuthManager from './AuthManager';
+import {resumeRequests} from './Network';
 
 // Defined global parameters that are saved/restored
 let globs = [
@@ -86,6 +87,10 @@ class CSettingsManager {
 
   notifyConnectivity() {
     const connectivity = this.getConnectivity();
+    // The requests paused after a network error are sent at once
+    if (connectivity.isConnected) {
+      resumeRequests();
+    }
     this.connectivityListeners.forEach(listener => listener(connectivity));
   }
 
