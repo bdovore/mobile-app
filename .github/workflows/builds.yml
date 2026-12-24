@@ -1,0 +1,95 @@
+# Compile les apps Android et iOS (debug, sans signature ni secret) quand un
+# changement peut toucher leur partie native.
+name: Compilation
+
+on:
+  pull_request:
+    paths: &native
+      - 'android/**'
+      - 'ios/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'react-native.config.js'
+      - 'Gemfile*'
+      - '.github/workflows/builds.yml'
+  push:
+    branches: [master]
+    paths: *native
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau commit d'une PR annule la compilation du précédent
+concurrency:
+  group: builds-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    name: Compilation android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      # Le vrai fichier contient les mots de passe de signature : le modèle
+      # suffit pour une version de debug
+      - run: cp android/gradle.properties.bak android/gradle.properties
+      # Une seule architecture : quatre fois moins de code natif à compiler
+      # Sans cache, la conversion de React Native (Jetifier) dépasse les 2 Go
+      # de mémoire prévus par gradle.properties
+      - run: >-
+          ./gradlew app:assembleDebug --no-daemon
+          -PreactNativeArchitectures=x86_64
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+        working-directory: android
+
+  ios:
+    name: Compilation ios
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - run: npm ci
+      - run: bundle exec pod install
+        working-directory: ios
+      - name: xcodebuild
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace bdovore.xcworkspace \
+            -scheme bdovore \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -E "error:|BUILD FAILED" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -50
+              tail -50 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          tail -3 "$RUNNER_TEMP/xcodebuild.log"
