@@ -79,6 +79,15 @@ describe('SettingsManager connectivity', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it('sends at once the requests paused after a network error', () => {
+    const Network = require('../api/Network');
+    Network.reportNetworkError();
+    SettingsManager.connectionCallback({type: 'none', isConnected: false});
+    expect(Network.getNetworkState().paused).toBe(true);
+    SettingsManager.connectionCallback({type: 'wifi', isConnected: true});
+    expect(Network.getNetworkState().paused).toBe(false);
+  });
+
   it('enables the offline mode and saves it', async () => {
     const listener = jest.fn();
     const unsubscribe = SettingsManager.subscribeToConnectivity(listener);

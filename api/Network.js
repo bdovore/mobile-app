@@ -32,12 +32,22 @@
 // Without it, a burst of requests (e.g. adding all the albums of a serie) was
 // queued by the system, while their timeout was already running: the last
 // ones could time out before being sent.
+// After a network error, the queue is paused: the waiting requests (and the
+// retries of the failed ones) are sent together once the network is probably
+// back, after a delay growing with the errors in a row, or at once when the
+// system tells the connection is back (resumeRequests).
 
 export const MaxConcurrentRequests = 4;
 
 export const Priority = Object.freeze({interactive: 0, background: 1});
 
+// Delays of the pause after network errors in a row
+export const PauseDelays = [1000, 2000, 4000, 8000];
+
 let running = 0;
+let paused = false;
+let pauseTimer = null;
+let errorsInRow = 0;
 // Waiting requests, by priority: [{grant, cancel}]
 const waiting = [[], []];
 
@@ -48,7 +58,7 @@ const abortError = () => {
 };
 
 const next = () => {
-  while (running < MaxConcurrentRequests) {
+  while (!paused && running < MaxConcurrentRequests) {
     const queue = waiting.find(requests => requests.length > 0);
     if (!queue) {
       return;
@@ -105,10 +115,44 @@ export async function schedule(task, options) {
   }
 }
 
+// A request could not reach the server: the queue is paused
+export function reportNetworkError() {
+  if (paused) {
+    return;
+  }
+  paused = true;
+  const delay = PauseDelays[Math.min(errorsInRow, PauseDelays.length - 1)];
+  errorsInRow++;
+  pauseTimer = setTimeout(resumeRequests, delay);
+}
+
+// A request reached the server: the next error pauses the queue again for
+// the shortest delay
+export function reportServerReached() {
+  errorsInRow = 0;
+}
+
+// The network is probably back: the waiting requests are sent
+export function resumeRequests() {
+  clearTimeout(pauseTimer);
+  pauseTimer = null;
+  if (paused) {
+    paused = false;
+    next();
+  }
+}
+
 // State of the queue, for the tests
 export function getNetworkState() {
   return {
     running,
     waiting: waiting.reduce((total, requests) => total + requests.length, 0),
+    paused,
   };
+}
+
+// Back to the initial state, for the tests
+export function resetNetworkPause() {
+  resumeRequests();
+  errorsInRow = 0;
 }

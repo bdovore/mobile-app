@@ -30,11 +30,17 @@ import {
   acquireSlot,
   getNetworkState,
   MaxConcurrentRequests,
+  PauseDelays,
   Priority,
+  reportNetworkError,
+  reportServerReached,
+  resetNetworkPause,
+  resumeRequests,
   schedule,
 } from '../api/Network';
 
-const flush = () => new Promise(resolve => setImmediate(resolve));
+const flush = () =>
+  new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
 
 // Request whose end is decided by the test
 const deferred = () => {
@@ -48,8 +54,10 @@ const deferred = () => {
 };
 
 afterEach(async () => {
+  jest.useRealTimers();
+  resetNetworkPause();
   await flush();
-  expect(getNetworkState()).toEqual({running: 0, waiting: 0});
+  expect(getNetworkState()).toEqual({running: 0, waiting: 0, paused: false});
 });
 
 it('runs at most MaxConcurrentRequests requests at once', async () => {
@@ -64,7 +72,7 @@ it('runs at most MaxConcurrentRequests requests at once', async () => {
   );
   await flush();
   expect(started).toEqual([0, 1, 2, 3]);
-  expect(getNetworkState()).toEqual({running: 4, waiting: 2});
+  expect(getNetworkState()).toMatchObject({running: 4, waiting: 2});
 
   requests[2].resolve('c');
   await flush();
@@ -136,4 +144,77 @@ it('frees a slot only once', async () => {
   release();
   release();
   expect(getNetworkState().running).toBe(0);
+});
+
+describe('pause after a network error', () => {
+  const started = [];
+  const request = name =>
+    schedule(() => {
+      started.push(name);
+      return Promise.resolve();
+    });
+
+  beforeEach(() => {
+    started.length = 0;
+    jest.useFakeTimers();
+  });
+
+  it('keeps the requests waiting until the end of the pause', async () => {
+    reportNetworkError();
+    expect(getNetworkState().paused).toBe(true);
+    const done = [request('a'), request('b')];
+    await flush();
+    expect(started).toEqual([]);
+
+    jest.advanceTimersByTime(PauseDelays[0]);
+    await Promise.all(done);
+    expect(started).toEqual(['a', 'b']);
+    expect(getNetworkState().paused).toBe(false);
+  });
+
+  it('pauses longer after errors in a row, up to the longest delay', async () => {
+    const pauseLength = async () => {
+      reportNetworkError();
+      let length = 0;
+      while (getNetworkState().paused) {
+        jest.advanceTimersByTime(500);
+        length += 500;
+      }
+      return length;
+    };
+    expect(await pauseLength()).toBe(1000);
+    expect(await pauseLength()).toBe(2000);
+    expect(await pauseLength()).toBe(4000);
+    expect(await pauseLength()).toBe(8000);
+    expect(await pauseLength()).toBe(8000);
+    // Once the server is reached, the shortest delay again
+    reportServerReached();
+    expect(await pauseLength()).toBe(1000);
+  });
+
+  it('sends the waiting requests at once when the connection is back', async () => {
+    reportNetworkError();
+    reportNetworkError(); // Already paused: no longer pause
+    const done = request('a');
+    await flush();
+    expect(started).toEqual([]);
+    resumeRequests();
+    await done;
+    expect(started).toEqual(['a']);
+  });
+
+  it('lets the requests already sent finish', async () => {
+    let finish;
+    const running = schedule(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        }),
+    );
+    await flush();
+    reportNetworkError();
+    finish('ok');
+    await expect(running).resolves.toBe('ok');
+    expect(getNetworkState().running).toBe(0);
+  });
 });

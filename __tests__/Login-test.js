@@ -146,7 +146,7 @@ describe('request callbacks', () => {
     });
   });
 
-  it('stops retrying after 5 attempts and reports the error', async () => {
+  it('stops retrying after the last attempt and reports the error', async () => {
     setServer(htmlPage);
     const callback = jest.fn();
 
@@ -158,7 +158,8 @@ describe('request callbacks', () => {
     expect(callback.mock.calls[0][0].error).toBe(
       APIManager.INVALID_RESPONSE_ERROR,
     );
-    expect(server.count).toBe(6);
+    // First try and the tries again
+    expect(server.count).toBe(1 + APIManager.FetchRetries);
   });
 });
 
