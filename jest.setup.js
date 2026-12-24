@@ -19,6 +19,12 @@ jest.mock('react-native-keyboard-controller', () =>
   require('react-native-keyboard-controller/jest'),
 );
 
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: 'DateTimePicker',
+  DateTimePickerAndroid: {open: jest.fn(), dismiss: jest.fn()},
+}));
+
 jest.mock('react-native-haptic-feedback', () => ({trigger: jest.fn()}));
 
 jest.mock('react-native-inappbrowser-reborn', () => ({

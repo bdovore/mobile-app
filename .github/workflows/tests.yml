@@ -1,0 +1,55 @@
+# Vérifie chaque PR et master : lint, puis les tests comme sur iOS et comme
+# sur Android (voir jest.config.js). Aucun secret n'est nécessaire.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau commit d'une PR annule la vérification du précédent
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      # Les scripts d'installation préparent les modules natifs, inutiles ici
+      - run: npm ci --ignore-scripts
+      # Les avertissements n'empêchent pas de merger, seulement les erreurs
+      - run: npm run lint -- --quiet
+
+  tests:
+    name: Tests ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Les résultats des deux plateformes, même si l'une échoue
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test -- --selectProjects ${{ matrix.platform }}
