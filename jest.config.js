@@ -1,4 +1,4 @@
-module.exports = {
+const common = {
   preset: 'react-native',
   setupFiles: [
     './node_modules/react-native-gesture-handler/jestSetup.js',
@@ -9,4 +9,18 @@ module.exports = {
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native|@react-native(-community)?|react-native-.*|@react-navigation|@realm)/)',
   ],
+};
+
+// The tests run twice, as on iOS and as on Android: Platform.OS and the files
+// of the modules (.ios.js, .android.js) are those of the platform. A single
+// one: npx jest --selectProjects android
+module.exports = {
+  projects: ['ios', 'android'].map(platform => ({
+    ...common,
+    displayName: platform,
+    haste: {
+      defaultPlatform: platform,
+      platforms: ['android', 'ios', 'native'],
+    },
+  })),
 };

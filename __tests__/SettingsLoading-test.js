@@ -49,10 +49,31 @@ describe('tablet detection', () => {
     jest
       .spyOn(Dimensions, 'get')
       .mockReturnValue({width: 375, height: 667, scale: 2, fontScale: 1});
-    const isPad = jest.spyOn(Platform, 'isPad', 'get');
-    isPad.mockReturnValue(true);
-    expect(SettingsManager.isTablet()).toBe(true);
-    isPad.mockReturnValue(false);
+    // Defined here: it does not exist when the tests run as on Android
+    const isPad = jest.fn();
+    const descriptor = Object.getOwnPropertyDescriptor(Platform, 'isPad');
+    Object.defineProperty(Platform, 'isPad', {configurable: true, get: isPad});
+    try {
+      isPad.mockReturnValue(true);
+      expect(SettingsManager.isTablet()).toBe(true);
+      isPad.mockReturnValue(false);
+      expect(SettingsManager.isTablet()).toBe(false);
+    } finally {
+      delete Platform.isPad;
+      if (descriptor) {
+        Object.defineProperty(Platform, 'isPad', descriptor);
+      }
+    }
+  });
+
+  it('uses the screen size on Android', () => {
+    const {SettingsManager} = loadSettings();
+    const {Dimensions, Platform} = require('react-native');
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const screen = jest.spyOn(Dimensions, 'get');
+    screen.mockReturnValue({width: 384, height: 832});
     expect(SettingsManager.isTablet()).toBe(false);
+    screen.mockReturnValue({width: 800, height: 1280});
+    expect(SettingsManager.isTablet()).toBe(true);
   });
 });

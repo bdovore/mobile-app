@@ -6,18 +6,15 @@
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Keyboard, Text, TextInput} from 'react-native';
+import {Keyboard, Platform, Text, TextInput} from 'react-native';
+import {DateTimePickerAndroid} from '@react-native-community/datetimepicker';
 import AlbumScreen from '../screens/AlbumScreen';
 import CollectionManager from '../api/CollectionManager';
+import {rebuildSheet} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
 
 jest.mock('react-native-keyboard-controller', () => ({
   KeyboardAwareScrollView: 'KeyboardAwareScrollView',
-}));
-jest.mock('@react-native-community/datetimepicker', () => ({
-  __esModule: true,
-  default: 'DateTimePicker',
-  DateTimePickerAndroid: {open: jest.fn()},
 }));
 jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
 jest.mock('react-native-toast-message', () => ({show: jest.fn()}));
@@ -78,6 +75,9 @@ const album = {
 };
 let saved;
 let tree;
+
+// As at the launch of the app
+beforeAll(() => rebuildSheet());
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -400,9 +400,21 @@ describe('saving feedback of the memo and the borrower', () => {
 });
 
 describe('saving feedback of the purchase date', () => {
-  const picker = () => tree.root.findByType('DateTimePicker');
-  const pick = (year, month, day) =>
-    act(() => picker().props.onValueChange({}, new Date(year, month - 1, day)));
+  // iOS: picker in the screen; Android: button opening the native calendar
+  const picker = () => {
+    if (Platform.OS === 'ios') {
+      return tree.root.findByType('DateTimePicker').props;
+    }
+    const button = tree.root.findAll(
+      node => node.props.title === "Date d'achat" && node.props.onPress,
+    )[0];
+    act(() => button.props.onPress());
+    return DateTimePickerAndroid.open.mock.calls.slice(-1)[0][0];
+  };
+  const pick = (year, month, day) => {
+    const {onValueChange} = picker();
+    act(() => onValueChange({}, new Date(year, month - 1, day)));
+  };
   const dateStatus = () => {
     const icon = tree.root.findByProps({testID: 'purchase-date-status'});
     if (icon.findAllByProps({testID: 'save-saving'}).length) {
@@ -431,7 +443,7 @@ describe('saving feedback of the purchase date', () => {
       '2026-03-15',
       expect.any(Function),
     );
-    expect(picker().props.value.getMonth()).toBe(2);
+    expect(picker().value.getMonth()).toBe(2);
     expect(dateStatus()).toBe('saving');
 
     saved.DATE_ACHAT = '2026-03-15';
@@ -451,7 +463,7 @@ describe('saving feedback of the purchase date', () => {
         error: 'Erreur de connexion au serveur.',
       }),
     );
-    expect(picker().props.value.getMonth()).toBe(0);
+    expect(picker().value.getMonth()).toBe(0);
     expect(dateStatus()).toBe('error');
     expect(errors()).toEqual(["La date d'achat n'a pas pu être enregistrée"]);
   });
