@@ -504,7 +504,7 @@ function CommentsScreens() {
   );
 }
 
-function CoreTab() {
+export function CoreTab() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
 
@@ -570,6 +570,9 @@ function CoreTab() {
               {children}
             </Text>
           ),
+          // On wide screens, the label would be drawn beside the icon by default
+          // and over it, as the icon pill is wider than the default icons
+          tabBarLabelPosition: 'below-icon',
           tabBarItemStyle: tabStyles.item,
           tabBarStyle: {
             display: 'flex',
