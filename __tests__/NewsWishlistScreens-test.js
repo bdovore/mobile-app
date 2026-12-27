@@ -148,6 +148,25 @@ describe('Actualité', () => {
     expect(displayed()).toEqual([1, 2]);
   });
 
+  it('fetches the user news again once rebuilt (theme change)', () => {
+    global.token = 'token-theme';
+    render(renderNews(1));
+    act(() => onFocus());
+    answerUserNews();
+    expect(displayed()).toEqual([2, 1]);
+    act(() => onFocus());
+    expect(APIManager.fetchUserNews).toHaveBeenCalledTimes(1);
+
+    // Rebuilt while it is shown: it gets no focus event
+    act(() => tree.unmount());
+    navigation.isFocused = () => true;
+    render(renderNews(1));
+    delete navigation.isFocused;
+    expect(APIManager.fetchUserNews).toHaveBeenCalledTimes(2);
+    answerUserNews();
+    expect(displayed()).toEqual([2, 1]);
+  });
+
   it('sorts a new edition at the date of the edition', () => {
     global.token = 'token-reissue';
     render(renderNews(1));
@@ -368,6 +387,27 @@ describe('Wishlist', () => {
         navigation={navigation}
       />,
     );
+
+  it('tells that the wishlist of a genre is empty', () => {
+    CollectionManager.getWishes.mockReturnValue([]);
+    // Albums of the other genres
+    CollectionManager.numberOfWishAlbums.mockImplementation(genre =>
+      genre === 2 ? 0 : 46,
+    );
+    render(
+      <WishlistScreen
+        route={{params: {collectionGenre: 2}}}
+        navigation={navigation}
+      />,
+    );
+    CollectionManager.numberOfWishAlbums.mockImplementation(() => 1);
+    expect(
+      tree.root
+        .findAllByType(Text)
+        .some(text => [text.props.children].flat().includes('Aucun album')),
+    ).toBe(true);
+    expect(tree.root.findAllByType(FlatList)).toHaveLength(0);
+  });
 
   it('refreshes the list once an album is removed from a row', () => {
     CollectionManager.getWishes.mockReturnValue(wishes);

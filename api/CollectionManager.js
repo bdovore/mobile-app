@@ -260,6 +260,8 @@ class CCollectionManager {
     global.db.write(() => {
       global.db.deleteAll();
     });
+    // The excluded albums are the ones of the previous account
+    global.excludeAlbums = {};
 
     Helpers.setAndSaveGlobal('collectionFetched', false);
   }

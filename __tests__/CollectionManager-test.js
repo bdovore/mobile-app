@@ -1076,3 +1076,9 @@ describe('changes made by the app during a synchronization', () => {
     expect(Helpers.saveTimestamp).toHaveBeenCalledWith(T0);
   });
 });
+
+it('forgets the excluded albums of the previous account', () => {
+  global.excludeAlbums = {[uid(album(3, 30))]: true};
+  CollectionManager.clearDatabase();
+  expect(CollectionManager.isAlbumExcluded(album(3, 30))).toBe(false);
+});

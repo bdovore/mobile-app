@@ -262,6 +262,8 @@ function SerieScreen({route, navigation}) {
                 );
               });
             });
+            // The albums are already shown: hides the excluded ones, or marks them
+            toggle();
           }
         });
       }

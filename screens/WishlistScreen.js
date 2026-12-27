@@ -224,11 +224,7 @@ function WishlistScreen({route, navigation}) {
             Helpers.pluralWord(
               filteredData
                 ? filteredData.length
-                : CollectionManager.numberOfWishAlbums(
-                    collectionGenre > 0
-                      ? CollectionManager.CollectionGenres[collectionGenre][0]
-                      : null,
-                  ),
+                : CollectionManager.numberOfWishAlbums(collectionGenre),
               'album',
             ),
           ]}
@@ -241,11 +237,7 @@ function WishlistScreen({route, navigation}) {
         />
         <PresentationToggle gridMode={gridMode} onPress={togglePresentation} />
       </View>
-      {CollectionManager.numberOfWishAlbums(
-        collectionGenre > 0
-          ? CollectionManager.CollectionGenres[collectionGenre][0]
-          : null,
-      ) == 0 ? (
+      {CollectionManager.numberOfWishAlbums(collectionGenre) == 0 ? (
         <View
           style={[
             CommonStyles.screenStyle,
