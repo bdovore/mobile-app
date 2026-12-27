@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
   // Rounded corners come from the hero's overflow clipping: radii on the
   // Image itself break resizeMode="cover" on Android
   heroBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#ffffff',
     opacity: 0.6,
   },

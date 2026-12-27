@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth * 2,
   },
   plotColumns: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: 'row',
     alignItems: 'flex-end',
   },
