@@ -733,7 +733,7 @@ function AlbumScreen({route, navigation}) {
                 onPress={onShowComments}
                 style={[styles.heroPill, {backgroundColor: theme.chip}]}>
                 <Icon
-                  name="comment-text-multiple-outline"
+                  name="BDovoreIcons/comments"
                   size={16}
                   color={theme.text}
                 />
