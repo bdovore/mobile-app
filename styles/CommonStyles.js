@@ -193,14 +193,6 @@ const createStyles = isDarkMode => {
       backgroundColor: background,
     },
 
-    //*********************
-    // Progress bar styles
-    progressBarStyle: {
-      marginHorizontal: 10,
-      marginVertical: 1,
-      color: 'rgba(153, 0, 0, 1)',
-    },
-
     separatorStyle: {
       borderBottomColor: separatorColor,
       borderBottomWidth: StyleSheet.hairlineWidth * 2,

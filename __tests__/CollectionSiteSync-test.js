@@ -39,9 +39,9 @@ jest.mock('../api/Helpers', () => ({
   pluralWord: jest.fn(() => ''),
 }));
 jest.mock('../styles/CommonStyles', () => ({
-  CommonStyles: {progressBarStyle: {color: 'red'}, iconStyle: {color: 'black'}},
+  CommonStyles: {iconStyle: {color: 'black'}},
 }));
-jest.mock('react-native-progress', () => ({Bar: 'ProgressBar'}));
+jest.mock('../components/ProgressBar', () => ({ProgressBar: 'ProgressBar'}));
 jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));

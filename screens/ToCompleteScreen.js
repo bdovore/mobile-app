@@ -28,7 +28,6 @@
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {FlatList, RefreshControl, Text, View} from 'react-native';
-import * as Progress from 'react-native-progress';
 
 import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
@@ -38,6 +37,7 @@ import {
   ListSearchHeaderHeight,
 } from '../components/GridLayout';
 import {PresentationToggle} from '../components/PresentationToggle';
+import {ProgressBar} from '../components/ProgressBar';
 import {IconButton} from '../components/IconButton';
 import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
@@ -645,15 +645,7 @@ function ToCompleteScreen({route, navigation}) {
         ) : null}
       </View>
       <View style={{marginLeft: 1}}>
-        {loading ? (
-          <Progress.Bar
-            animated={false}
-            progress={progressRate}
-            width={null}
-            color={CommonStyles.progressBarStyle.color}
-            style={CommonStyles.progressBarStyle}
-          />
-        ) : null}
+        {loading ? <ProgressBar progress={progressRate} /> : null}
         <ErrorMessage
           text={errortext}
           onRetry={() => refreshDataIfNeeded(true)}
