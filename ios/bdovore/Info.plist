@@ -32,9 +32,9 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Barcode scanner</string>
+	<string>BDovore utilise l'appareil photo pour scanner le code-barres de vos albums.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>BDovore n'utilise pas votre position.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
