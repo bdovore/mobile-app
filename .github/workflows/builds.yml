@@ -1,5 +1,6 @@
 # Compile les apps Android et iOS (debug, sans signature ni secret) quand un
-# changement peut toucher leur partie native.
+# changement peut toucher leur partie native. iOS n'est compilé que sur master
+# ou à la demande (voir le job).
 name: Compilation
 
 on:
@@ -51,8 +52,12 @@ jobs:
       - run: ./gradlew app:assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
 
+  # Pas sur les PR : les machines macOS manquent souvent, et le job échouait
+  # alors sans avoir rien compilé. À lancer à la main sur la branche d'une PR qui
+  # touche à iOS : gh workflow run builds.yml --ref <branche>
   ios:
     name: Compilation ios
+    if: github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 60
     steps:

@@ -31,6 +31,7 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -100,6 +101,7 @@ function ImageScreen({route, navigation}) {
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
       <TouchableOpacity
         onPress={() => navigation.goBack()}
         style={[styles.closeButton, {top: insets.top + 12, right: 16}]}

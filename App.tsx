@@ -29,7 +29,7 @@
 import 'react-native-gesture-handler';
 
 import React from 'react';
-import {useColorScheme} from 'react-native';
+import {StatusBar, useColorScheme} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
 import {KeyboardProvider} from 'react-native-keyboard-controller';
@@ -44,15 +44,17 @@ declare global {
 }
 
 const App = () => {
-  global.isDarkMode = useColorScheme() === 'dark';
-  console.debug('Set dark mode to ' + global.isDarkMode);
+  const isDark = useColorScheme() === 'dark';
+  globalThis.isDarkMode = isDark;
+  console.debug('Set dark mode to ' + isDark);
   rebuildSheet();
 
   return (
     <ErrorBoundary>
       <KeyboardProvider>
-        <NavigationContainer
-          theme={global.isDarkMode ? DarkTheme : DefaultTheme}>
+        {/* Android draws white icons by default, invisible on a light screen */}
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <NavigationContainer theme={isDark ? DarkTheme : DefaultTheme}>
           <MainTab />
           <Toast />
         </NavigationContainer>

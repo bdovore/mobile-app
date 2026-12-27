@@ -1,4 +1,4 @@
-# Vérifie chaque PR et master : lint, puis les tests comme sur iOS et comme
+# Vérifie chaque PR et master : lint et types, puis les tests comme sur iOS et comme
 # sur Android (voir jest.config.js). Aucun secret n'est nécessaire.
 name: Tests
 
@@ -33,6 +33,7 @@ jobs:
       - run: npm ci --ignore-scripts
       # Les avertissements n'empêchent pas de merger, seulement les erreurs
       - run: npm run lint -- --quiet
+      - run: npm run types
 
   tests:
     name: Tests ${{ matrix.platform }}
