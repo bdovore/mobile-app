@@ -6,8 +6,8 @@ jest.mock('../api/Helpers', () => ({
   saveTimestamp: jest.fn(),
   setAndSaveGlobal: jest.fn(),
 }));
-jest.mock('realm', () => ({
-  open: jest.fn(() => Promise.resolve({close: jest.fn()})),
+jest.mock('../api/LocalDatabase', () => ({
+  openLocalDatabase: jest.fn(() => Promise.resolve({close: jest.fn()})),
 }));
 
 beforeEach(() => {

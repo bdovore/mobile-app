@@ -28,8 +28,11 @@
 
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
-
-const Realm = require('realm');
+import {
+  deleteLocalDatabase,
+  deleteRealmDatabase,
+  openLocalDatabase,
+} from '../api/LocalDatabase';
 
 const AlbumSchema = {
   _id: 'int',
@@ -156,21 +159,19 @@ function createFullEntry(schema, item) {
   return entry;
 }
 
-// Stands for the results of a query while the database is not open yet:
-// supports the Realm Results methods used on the collection
-const NoResults = Object.freeze(
-  Object.assign([], {
-    filtered: () => NoResults,
-    sorted: () => NoResults,
-  }),
-);
-
 // Primary keys of the tables synchronized with the server
 const SyncedTables = {
   Series: 'ID_SERIE',
   Albums: '_id',
   Wishes: '_id',
 };
+
+// Tables of the local database (see LocalDatabase)
+export const DatabaseSchemas = [
+  {name: 'Albums', properties: AlbumSchema},
+  {name: 'Series', properties: SerieSchema},
+  {name: 'Wishes', properties: AlbumSchema},
+].map(schema => ({...schema, primaryKey: SyncedTables[schema.name]}));
 
 // Result of a sync step when the connection is lost during the sync: it is an
 // error, so that the sync stops and the local timestamp is not updated (the
@@ -241,8 +242,12 @@ class CCollectionManager {
     if (global.verbose) {
       Helpers.showToast(false, 'Réinitialisation de la base de données');
     }
-    Realm.deleteFile({});
-    Helpers.setAndSaveGlobal('collectionFetched', false);
+    try {
+      deleteLocalDatabase();
+    } catch (error) {
+      // Opened once again anyway
+      console.debug(error);
+    }
   }
 
   // Resolves once the database is open (immediately if it already is)
@@ -266,24 +271,20 @@ class CCollectionManager {
   // deleted and opened once again: never more, a failing open must not loop.
   initializeDatabase() {
     this.release();
-    const open = () =>
-      Realm.open({
-        schema: [
-          {name: 'Albums', primaryKey: '_id', properties: AlbumSchema},
-          {name: 'Series', primaryKey: 'ID_SERIE', properties: SerieSchema},
-          {name: 'Wishes', primaryKey: '_id', properties: AlbumSchema},
-        ],
-      });
+    const open = () => openLocalDatabase(DatabaseSchemas);
     this.databaseReady = open()
       .catch(error => {
         console.debug(error);
         this.resetDatabase();
         return open();
       })
-      .then(realm => {
-        global.db = realm;
+      .then(database => {
+        global.db = database;
+        if (database.isNew) {
+          this.onDatabaseCreated();
+        }
         console.debug('Database initialized');
-        return realm;
+        return database;
       });
     this.databaseReady.catch(error => {
       console.error('Unable to open the database', error);
@@ -296,47 +297,65 @@ class CCollectionManager {
     return this.databaseReady;
   }
 
-  filterByOrigine(items, origine) {
-    return origine > 0
-      ? items.filtered(
-          'ORIGINE == $0 || NOM_GENRE CONTAINS[c] $0',
-          this.CollectionGenres[origine][0],
-        )
-      : items;
+  // The new database is empty (first start, file deleted, or update from a
+  // version using Realm) whereas the settings may tell that the collection is
+  // in sync: it must be downloaded, and not changed before that.
+  onDatabaseCreated() {
+    Helpers.setAndSaveGlobal('collectionFetched', false);
+    Helpers.setAndSaveGlobal('localTimestamp', null);
+    deleteRealmDatabase();
+  }
+
+  // Entries of a table accepted by 'filter' (all by default), none while the
+  // database is not open yet
+  find(table, filter = null) {
+    return global.db ? global.db.objects(table, filter) : [];
+  }
+
+  findByOrigine(table, origine) {
+    if (!(origine > 0)) {
+      return this.find(table);
+    }
+    const name = this.CollectionGenres[origine][0];
+    const lowerCaseName = name.toLowerCase();
+    return this.find(
+      table,
+      item =>
+        item.ORIGINE === name ||
+        (item.NOM_GENRE ?? '').toLowerCase().includes(lowerCaseName),
+    );
   }
 
   getAlbums(origine = 0) {
-    // check if data is loaded
-    if (global.db != null) {
-      return this.filterByOrigine(global.db.objects('Albums'), origine);
-    } else {
-      return NoResults;
-    }
+    return this.findByOrigine('Albums', origine);
   }
 
   // Albums lent (see Loans)
   getLentAlbums() {
-    return this.getAlbums().filtered('FLG_PRET == $0', 'O');
+    return this.find('Albums', album => album.FLG_PRET === 'O');
   }
 
   getAlbumsInSerie(id_serie) {
-    return this.getAlbums().filtered('ID_SERIE == $0', parseInt(id_serie, 10));
+    const id = parseInt(id_serie, 10);
+    return this.find('Albums', album => album.ID_SERIE === id);
+  }
+
+  // Editions of a tome, in the collection (or in the wishlist)
+  getEditionsInSerie(id_serie, id_tome, table = 'Albums') {
+    const idSerie = parseInt(id_serie, 10);
+    const idTome = parseInt(id_tome, 10);
+    return this.find(
+      table,
+      album => album.ID_SERIE === idSerie && album.ID_TOME === idTome,
+    );
   }
 
   getSeries(origine = 0) {
-    if (global.db != null) {
-      return this.filterByOrigine(global.db.objects('Series'), origine);
-    } else {
-      return NoResults;
-    }
+    return this.findByOrigine('Series', origine);
   }
 
   getWishes(origine = 0) {
-    if (global.db != null) {
-      return this.filterByOrigine(global.db.objects('Wishes'), origine);
-    } else {
-      return NoResults;
-    }
+    return this.findByOrigine('Wishes', origine);
   }
 
   numberOfSeries(origine = 0) {
@@ -434,7 +453,7 @@ class CCollectionManager {
       result.items.forEach(item => {
         try {
           const entry = createFullEntry(schema, item);
-          global.db.create(table, entry, 'modified');
+          global.db.put(table, entry);
           keys.add(entry[pk]);
         } catch (error) {}
       });
@@ -591,11 +610,7 @@ class CCollectionManager {
                 album.DATE_AJOUT = Helpers.getNowDateString();
                 album.DATE_ACHAT = album.DATE_AJOUT;
               }
-              global.db.create(
-                'Albums',
-                createEntry(AlbumSchema, album),
-                'modified',
-              );
+              global.db.put('Albums', createEntry(AlbumSchema, album));
 
               // Remove the album from the wishlist if needed
               const albWish = this.getAlbumInWishlist(album);
@@ -607,10 +622,9 @@ class CCollectionManager {
             // Add the serie in local collection if needed and update its counter
             let colSerie = this.getSerieInCollection(serie.ID_SERIE);
             if (!colSerie) {
-              colSerie = global.db.create(
+              colSerie = global.db.put(
                 'Series',
                 createEntry(SerieSchema, serie),
-                'modified',
               );
             }
             colSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
@@ -710,11 +724,7 @@ class CCollectionManager {
             fetchedSerie.NB_USER_ALBUM = this.getNbOfUserAlbumsInSerie(
               fetchedSerie.ID_SERIE,
             );
-            global.db.create(
-              'Series',
-              createEntry(SerieSchema, fetchedSerie),
-              'modified',
-            );
+            global.db.put('Series', createEntry(SerieSchema, fetchedSerie));
             console.debug(
               'serie ' + fetchedSerie.ID_SERIE + ' added to collection',
             );
@@ -755,11 +765,7 @@ class CCollectionManager {
 
             // Add the album in local collection
             global.db.write(() => {
-              global.db.create(
-                'Albums',
-                createEntry(AlbumSchema, album),
-                'modified',
-              );
+              global.db.put('Albums', createEntry(AlbumSchema, album));
             });
 
             console.debug(
@@ -789,10 +795,9 @@ class CCollectionManager {
                     global.db.write(() => {
                       fetchedSerie.NB_USER_ALBUM =
                         this.getNbOfUserAlbumsInSerie(album.ID_SERIE);
-                      global.db.create(
+                      global.db.put(
                         'Series',
                         createEntry(SerieSchema, fetchedSerie),
-                        'modified',
                       );
                       console.debug(
                         'serie ' + album.ID_SERIE + ' added to collection',
@@ -922,11 +927,7 @@ class CCollectionManager {
             global.db.write(() => {
               album.DATE_AJOUT = Helpers.getNowDateString();
               album.FLG_ACHAT = 'O';
-              global.db.create(
-                'Wishes',
-                createEntry(AlbumSchema, album),
-                'modified',
-              );
+              global.db.put('Wishes', createEntry(AlbumSchema, album));
             });
 
             console.debug('album ' + album.ID_TOME + ' added to the wishlist');
@@ -987,14 +988,13 @@ class CCollectionManager {
               if (this.getAlbumInCollection(item)) {
                 return;
               }
-              global.db.create(
+              global.db.put(
                 'Wishes',
                 createEntry(AlbumSchema, {
                   ...item,
                   DATE_AJOUT: now,
                   FLG_ACHAT: 'O',
                 }),
-                'modified',
               );
             });
           });
@@ -1080,7 +1080,7 @@ class CCollectionManager {
 
   // Clear the personal attributes of an album (e.g. once removed from the
   // collection), and of its copy in the collection if any. Never throws: the
-  // album given may be a Realm object that has just been deleted.
+  // album given may be an entry that has just been deleted.
   resetAlbumFlags(album) {
     try {
       const colAlb = this.getAlbumInCollection(album);
@@ -1399,31 +1399,26 @@ class CCollectionManager {
         null
       );
     }
-    let ret;
     if (album.ID_SERIE) {
-      ret = this.getAlbums().filtered(
-        'ID_SERIE == $0 && ID_TOME == $1',
-        parseInt(album.ID_SERIE, 10),
-        parseInt(album.ID_TOME, 10),
-      );
-      if (ret.length > 0) {
-        return ret[0];
+      const editions = this.getEditionsInSerie(album.ID_SERIE, album.ID_TOME);
+      if (editions.length > 0) {
+        return editions[0];
       }
     }
-    ret = this.getAlbums().filtered(
-      'ID_TOME == $0 && TITRE_TOME == $1',
-      parseInt(album.ID_TOME, 10),
-      album.TITRE_TOME,
+    const idTome = parseInt(album.ID_TOME, 10);
+    const title = album.TITRE_TOME ?? null;
+    return (
+      this.find(
+        'Albums',
+        alb => alb.ID_TOME === idTome && alb.TITRE_TOME === title,
+      )[0] ?? null
     );
-    return ret.length > 0 ? ret[0] : null;
   }
 
   // Is an edition of the tome of the album in the wishlist
   isTomeInWishlist(album) {
-    return (
-      this.getWishes().filtered('ID_TOME == $0', parseInt(album.ID_TOME, 10))
-        .length > 0
-    );
+    const idTome = parseInt(album.ID_TOME, 10);
+    return this.find('Wishes', wish => wish.ID_TOME === idTome).length > 0;
   }
 
   getAlbumInWishlist(album) {
@@ -1440,15 +1435,12 @@ class CCollectionManager {
     if (!global.db || !album || !album.ID_TOME) {
       return null;
     }
-    const albums = this.getAlbums().filtered(
-      'ID_TOME == $0',
-      parseInt(album.ID_TOME, 10),
-    );
+    const idTome = parseInt(album.ID_TOME, 10);
+    const albums = this.find('Albums', alb => alb.ID_TOME === idTome);
     if (albums.length === 0) {
       return null;
     }
-    const rated = albums.filtered('USER_NOTE > 0');
-    const alb = rated.length > 0 ? rated[0] : albums[0];
+    const alb = albums.find(({USER_NOTE}) => USER_NOTE > 0) ?? albums[0];
     return {note: alb.USER_NOTE ?? null, comment: alb.USER_COMMENT ?? ''};
   }
 
@@ -1460,14 +1452,13 @@ class CCollectionManager {
     }
     const userNote = note > 0 ? parseInt(note, 10) : null;
     const userComment = comment ? comment : null;
+    const idTome = parseInt(album.ID_TOME, 10);
     try {
       global.db.write(() => {
-        this.getAlbums()
-          .filtered('ID_TOME == $0', parseInt(album.ID_TOME, 10))
-          .forEach(alb => {
-            alb.USER_NOTE = userNote;
-            alb.USER_COMMENT = userComment;
-          });
+        this.find('Albums', alb => alb.ID_TOME === idTome).forEach(alb => {
+          alb.USER_NOTE = userNote;
+          alb.USER_COMMENT = userComment;
+        });
       });
     } catch (error) {
       console.debug(error);
@@ -1475,36 +1466,19 @@ class CCollectionManager {
   }
 
   getFirstAlbumEditionOfSerieInCollection(album) {
-    let ret = this.getAlbums().filtered(
-      'ID_SERIE == $0 && ID_TOME == $1',
-      parseInt(album.ID_SERIE, 10),
-      parseInt(album.ID_TOME, 10),
+    return (
+      this.getEditionsInSerie(album.ID_SERIE, album.ID_TOME)[0] ??
+      this.getEditionsInSerie(album.ID_SERIE, album.ID_TOME, 'Wishes')[0] ??
+      album
     );
-    if (ret.length > 0) {
-      return ret[0];
-    }
-
-    ret = this.getWishes().filtered(
-      'ID_SERIE == $0 && ID_TOME == $1',
-      parseInt(album.ID_SERIE, 10),
-      parseInt(album.ID_TOME, 10),
-    );
-    return ret.length > 0 ? ret[0] : album;
   }
 
   getNbOfUserAlbumsInSerie(id_serie) {
-    const albums = this.getAlbums().filtered(
-      'ID_SERIE == $0',
-      parseInt(id_serie, 10),
-    );
-    return albums ? albums.length : 0;
+    return this.getAlbumsInSerie(id_serie).length;
   }
 
   getNbOfTomesInCollection = id_serie => {
-    const albums = this.getAlbums().filtered(
-      'ID_SERIE == $0',
-      parseInt(id_serie, 10),
-    );
+    const albums = this.getAlbumsInSerie(id_serie);
     let albsTomes = {};
     albums.forEach(album => {
       if (album.NUM_TOME > 0) {
@@ -1515,20 +1489,18 @@ class CCollectionManager {
   };
 
   getNbOfUserAlbumsByAuthor(id_author) {
-    const albums = this.getAlbums().filtered(
-      'ID_COLOR == $0 || ID_SCENAR == $0 || ID_DESSIN == $0',
-      parseInt(id_author, 10),
-    );
-    return albums ? albums.length : 0;
+    const id = parseInt(id_author, 10);
+    return this.find(
+      'Albums',
+      album =>
+        album.ID_COLOR === id ||
+        album.ID_SCENAR === id ||
+        album.ID_DESSIN === id,
+    ).length;
   }
 
   getAlbumEditionsInCollection(id_tome, id_serie) {
-    let ret = this.getAlbums().filtered(
-      'ID_SERIE == $0 && ID_TOME == $1',
-      parseInt(id_serie, 10),
-      parseInt(id_tome, 10),
-    );
-    return ret.length > 0 ? ret : [];
+    return this.getEditionsInSerie(id_serie, id_tome);
   }
 
   getSerieInCollection(id_serie) {

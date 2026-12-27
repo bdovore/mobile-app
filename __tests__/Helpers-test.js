@@ -45,8 +45,9 @@ describe('opening a fetched item', () => {
   });
 });
 
-// Stand-in for a Realm object: reading a field of a deleted object throws
-const realmObject = fields => {
+// Stand-in for an entry of the local database: the fields of a deleted entry
+// must not be read
+const databaseObject = fields => {
   let deleted = false;
   const obj = {
     isValid: () => !deleted,
@@ -72,11 +73,11 @@ const realmObject = fields => {
 
 describe('search filters', () => {
   it('skips the albums deleted from the database meanwhile', () => {
-    const kept = realmObject({
+    const kept = databaseObject({
       TITRE_TOME: 'Le Lotus bleu',
       NOM_SERIE: 'Tintin',
     });
-    const removed = realmObject({
+    const removed = databaseObject({
       TITRE_TOME: 'Tintin au Tibet',
       NOM_SERIE: 'Tintin',
     });
@@ -88,8 +89,8 @@ describe('search filters', () => {
   });
 
   it('skips the series deleted from the database meanwhile', () => {
-    const kept = realmObject({NOM_SERIE: 'Tintin'});
-    const removed = realmObject({NOM_SERIE: 'Tintin (fac-similé)'});
+    const kept = databaseObject({NOM_SERIE: 'Tintin'});
+    const removed = databaseObject({NOM_SERIE: 'Tintin (fac-similé)'});
     removed.delete();
 
     expect(
@@ -262,10 +263,10 @@ describe('series sort', () => {
   });
 
   it('skips the series and albums deleted from the database meanwhile', () => {
-    const kept = realmObject({ID_SERIE: 1, NOM_SERIE: 'Tintin'});
-    const removed = realmObject({ID_SERIE: 2, NOM_SERIE: 'Spirou'});
+    const kept = databaseObject({ID_SERIE: 1, NOM_SERIE: 'Tintin'});
+    const removed = databaseObject({ID_SERIE: 2, NOM_SERIE: 'Spirou'});
     removed.delete();
-    const album = realmObject({ID_SERIE: 1, scpseudo: 'Hergé'});
+    const album = databaseObject({ID_SERIE: 1, scpseudo: 'Hergé'});
     album.delete();
     const values = Helpers.getSerieSortValues([album], 1);
     expect(values.size).toBe(0);

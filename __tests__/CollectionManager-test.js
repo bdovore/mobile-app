@@ -2,12 +2,11 @@
  * synchronization with the server and local updates of the albums.
  */
 
-import {FakeRealm} from '../test-utils/FakeRealm';
+import * as FakeSQLite from '../test-utils/FakeSQLite';
 
-jest.mock('realm', () => ({
-  open: jest.fn(() => new Promise(() => {})),
-  deleteFile: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../test-utils/FakeSQLite'),
+);
 
 jest.mock('../api/APIManager', () => ({
   fetchCollectionData: jest.fn(() => Promise.resolve()),
@@ -38,7 +37,9 @@ jest.mock('../api/Helpers', () => {
 
 const APIManager = require('../api/APIManager');
 const Helpers = require('../api/Helpers');
-const CollectionManager = require('../api/CollectionManager').default;
+const {openLocalDatabase} = require('../api/LocalDatabase');
+let CollectionManager;
+let DatabaseSchemas;
 
 const serie = (ID_SERIE, extra = {}) => ({
   ID_SERIE,
@@ -58,7 +59,7 @@ const uid = a => a.ID_TOME * 1000000 + a.ID_EDITION;
 const addLocal = (table, entries) => {
   global.db.write(() => {
     entries.forEach(entry =>
-      global.db.create(
+      global.db.put(
         table,
         table === 'Series' ? entry : {...entry, _id: uid(entry)},
       ),
@@ -94,9 +95,26 @@ const page = (items, done = true, error = '') => ({
   totalItems: null,
 });
 
-beforeEach(() => {
+// Make the next write transactions fail
+const failWrites = () =>
+  jest.spyOn(global.db, 'write').mockImplementation(() => {
+    throw new Error('disk full');
+  });
+
+beforeAll(async () => {
+  await FakeSQLite.load();
+  // Opens the database when it is loaded
+  ({
+    default: CollectionManager,
+    DatabaseSchemas,
+  } = require('../api/CollectionManager'));
+  await CollectionManager.whenDatabaseReady();
+});
+
+beforeEach(async () => {
+  FakeSQLite.reset();
+  global.db = await openLocalDatabase(DatabaseSchemas);
   jest.clearAllMocks();
-  global.db = new FakeRealm({Series: 'ID_SERIE', Albums: '_id', Wishes: '_id'});
   global.isConnected = true;
   global.collectionFetched = true;
 });
@@ -589,7 +607,7 @@ describe('album updates', () => {
       CollectionManager.setAlbumReadFlag(album(1, 10, 100), true);
       CollectionManager.setAlbumLendFlag(album(1, 10, 100), true, done);
       const local = global.db.objectForPrimaryKey('Albums', uid(album(1, 10)));
-      local.isValid = () => false;
+      global.db.write(() => global.db.delete(local));
 
       answer();
       expect(sent().length).toBe(1);
@@ -614,7 +632,7 @@ describe('album updates', () => {
   });
 
   it('does not throw when the flags of an album cannot be reset', () => {
-    global.db.inWrite = true; // make the next write transaction fail
+    failWrites();
 
     expect(() =>
       CollectionManager.resetAlbumFlags(album(1, 10, 100)),
@@ -624,7 +642,7 @@ describe('album updates', () => {
 
   it('reports an error instead of crashing on an unexpected failure', () => {
     addLocal('Albums', [album(1, 10, 100)]);
-    global.db.inWrite = true; // make the next write transaction fail
+    failWrites();
     const callback = jest.fn();
 
     expect(() =>

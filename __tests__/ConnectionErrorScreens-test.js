@@ -6,9 +6,8 @@
 
 jest.spyOn(console, 'debug').mockImplementation(() => {});
 
-jest.mock('realm', () => ({
-  open: jest.fn(() => Promise.resolve({objects: () => []})),
-  deleteFile: jest.fn(),
+jest.mock('../api/LocalDatabase', () => ({
+  openLocalDatabase: jest.fn(() => Promise.resolve({objects: () => []})),
 }));
 jest.mock('@react-native-community/netinfo', () => ({
   fetch: jest.fn(() => Promise.resolve({isConnected: true})),
