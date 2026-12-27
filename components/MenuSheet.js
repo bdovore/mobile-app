@@ -30,6 +30,7 @@ import React from 'react';
 import {Image, Pressable, StyleSheet, Switch, Text, View} from 'react-native';
 
 import {DragArea} from './AnimatedModal';
+import {useNavigationBarHeight} from './BetweenSystemBars';
 import {BottomSheet} from './BottomSheet';
 import {Icon} from './Icon';
 import {CommonStyles} from '../styles/CommonStyles';
@@ -47,6 +48,7 @@ export function MenuSheet({
 }) {
   const theme = getMenuTheme();
   const close = () => visibleSetter?.(false);
+  const paddingBottom = Math.max(28, useNavigationBarHeight() + 12);
 
   return (
     <BottomSheet
@@ -54,7 +56,13 @@ export function MenuSheet({
       visibleSetter={close}
       modalProps={modalProps}
       containerStyle={CommonStyles.bottomSheetContainerStyle}>
-      <View style={[styles.sheet, {backgroundColor: theme.sheet}, style]}>
+      <View
+        testID="menu-sheet"
+        style={[
+          styles.sheet,
+          {backgroundColor: theme.sheet, paddingBottom},
+          style,
+        ]}>
         <DragArea>
           <View style={[styles.notch, {backgroundColor: theme.separator}]} />
 
@@ -283,7 +291,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 16,
-    paddingBottom: 28,
   },
   notch: {
     alignSelf: 'center',

@@ -1,13 +1,36 @@
-/* Icônes de la barre d'état (heure, batterie…) : blanches par défaut sur
- * Android, elles étaient invisibles sur les écrans clairs.
+/* Barre d'état (heure, batterie…) : ses icônes restent lisibles, et
+ * l'application ne la recouvre jamais, même si React Native l'étend dessous.
  */
 
 import React from 'react';
-import {Modal, Platform, StatusBar} from 'react-native';
+import {Platform, StatusBar, StyleSheet, Text} from 'react-native';
 import {SafeAreaInsetsContext} from 'react-native-safe-area-context';
 import renderer, {act} from 'react-test-renderer';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 
+import {AccountPage} from '../components/AccountForm';
 import {AnimatedModal} from '../components/AnimatedModal';
+import {BetweenSystemBars} from '../components/BetweenSystemBars';
+import {MenuSheet} from '../components/MenuSheet';
+
+// Le module natif mesure la place prise par les barres du système dans la
+// fenêtre, et rien pour ce qui est placé entre elles
+jest.mock('react-native-safe-area-context', () => {
+  const {createElement, useContext} = require('react');
+  const actual = jest.requireActual('react-native-safe-area-context');
+  const Context = actual.SafeAreaInsetsContext;
+  const SafeAreaProvider = ({children}) => {
+    const inner = useContext(Context);
+    const value = {
+      top: inner ? 0 : 40,
+      bottom: inner ? 0 : 48,
+      left: 0,
+      right: 0,
+    };
+    return createElement(Context.Provider, {value}, children);
+  };
+  return {...actual, SafeAreaProvider};
+});
 
 let mockScheme;
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
@@ -31,13 +54,56 @@ const barStyle = async element => {
   return style;
 };
 
+// Sur Android, la bande sous les icônes est foncée avec les deux thèmes
 it.each([
-  ['light', 'dark-content'],
+  ['light', Platform.OS === 'android' ? 'light-content' : 'dark-content'],
   ['dark', 'light-content'],
 ])('contraste avec le thème %s', async (scheme, expected) => {
   mockScheme = scheme;
   expect(await barStyle(<App />)).toBe(expected);
 });
+
+if (Platform.OS === 'android') {
+  it("affiche l'application entre deux bandes opaques", async () => {
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <BetweenSystemBars navigationBarColor="white">
+          <SafeAreaInsetsContext.Consumer>
+            {insets => <Text>{`${insets.top} ${insets.bottom}`}</Text>}
+          </SafeAreaInsetsContext.Consumer>
+        </BetweenSystemBars>,
+      );
+    });
+    const [status, content, navigation] = tree.toJSON();
+    expect(StyleSheet.flatten(status.props.style)).toEqual({
+      height: 40,
+      backgroundColor: '#303030',
+    });
+    expect(StyleSheet.flatten(navigation.props.style)).toEqual({
+      height: 48,
+      backgroundColor: 'white',
+    });
+    // Rien à laisser libre dans les écrans, placés entre les deux
+    expect(content.children).toEqual(['0 0']);
+    await act(async () => tree.unmount());
+  });
+
+  // Elles ont leur propre fenêtre, qui s'étend sous les boutons
+  it('les feuilles laissent libres les boutons de navigation', async () => {
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <BetweenSystemBars navigationBarColor="white">
+          <MenuSheet isVisible title="Paramètres" />
+        </BetweenSystemBars>,
+      );
+    });
+    const sheet = tree.root.findByProps({testID: 'menu-sheet'});
+    expect(StyleSheet.flatten(sheet.props.style).paddingBottom).toBe(60);
+    await act(async () => tree.unmount());
+  });
+}
 
 it("reste claire sur le fond noir de l'image en plein écran", async () => {
   const screen = (
@@ -57,20 +123,21 @@ it("reste claire sur l'écran assombri par une feuille ouverte", async () => {
   expect(await barStyle(<AnimatedModal isVisible={false} />)).toBeUndefined();
 });
 
-it("n'ouvre la feuille qu'une fois la barre éclaircie sur Android", async () => {
-  const platform = jest.replaceProperty(Platform, 'OS', 'android');
-  jest.useFakeTimers();
+it("ne recouvre pas la barre d'état avec les écrans de compte", async () => {
   let tree;
   await act(async () => {
-    tree = renderer.create(<AnimatedModal isVisible />);
+    tree = renderer.create(
+      <SafeAreaInsetsContext.Provider
+        value={{top: 40, bottom: 0, left: 0, right: 0}}>
+        <AccountPage title="Connexion" showLogo />
+      </SafeAreaInsetsContext.Provider>,
+    );
   });
-  expect(tree.root.findByType(StatusBar).props.barStyle).toBe('light-content');
-  expect(tree.root.findAllByType(Modal)).toHaveLength(0);
-
-  await act(async () => jest.advanceTimersByTime(50));
-  expect(tree.root.findAllByType(Modal)).toHaveLength(1);
-
+  // Autour de la partie défilante, qui passerait sinon sous la barre
+  const page = tree.root.findByProps({testID: 'account-page'});
+  expect(StyleSheet.flatten(page.props.style).paddingTop).toBe(40);
+  expect(page.findAllByType(KeyboardAwareScrollView)).toHaveLength(1);
+  // Le fond de la page suit le thème : les icônes aussi
+  expect(tree.root.findAllByType(StatusBar)).toHaveLength(0);
   await act(async () => tree.unmount());
-  jest.useRealTimers();
-  platform.restore();
 });

@@ -33,7 +33,6 @@ import {
   useWindowDimensions,
   Platform,
   Switch,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -107,8 +106,10 @@ export function AccountPage({
   const [heroSize, setHeroSize] = useState({width: 0, height: 0});
   const heroImageStyle = heroBackgroundStyle(heroSize);
   return (
-    <View style={[styles.flex, {backgroundColor: c.bg}]}>
-      {showLogo ? <StatusBar barStyle="dark-content" /> : null}
+    // The page starts below the status bar, and does not scroll behind it
+    <View
+      testID="account-page"
+      style={[styles.flex, {backgroundColor: c.bg, paddingTop: insets.top}]}>
       {/* Scrolls the focused field above the virtual keyboard, also on
           Android 15+ where the window is no longer resized for it */}
       <KeyboardAwareScrollView
@@ -119,10 +120,7 @@ export function AccountPage({
         {showLogo ? (
           <View
             onLayout={e => setHeroSize(e.nativeEvent.layout)}
-            style={[
-              styles.hero,
-              {backgroundColor: c.hero, paddingTop: insets.top + 36},
-            ]}>
+            style={[styles.hero, {backgroundColor: c.hero}]}>
             {heroImageStyle ? (
               // White layer + image faded together, so the white bottom of the
               // image blends seamlessly with the area below it
@@ -150,7 +148,7 @@ export function AccountPage({
             </Text>
           </View>
         ) : (
-          <View style={{height: insets.top + 56}} />
+          <View style={styles.noHero} />
         )}
         <View
           style={[
@@ -488,6 +486,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     paddingHorizontal: 32,
+    paddingTop: 36,
     paddingBottom: 56,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
@@ -502,6 +501,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   heroImage: {position: 'absolute'},
+  noHero: {height: 56},
   tagline: {marginTop: 6, fontSize: 15, fontWeight: '600', opacity: 0.85},
   card: {
     width: '100%',

@@ -27,8 +27,6 @@ const render = ({children = <Text>Contenu</Text>, ...props}) => {
   act(() => {
     tree ? tree.update(element) : (tree = renderer.create(element));
   });
-  // Sur Android, la fenêtre s'ouvre à l'image suivante
-  act(() => jest.advanceTimersByTime(20));
 };
 const contents = () => tree.root.findAllByType(Text).length;
 const settle = () => act(() => jest.runAllTimers());
