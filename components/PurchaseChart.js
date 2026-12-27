@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth * 2,
   },
   columns: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: 'row',
     alignItems: 'flex-end',
   },

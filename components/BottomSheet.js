@@ -33,8 +33,10 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
+  useWindowDimensions,
 } from 'react-native';
-import Modal from 'react-native-modal';
+
+import {AnimatedModal} from './AnimatedModal';
 
 export function BottomSheet({
   props,
@@ -44,6 +46,7 @@ export function BottomSheet({
   modalProps = {},
   children,
 }) {
+  const {width} = useWindowDimensions();
   const scrollRef = useRef(null);
   // Room made below the sheet for the keyboard. Android does not resize the
   // window of a modal for the keyboard (nor iOS): the keyboard covers the
@@ -82,18 +85,13 @@ export function BottomSheet({
   }, [isVisible]);
 
   return (
-    <Modal
-      animationType="slide"
-      transparent={true}
+    <AnimatedModal
       isVisible={isVisible}
-      onBackdropPress={() => visibleSetter(false)}
-      onRequestClose={() => visibleSetter(false)}
-      onSwipeComplete={() => visibleSetter(false)}
-      swipeDirection={['down', 'right']}
-      useNativeDriver={false}
-      propagateSwipe={true}
-      {...modalProps}
-      style={styles.modalStyle}>
+      onClose={() => visibleSetter(false)}
+      onHidden={modalProps.onModalHide}
+      swipeDirections={['down', 'right']}
+      scrollable={true}
+      style={[styles.modalStyle, {margin: width * 0.05}]}>
       {/* The sheet is pushed to the bottom by an empty space above it (a tap
           there closes it, as on the backdrop). Taller than the screen, it
           scrolls from its top: it no longer overflows above the screen, out
@@ -115,7 +113,7 @@ export function BottomSheet({
         />
         {children}
       </ScrollView>
-    </Modal>
+    </AnimatedModal>
   );
 }
 

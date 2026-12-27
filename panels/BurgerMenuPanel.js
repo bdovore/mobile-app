@@ -28,7 +28,6 @@
 
 import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import Modal from 'react-native-modal';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   useNavigation,
@@ -37,11 +36,15 @@ import {
 } from '@react-navigation/native';
 
 import {getMenuTheme, TabBarHeight} from '../styles/MenuTheme';
+import {AnimatedModal} from '../components/AnimatedModal';
 import {Icon} from '../components/Icon';
 import {useConnectivity} from '../hooks/useConnectivity';
 import CollectionManager from '../api/CollectionManager';
 import AboutPanel from './AboutPanel';
 import SettingsPanel from './SettingsPanel';
+import {ScannerParams} from '../routes/ScreenIds';
+
+const ScannerRoute = {screen: 'Rechercher', params: ScannerParams};
 
 function BurgerMenuPanel({isVisible, visibleSetter}) {
   const [showAboutPanel, setShowAboutPanel] = useState(false);
@@ -70,8 +73,16 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
       : null;
   };
 
+  // The menu is outside of the tabs: a screen is opened from its tab
   const navigate = screen => {
-    navigation.navigate(screen);
+    if (screen === 'Login') {
+      navigation.navigate('Login');
+    } else {
+      navigation.navigate(
+        'CoreTab',
+        screen === 'BarcodeScanner' ? ScannerRoute : {screen},
+      );
+    }
     close();
   };
 
@@ -124,21 +135,14 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
   );
 
   return (
-    <Modal
+    <AnimatedModal
       coverScreen={false}
       isVisible={isVisible}
-      animationIn="fadeInUp"
-      animationOut="fadeOutDown"
-      animationInTiming={220}
-      animationOutTiming={180}
+      onClose={close}
+      fade={true}
+      openDuration={220}
+      closeDuration={180}
       backdropOpacity={0.35}
-      backdropTransitionOutTiming={0}
-      onBackdropPress={close}
-      onRequestClose={close}
-      onSwipeComplete={close}
-      swipeDirection={['down']}
-      useNativeDriver={true}
-      hideModalContentWhileAnimating={true}
       style={styles.modal}>
       <View
         style={[
@@ -282,7 +286,7 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
           setShowAboutPanel(visible);
         }}
       />
-    </Modal>
+    </AnimatedModal>
   );
 }
 

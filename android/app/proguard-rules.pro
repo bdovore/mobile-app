@@ -28,3 +28,8 @@
 # d'autres classes, son champ devient un Object relu avec un check-cast vers ColorSpace, qui plante
 # sous Android 7 (NoClassDefFoundError). Empêche la fusion de ces classes utilitaires.
 -keep class com.facebook.imageutils.** { *; }
+
+# ML Kit (scanner de codes-barres) : ces classes sont créées par leur nom au démarrage. La règle
+# fournie par la bibliothèque ne garde plus leur constructeur depuis AGP 9 : la caméra restait
+# bloquée sur « Initialisation de la caméra… », en release seulement.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

@@ -29,6 +29,7 @@
 import React from 'react';
 import {Image, Pressable, StyleSheet, Switch, Text, View} from 'react-native';
 
+import {DragArea} from './AnimatedModal';
 import {BottomSheet} from './BottomSheet';
 import {Icon} from './Icon';
 import {CommonStyles} from '../styles/CommonStyles';
@@ -54,38 +55,40 @@ export function MenuSheet({
       modalProps={modalProps}
       containerStyle={CommonStyles.bottomSheetContainerStyle}>
       <View style={[styles.sheet, {backgroundColor: theme.sheet}, style]}>
-        <View style={[styles.notch, {backgroundColor: theme.separator}]} />
+        <DragArea>
+          <View style={[styles.notch, {backgroundColor: theme.separator}]} />
 
-        {title ? (
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text
-                style={[styles.headerTitle, {color: theme.text}]}
-                numberOfLines={1}>
-                {title}
-              </Text>
-              {subtitle ? (
+          {title ? (
+            <View style={styles.header}>
+              <View style={styles.headerText}>
                 <Text
-                  style={[styles.headerSubtitle, {color: theme.muted}]}
-                  numberOfLines={2}>
-                  {subtitle}
+                  style={[styles.headerTitle, {color: theme.text}]}
+                  numberOfLines={1}>
+                  {title}
                 </Text>
-              ) : null}
+                {subtitle ? (
+                  <Text
+                    style={[styles.headerSubtitle, {color: theme.muted}]}
+                    numberOfLines={2}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              <Pressable
+                onPress={close}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+                style={({pressed}) => [
+                  styles.closeButton,
+                  {backgroundColor: theme.chip},
+                  pressed && {opacity: 0.6},
+                ]}>
+                <Icon name="close" size={18} color={theme.text} />
+              </Pressable>
             </View>
-            <Pressable
-              onPress={close}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Fermer"
-              style={({pressed}) => [
-                styles.closeButton,
-                {backgroundColor: theme.chip},
-                pressed && {opacity: 0.6},
-              ]}>
-              <Icon name="close" size={18} color={theme.text} />
-            </Pressable>
-          </View>
-        ) : null}
+          ) : null}
+        </DragArea>
 
         {children}
       </View>

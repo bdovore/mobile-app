@@ -1259,7 +1259,7 @@ const styles = StyleSheet.create({
   },
   // Placeholder pendant l'init caméra
   cameraPlaceholder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'black',
     justifyContent: 'center',
     alignItems: 'center',

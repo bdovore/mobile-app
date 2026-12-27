@@ -40,3 +40,7 @@ export const getSerieScreenId = ({params}) =>
 
 export const getAuteurScreenId = ({params}) =>
   params?.author?.ID_AUTEUR ? String(params.author.ID_AUTEUR) : undefined;
+
+// Params of the search tab that open the scanner above the search screen, from
+// another tab: a screen is only known by its own stack
+export const ScannerParams = {screen: 'BarcodeScanner', initial: false};

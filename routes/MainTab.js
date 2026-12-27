@@ -29,7 +29,6 @@
 import React, {useEffect, useState} from 'react';
 import {
   AppState,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -39,7 +38,6 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {createStackNavigator} from '@react-navigation/stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {useRoute, getFocusedRouteNameFromRoute} from '@react-navigation/native';
 
 import {bdovored, bdovorlightred} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
@@ -175,15 +173,14 @@ const authorScreenButtons = item => {
 };
 
 const headerCommonOptions = {
-  headerTruncatedBackTitle: '',
+  headerBackTruncatedTitle: '',
   headerShadowVisible: false,
   headerTitleStyle: {fontWeight: '700'},
   // Le titre se réduit pour laisser toute leur place aux boutons : sur iOS,
   // les deux côtés doivent garder leur largeur, sinon le libellé du bouton
   // retour déborde sur le titre centré.
   // il vaut mieux masquer le label sur ios sinon le titre n'est quasiment pas affiché dans la plupart des cas
-  headerBackTitleVisible: Platform.OS === 'ios' ? false : undefined,
-
+  headerBackButtonDisplayMode: 'minimal',
   headerTitleContainerStyle: {flexShrink: 1},
   headerLeftContainerStyle: {flexBasis: 'auto'},
   headerRightContainerStyle: {flexBasis: 'auto'},
@@ -271,7 +268,7 @@ function useCollectionGenre(initialGenre = 0, noAllEntry = false) {
   return [collectionGenre, genreTitle];
 }
 
-function CollectionScreens({navigation}) {
+function CollectionScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   const [collectionGenre, genreTitle] = useCollectionGenre();
@@ -283,8 +280,8 @@ function CollectionScreens({navigation}) {
       <CollectionStack.Screen
         name="Ma collection "
         component={CollectionScreen}
-        options={({route}) => {
-          route.params = {collectionGenre: collectionGenre};
+        initialParams={{collectionGenre}}
+        options={({route, navigation}) => {
           return {
             headerTitle: genreTitle(route, navigation),
             headerRight: () => (
@@ -335,7 +332,7 @@ function CollectionScreens({navigation}) {
   );
 }
 
-function WishlistScreens({navigation}) {
+function WishlistScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   const [collectionGenre, genreTitle] = useCollectionGenre();
@@ -347,8 +344,8 @@ function WishlistScreens({navigation}) {
       <WishlistStack.Screen
         name="Mes envies"
         component={WishlistScreen}
-        options={({route}) => {
-          route.params = {collectionGenre: collectionGenre};
+        initialParams={{collectionGenre}}
+        options={({route, navigation}) => {
           // The share button is set by the screen: it shares the albums shown
           return {
             headerTitle: genreTitle(route, navigation),
@@ -360,7 +357,7 @@ function WishlistScreens({navigation}) {
   );
 }
 
-function ToCompleteScreens({navigation}) {
+function ToCompleteScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   const [collectionGenre, genreTitle] = useCollectionGenre();
@@ -372,8 +369,8 @@ function ToCompleteScreens({navigation}) {
       <ToCompleteStack.Screen
         name="Albums manquants"
         component={ToCompleteScreen}
-        options={({route}) => {
-          route.params = {collectionGenre: collectionGenre};
+        initialParams={{collectionGenre}}
+        options={({route, navigation}) => {
           return {
             headerTitle: genreTitle(route, navigation),
           };
@@ -384,7 +381,7 @@ function ToCompleteScreens({navigation}) {
   );
 }
 
-function NewsScreens({navigation}) {
+function NewsScreens() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
   // The news are always about a genre: BD by default, no "all" entry
@@ -397,8 +394,8 @@ function NewsScreens({navigation}) {
       <NewsStack.Screen
         name="Actualité "
         component={NewsScreen}
-        options={({route}) => {
-          route.params = {collectionGenre: collectionGenre};
+        initialParams={{collectionGenre}}
+        options={({route, navigation}) => {
           return {
             headerTitle: genreTitle(route, navigation),
           };
@@ -503,28 +500,20 @@ function CommentsScreens() {
   );
 }
 
+// Hidden tabs, only reached from the Plus menu
+const MoreRoutes = ['Critiques', 'CollectionStat', 'Dashboard', 'Prets'];
+
 export function CoreTab() {
   // Re-render (header and tab colors) when the system theme changes
   useColorScheme();
 
   const [showBurgerMenuPanel, setShowBurgerMenuPanel] = useState(false);
-  const route = useRoute();
-  const routeName = getFocusedRouteNameFromRoute(route) ?? '';
-
-  const isMoreItemEnabled = () => {
-    if (showBurgerMenuPanel) {
-      return true;
-    }
-    switch (routeName) {
-      case 'Critiques':
-      case 'CollectionStat':
-      case 'Dashboard':
-      case 'Prets':
-        return true;
-      default:
-        break;
-    }
-    return false;
+  // The Plus tab is highlighted while its menu, or a screen opened from it, is
+  // shown. The state of the tabs is read when they are drawn: this component is
+  // not rendered again when the tab changes.
+  const isMoreItemEnabled = navigation => {
+    const {routes, index} = navigation.getState();
+    return showBurgerMenuPanel || MoreRoutes.includes(routes[index].name);
   };
 
   const onToggleBurgerMenuPanel = () => {
@@ -582,8 +571,7 @@ export function CoreTab() {
             borderTopColor: theme.separator,
             elevation: 0,
           },
-        }}
-        animationEnabled={true}>
+        }}>
         <Tab.Screen
           name="Ma collection"
           component={CollectionScreens}
@@ -646,7 +634,7 @@ export function CoreTab() {
         <Tab.Screen
           name="Plus"
           component={SearchScreens}
-          options={{
+          options={({navigation}) => ({
             tabBarItemStyle: tabStyles.narrowItem,
             tabBarButton: ({onPress, onLongPress, ...props}) => (
               <Pressable
@@ -660,8 +648,10 @@ export function CoreTab() {
                 style={[
                   tabStyles.label,
                   {
-                    color: isMoreItemEnabled() ? theme.accent : theme.muted,
-                    fontWeight: isMoreItemEnabled() ? '600' : '500',
+                    color: isMoreItemEnabled(navigation)
+                      ? theme.accent
+                      : theme.muted,
+                    fontWeight: isMoreItemEnabled(navigation) ? '600' : '500',
                   },
                 ]}>
                 Plus
@@ -672,10 +662,10 @@ export function CoreTab() {
                 'dots-horizontal-circle-outline',
                 p,
                 'dots-horizontal-circle',
-                isMoreItemEnabled(),
+                isMoreItemEnabled(navigation),
               );
             },
-          }}
+          })}
         />
         <Tab.Screen
           name="Dashboard"

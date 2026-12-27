@@ -83,6 +83,7 @@ import {SerieItem} from '../components/SerieItem';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
+import {ScannerParams} from '../routes/ScreenIds';
 import CollectionManager from '../api/CollectionManager';
 
 // Sort modes of the albums (see AlbumSortModes), in the order of the menu
@@ -870,7 +871,7 @@ function CollectionScreen({route, navigation}) {
             <TouchableOpacity
               onPress={() => {
                 if (global.isConnected) {
-                  navigation.push('BarcodeScanner');
+                  navigation.navigate('Rechercher', ScannerParams);
                 }
               }}
               title="Search"
