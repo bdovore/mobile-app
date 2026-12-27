@@ -47,13 +47,6 @@ jest.mock('../components/MenuSheet', () => ({
   MenuRow: 'MenuRow',
 }));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
-jest.mock('react-native-elements', () => {
-  const Item = props =>
-    require('react').createElement('ListItem', props, props.children);
-  Item.Content = 'ListItemContent';
-  Item.Title = 'ListItemTitle';
-  return {ListItem: Item};
-});
 jest.mock('../api/APIManager', () => ({
   fetchSerieAlbums: jest.fn(),
   fetchExcludeStatusOfSerieAlbums: jest.fn(),

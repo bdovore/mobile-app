@@ -38,10 +38,10 @@ import {
 } from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Image} from 'react-native-elements';
 
 import {CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
+import {LoadingImage} from '../components/LoadingImage';
 
 const screen = Dimensions.get('window');
 const MAX_SCALE = 4;
@@ -116,13 +116,11 @@ function ImageScreen({route, navigation}) {
                 transform: [{scale: scaleValue}, {translateX}, {translateY}],
               },
             ]}>
-            <Image
+            <LoadingImage
               source={{uri: route.params.source}}
               style={styles.image}
               resizeMode="contain"
-              PlaceholderContent={
-                <ActivityIndicator size="small" color="white" />
-              }
+              placeholder={<ActivityIndicator size="small" color="white" />}
             />
           </Animated.View>
         </Animated.View>

@@ -41,11 +41,6 @@ jest.mock('../api/Helpers', () => ({
 jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {progressBarStyle: {color: 'red'}, iconStyle: {color: 'black'}},
 }));
-jest.mock('react-native-elements', () => ({
-  ButtonGroup: 'ButtonGroup',
-  ListItem: 'ListItem',
-  SearchBar: 'SearchBar',
-}));
 jest.mock('react-native-progress', () => ({Bar: 'ProgressBar'}));
 jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));

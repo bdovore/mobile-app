@@ -8,10 +8,6 @@ import {Text} from 'react-native';
 import {COVER_RETRY_DELAYS, CoverImage} from '../components/CoverImage';
 import SettingsManager from '../api/SettingsManager';
 
-jest.mock('react-native-elements', () => {
-  const Image = 'Image';
-  return {Image};
-});
 jest.mock('../api/SettingsManager', () => {
   const manager = {isWifiConnected: jest.fn(() => true)};
   // Same rule as the real SettingsManager

@@ -18,7 +18,6 @@ jest.mock('../components/LoadingIndicator', () => {
 jest.mock('../components/CollapsableSection', () => ({
   CollapsableSection: ({children}) => children,
 }));
-jest.mock('react-native-elements/dist/helpers', () => ({ScreenWidth: 400}));
 jest.mock('../api/CollectionManager', () => ({
   getAlbumInCollection: jest.fn(),
   getAlbums: jest.fn(() => []),

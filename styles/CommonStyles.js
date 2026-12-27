@@ -27,7 +27,6 @@
  */
 
 import {Dimensions, StyleSheet} from 'react-native';
-import EStyleSheet from 'react-native-extended-stylesheet';
 
 import SettingsManager from '../api/SettingsManager';
 
@@ -48,167 +47,180 @@ export let AlbumImageHeight =
   AlbumImageWidth * (FullAlbumImageHeight / FullAlbumImageWidth);
 export let AlbumItemHeight = AlbumImageHeight + 1;
 
-export function rebuildSheet() {
-  EStyleSheet.build({
-    // System variable of EStyleSheet, used as the key of its cache: it must
-    // change with the theme for the styles to be computed again
-    $theme: global.isDarkMode ? 'dark' : 'light',
-    $rem: Dimensions.get('window').width > 340 ? 16 : 14,
-    $bg: global.isDarkMode ? bdovordarkgray : 'white',
-    $textcolor: global.isDarkMode ? 'white' : 'black',
-    $red: global.isDarkMode ? bdovorlightred : bdovored,
-    $buttongroupcolor: global.isDarkMode ? '#333' : '#eee',
+// Styles of the light or dark theme
+const createStyles = isDarkMode => {
+  const background = isDarkMode ? bdovordarkgray : 'white';
+  const textColor = isDarkMode ? 'white' : 'black';
+  const red = isDarkMode ? bdovorlightred : bdovored;
+  const separatorColor = isDarkMode ? '#333' : '#eee';
+  // Smaller texts on the narrow screens
+  const baseFontSize = Dimensions.get('window').width > 340 ? 16 : 14;
+
+  return StyleSheet.create({
+    screenStyle: {
+      backgroundColor: background,
+      flex: 1,
+    },
+
+    // *************
+    // Image styles
+    albumImageStyle: {
+      marginLeft: 5,
+      marginRight: 5,
+      resizeMode: 'contain',
+      width: AlbumImageWidth,
+      height: AlbumImageHeight, // respect the aspect ratio
+    },
+    fullAlbumImageStyle: {
+      resizeMode: 'contain',
+      width: windowWidth * 0.8,
+      height: FullAlbumImageHeight,
+    },
+    sponsorIcon: {
+      height: 33,
+      aspectRatio: 4,
+      borderWidth: StyleSheet.hairlineWidth * 2,
+      borderColor: 'lightgrey',
+      marginRight: 10,
+    },
+    iconStyle: {
+      color: textColor, // #222
+    },
+
+    // ************
+    // Text styles
+
+    defaultText: {
+      color: textColor,
+    },
+    itemText: {
+      color: bdovorgray,
+    },
+    center: {
+      textAlign: 'center',
+    },
+    smallerText: {
+      fontSize: 0.7 * baseFontSize,
+    },
+    evenSmallerText: {
+      fontSize: 0.5 * baseFontSize,
+    },
+    errorTextStyle: {
+      color: red,
+      textAlign: 'center',
+      fontSize: 14,
+    },
+    linkText: {
+      color: red, //'dodgerblue',
+      //textDecorationLine: 'underline',
+    },
+
+    //****************
+    // Markers styles
+
+    markerStyle: {
+      alignItems: 'center',
+      alignContent: 'center',
+      minWidth: 48,
+      paddingVertical: 8,
+      zIndex: 2,
+    },
+    markerAlbumItemStyle: {
+      paddingRight: 5,
+      position: 'absolute',
+      bottom: 0,
+      right: -7,
+      zIndex: 2,
+    },
+    markerIconStyle: {
+      textAlign: 'center',
+      paddingTop: 3,
+      borderWidth: 0.5,
+      borderColor: bdovorgray,
+      borderRadius: 3,
+      width: 32,
+      height: 32,
+    },
+    markerChipStyle: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      borderWidth: StyleSheet.hairlineWidth * 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    markerTextStyle: {
+      fontSize: 9.5,
+      marginTop: 3,
+    },
+    markIconEnabled: {
+      color: 'green',
+    },
+    markWishIconEnabled: {
+      color: red,
+    },
+    markIconDisabled: {
+      color: textColor,
+    },
+
+    //**********************
+    // Bottom sheets styles
+    bottomSheetContainerStyle: {
+      backgroundColor: 'rgba(0.5, 0.25, 0, 0.2)',
+    },
+
+    //***************
+    // Toolbars (sélecteur + boutons en haut des listes, recherche en tête de liste)
+    toolbarStyle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+      gap: 8,
+    },
+    listSearchHeaderStyle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      gap: 8,
+      backgroundColor: background,
+    },
+
+    //*********************
+    // Rating stars styles
+    ratingStarColor: {
+      color: 'orange', //$textcolor',
+      backgroundColor: background,
+    },
+
+    //*********************
+    // Progress bar styles
+    progressBarStyle: {
+      marginHorizontal: 10,
+      marginVertical: 1,
+      color: 'rgba(153, 0, 0, 1)',
+    },
+
+    separatorStyle: {
+      borderBottomColor: separatorColor,
+      borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    },
   });
-  console.debug('Rebuild sheet');
+};
+
+const stylesByTheme = {};
+
+// Styles of the current theme. The object is always the same: its content is
+// replaced by rebuildSheet.
+export const CommonStyles = {};
+
+// To call when the theme changes
+export function rebuildSheet() {
+  const theme = global.isDarkMode ? 'dark' : 'light';
+  // Computed once: a style is the same object as long as the theme is the same
+  stylesByTheme[theme] =
+    stylesByTheme[theme] ?? createStyles(!!global.isDarkMode);
+  Object.assign(CommonStyles, stylesByTheme[theme]);
 }
 
-export let CommonStyles = EStyleSheet.create({
-  screenStyle: {
-    backgroundColor: '$bg',
-    flex: 1,
-  },
-
-  // *************
-  // Image styles
-  albumImageStyle: {
-    marginLeft: 5,
-    marginRight: 5,
-    resizeMode: 'contain',
-    width: AlbumImageWidth,
-    height: AlbumImageHeight, // respect the aspect ratio
-  },
-  fullAlbumImageStyle: {
-    resizeMode: 'contain',
-    width: windowWidth * 0.8,
-    height: FullAlbumImageHeight,
-  },
-  sponsorIcon: {
-    height: 33,
-    aspectRatio: 4,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'lightgrey',
-    marginRight: 10,
-  },
-  iconStyle: {
-    color: '$textcolor', // #222
-  },
-
-  // ************
-  // Text styles
-
-  defaultText: {
-    color: '$textcolor',
-  },
-  itemText: {
-    color: bdovorgray,
-  },
-  center: {
-    textAlign: 'center',
-  },
-  smallerText: {
-    fontSize: '0.7rem',
-  },
-  evenSmallerText: {
-    fontSize: '0.5rem',
-  },
-  errorTextStyle: {
-    color: '$red',
-    textAlign: 'center',
-    fontSize: 14,
-  },
-  linkText: {
-    color: '$red', //'dodgerblue',
-    //textDecorationLine: 'underline',
-  },
-
-  //****************
-  // Markers styles
-
-  markerStyle: {
-    alignItems: 'center',
-    alignContent: 'center',
-    minWidth: 48,
-    paddingVertical: 8,
-    zIndex: 2,
-  },
-  markerAlbumItemStyle: {
-    paddingRight: 5,
-    position: 'absolute',
-    bottom: 0,
-    right: -7,
-    zIndex: 2,
-  },
-  markerIconStyle: {
-    textAlign: 'center',
-    paddingTop: 3,
-    borderWidth: 0.5,
-    borderColor: bdovorgray,
-    borderRadius: 3,
-    width: 32,
-    height: 32,
-  },
-  markerChipStyle: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markerTextStyle: {
-    fontSize: 9.5,
-    marginTop: 3,
-  },
-  markIconEnabled: {
-    color: 'green',
-  },
-  markWishIconEnabled: {
-    color: '$red',
-  },
-  markIconDisabled: {
-    color: '$textcolor',
-  },
-
-  //**********************
-  // Bottom sheets styles
-  bottomSheetContainerStyle: {
-    backgroundColor: 'rgba(0.5, 0.25, 0, 0.2)',
-  },
-
-  //***************
-  // Toolbars (sélecteur + boutons en haut des listes, recherche en tête de liste)
-  toolbarStyle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    gap: 8,
-  },
-  listSearchHeaderStyle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    gap: 8,
-    backgroundColor: '$bg',
-  },
-
-  //*********************
-  // Rating stars styles
-  ratingStarColor: {
-    color: 'orange', //$textcolor',
-    backgroundColor: '$bg',
-  },
-
-  //*********************
-  // Progress bar styles
-  progressBarStyle: {
-    marginHorizontal: 10,
-    marginVertical: 1,
-    color: 'rgba(153, 0, 0, 1)',
-  },
-
-  separatorStyle: {
-    borderBottomColor: '$buttongroupcolor',
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
-  },
-});
+rebuildSheet();
