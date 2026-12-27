@@ -44,7 +44,6 @@ import {
   BackHandler,
   Modal,
   PanResponder,
-  Platform,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -97,20 +96,6 @@ export function AnimatedModal({
   if (isVisible && !mounted) {
     setMounted(true);
   }
-  // On Android, the native window keeps for good the status bar style that the
-  // screen has when it opens: it only opens once this style is applied.
-  const waitsStyle = coverScreen && Platform.OS === 'android';
-  const [styled, setStyled] = useState(false);
-  useEffect(() => {
-    if (!mounted || !waitsStyle) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => setStyled(true));
-    return () => {
-      cancelAnimationFrame(frame);
-      setStyled(false);
-    };
-  }, [mounted, waitsStyle]);
 
   // Offset of the content from its place, and visibility of the backdrop
   const [offset] = useState(() => new Animated.ValueXY({x: 0, y: height}));
@@ -246,19 +231,15 @@ export function AnimatedModal({
   );
 
   return coverScreen ? (
-    <>
+    <Modal
+      transparent={true}
+      animationType="none"
+      supportedOrientations={['portrait', 'landscape']}
+      onRequestClose={close}>
       {/* The backdrop darkens the whole screen */}
       <StatusBar barStyle="light-content" />
-      {(styled || !waitsStyle) && (
-        <Modal
-          transparent={true}
-          animationType="none"
-          supportedOrientations={['portrait', 'landscape']}
-          onRequestClose={close}>
-          {content}
-        </Modal>
-      )}
-    </>
+      {content}
+    </Modal>
   ) : (
     <View
       pointerEvents="box-none"
