@@ -36,6 +36,7 @@ jest.mock('../api/Helpers', () => {
 });
 
 const APIManager = require('../api/APIManager');
+const AuthManager = require('../api/AuthManager');
 const Helpers = require('../api/Helpers');
 const {openLocalDatabase} = require('../api/LocalDatabase');
 let CollectionManager;
@@ -982,5 +983,96 @@ describe('wishing a whole serie', () => {
       expect.any(String),
       'Erreur de connexion au serveur.',
     );
+  });
+});
+
+describe('changes made by the app during a synchronization', () => {
+  const T0 = '2026-12-20 10:00:00';
+  const T1 = '2026-12-20 10:05:00';
+  let sendAlbums;
+
+  // Starts a sync, up to the first page of the albums (of two)
+  const startSync = firstPage => {
+    APIManager.fetchCollectionData.mockImplementation(
+      (request, context, callback) => {
+        if (request === 'Userserie') {
+          callback({...page([serie(100)]), totalItems: 1});
+        } else {
+          sendAlbums = (items, done, totalItems) =>
+            callback({...page(items, done), totalItems});
+        }
+        return Promise.resolve();
+      },
+    );
+    APIManager.fetchWishlist.mockImplementation((context, callback) => {
+      callback({...page([]), totalItems: 0});
+      return Promise.resolve();
+    });
+    CollectionManager.fetchCollection(null, () => {});
+    sendAlbums(firstPage, false, 2);
+  };
+  const inCollection = a => CollectionManager.getAlbumInCollection(a);
+
+  beforeEach(() => {
+    global.serverTimestamp = T0;
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) =>
+      callback({error: ''}),
+    );
+    APIManager.deleteAlbumInCollection.mockImplementation((id, callback) =>
+      callback({error: ''}),
+    );
+  });
+
+  it('keeps an album added meanwhile, and removes the obsolete ones', () => {
+    addLocal('Albums', [album(3, 30, 100)]);
+    startSync([album(1, 10, 100)]);
+    CollectionManager.addAlbumToCollection(album(9, 90, 100));
+    global.serverTimestamp = T1;
+    sendAlbums([album(2, 20, 100)], true, 2);
+
+    expect(inCollection(album(9, 90, 100))).not.toBeNull();
+    expect(inCollection(album(3, 30, 100))).toBeNull();
+    // The collection is in sync: nothing changed elsewhere
+    expect(Helpers.saveTimestamp).toHaveBeenCalledWith(T1);
+
+    // The next sync is the reference again
+    startSync([album(1, 10, 100)]);
+    sendAlbums([album(2, 20, 100)], true, 2);
+    expect(inCollection(album(9, 90, 100))).toBeNull();
+  });
+
+  it('keeps the mark and the removal of an album', () => {
+    addLocal('Albums', [
+      album(1, 10, 100, {FLG_LU: 'N'}),
+      album(2, 20, 100, {FLG_LU: 'N'}),
+    ]);
+    startSync([]);
+    CollectionManager.setAlbumReadFlag(album(1, 10, 100), true);
+    CollectionManager.removeAlbumFromCollection(album(2, 20, 100));
+    // Prepared by the server before these changes
+    sendAlbums([album(1, 10, 100, {FLG_LU: 'N'}), album(2, 20, 100)], true, 2);
+    expect(inCollection(album(1, 10, 100)).FLG_LU).toBe('O');
+    expect(inCollection(album(2, 20, 100))).toBeNull();
+  });
+
+  it('keeps a mark still being sent when the sync starts', () => {
+    addLocal('Albums', [album(1, 10, 100, {FLG_LU: 'N'})]);
+    let answer;
+    APIManager.updateAlbumInCollection.mockImplementation((id, callback) => {
+      answer = callback;
+    });
+    CollectionManager.setAlbumReadFlag(album(1, 10, 100), true);
+    startSync([]);
+    answer({error: ''});
+    sendAlbums([album(1, 10, 100, {FLG_LU: 'N'})], true, 1);
+    expect(inCollection(album(1, 10, 100)).FLG_LU).toBe('O');
+  });
+
+  it('is not in sync if the collection was changed elsewhere meanwhile', () => {
+    startSync([album(1, 10, 100)]);
+    global.serverTimestamp = T1;
+    AuthManager.notifyCollectionChange(T1);
+    sendAlbums([album(2, 20, 100)], true, 2);
+    expect(Helpers.saveTimestamp).toHaveBeenCalledWith(T0);
   });
 });

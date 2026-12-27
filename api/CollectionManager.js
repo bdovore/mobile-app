@@ -27,6 +27,7 @@
  */
 
 import * as APIManager from '../api/APIManager';
+import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
 import {
   deleteLocalDatabase,
@@ -263,8 +264,14 @@ class CCollectionManager {
     Helpers.setAndSaveGlobal('collectionFetched', false);
   }
 
-  saveTimestamp() {
-    Helpers.saveTimestamp();
+  // Remembers the albums and series changed by the app from now on: the pages
+  // of the sync may have been prepared by the server before these changes, and
+  // must not undo them. The changes already waiting for the server count too.
+  trackLocalChanges() {
+    global.db.trackChanges();
+    this.find('Albums', album =>
+      this.editionUpdates.has(String(album.ID_EDITION)),
+    ).forEach(album => global.db.markChanged('Albums', album._id));
   }
 
   // Open the database. If it cannot be opened (e.g. corrupted file), it is
@@ -380,6 +387,7 @@ class CCollectionManager {
   // removed once their table has been completely and successfully fetched.
   // If a step fails, the sync stops and the local collection is kept; the local
   // timestamp is then not updated so the sync will be done again later.
+  // The changes made by the app during the sync are kept (trackLocalChanges).
   fetchCollection(navigation, callback) {
     // A new sync supersedes the previous one: the late results of the previous
     // sync are ignored, so that two syncs never write the same tables at once.
@@ -394,6 +402,26 @@ class CCollectionManager {
     // Once a step has failed, late results (e.g. from a request that was still
     // pending) are ignored: the sync has already been reported as aborted.
     let aborted = false;
+    // If the server collection is changed elsewhere during the sync (e.g. from
+    // the website), what was fetched may be older: the local timestamp is then
+    // the one of the beginning, so that the collection is synchronized again
+    let startTimestamp;
+    let changedElsewhere = false;
+    let unsubscribe = () => {};
+    const start = () => {
+      startTimestamp = global.serverTimestamp;
+      this.stopSyncWatch?.();
+      unsubscribe = AuthManager.addCollectionChangeListener(() => {
+        changedElsewhere = true;
+      });
+      this.stopSyncWatch = unsubscribe;
+      this.trackLocalChanges();
+      runStep(0);
+    };
+    const stop = () => {
+      unsubscribe();
+      global.db?.stopTrackingChanges();
+    };
     const runStep = index => {
       steps[index](result => {
         if (aborted || !isCurrent()) {
@@ -407,6 +435,7 @@ class CCollectionManager {
         }
         if (result.error) {
           aborted = true;
+          stop();
           console.debug('Collection sync aborted: ' + result.error);
           return;
         }
@@ -414,7 +443,10 @@ class CCollectionManager {
         if (index + 1 < steps.length) {
           runStep(index + 1);
         } else {
-          this.saveTimestamp();
+          stop();
+          Helpers.saveTimestamp(
+            changedElsewhere ? startTimestamp : global.serverTimestamp,
+          );
           Helpers.setAndSaveGlobal('collectionFetched', true);
         }
       });
@@ -422,13 +454,13 @@ class CCollectionManager {
 
     // The database is opened asynchronously at startup
     if (global.db) {
-      runStep(0);
+      start();
       return;
     }
     this.whenDatabaseReady().then(
       () => {
         if (isCurrent()) {
-          runStep(0);
+          start();
         }
       },
       error => {
@@ -446,39 +478,48 @@ class CCollectionManager {
   // has been fetched without error, and all its entries (totalItems) received,
   // remove the local entries that were not fetched (i.e. that no longer exist
   // on the server). 'keys' collects the primary keys fetched by the current
-  // sync of the table.
+  // sync of the table. The entries changed by the app since the beginning of
+  // the sync are left as they are: the server may have sent an older state.
   syncTable(table, schema, result, keys) {
     const pk = SyncedTables[table];
-    global.db.write(() => {
-      result.items.forEach(item => {
-        try {
-          const entry = createFullEntry(schema, item);
-          global.db.put(table, entry);
-          keys.add(entry[pk]);
-        } catch (error) {}
-      });
+    global.db.write(
+      () => {
+        result.items.forEach(item => {
+          try {
+            const entry = createFullEntry(schema, item);
+            if (!global.db.hasChanged(table, entry[pk])) {
+              global.db.put(table, entry);
+            }
+            keys.add(entry[pk]);
+          } catch (error) {}
+        });
 
-      // The server pages are sorted by serie name only, which is not a total
-      // order: a page may repeat an album of the previous page and never send
-      // another one. The local entries are then kept, as an entry not
-      // received may still be in the collection.
-      const missing = result.totalItems - keys.size;
-      if (result.done && !result.error && missing > 0) {
-        console.debug(
-          missing + ' entries of ' + table + ' not received: none removed',
-        );
-      } else if (result.done && !result.error) {
-        const obsolete = global.db
-          .objects(table)
-          .filter(obj => !keys.has(obj[pk]));
-        if (obsolete.length > 0) {
+        // The server pages are sorted by serie name only, which is not a total
+        // order: a page may repeat an album of the previous page and never send
+        // another one. The local entries are then kept, as an entry not
+        // received may still be in the collection.
+        const missing = result.totalItems - keys.size;
+        if (result.done && !result.error && missing > 0) {
           console.debug(
-            obsolete.length + ' obsolete entries removed from ' + table,
+            missing + ' entries of ' + table + ' not received: none removed',
           );
-          global.db.delete(obsolete);
+        } else if (result.done && !result.error) {
+          const obsolete = global.db
+            .objects(table)
+            .filter(
+              obj =>
+                !keys.has(obj[pk]) && !global.db.hasChanged(table, obj[pk]),
+            );
+          if (obsolete.length > 0) {
+            console.debug(
+              obsolete.length + ' obsolete entries removed from ' + table,
+            );
+            global.db.delete(obsolete);
+          }
         }
-      }
-    });
+      },
+      {tracked: false},
+    );
   }
 
   // Fetch a whole table of the collection and synchronize it with the local

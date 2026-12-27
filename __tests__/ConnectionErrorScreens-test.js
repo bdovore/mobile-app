@@ -7,7 +7,13 @@
 jest.spyOn(console, 'debug').mockImplementation(() => {});
 
 jest.mock('../api/LocalDatabase', () => ({
-  openLocalDatabase: jest.fn(() => Promise.resolve({objects: () => []})),
+  openLocalDatabase: jest.fn(() =>
+    Promise.resolve({
+      objects: () => [],
+      trackChanges: jest.fn(),
+      stopTrackingChanges: jest.fn(),
+    }),
+  ),
 }));
 jest.mock('@react-native-community/netinfo', () => ({
   fetch: jest.fn(() => Promise.resolve({isConnected: true})),

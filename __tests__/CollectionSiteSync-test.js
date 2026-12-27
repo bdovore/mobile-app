@@ -89,6 +89,21 @@ it('synchronise la collection affichée quand elle a été modifiée sur le site
   });
   expect(CollectionManager.fetchCollection).toHaveBeenCalledTimes(1);
 
+  // Autre ajout sur le site pendant le téléchargement, qui s'est terminé
+  // avec l'horodatage du début : un second téléchargement suit le premier
+  const [, onResult] = CollectionManager.fetchCollection.mock.calls[0];
+  global.localTimestamp = '2026-12-19 10:12:00';
+  global.serverTimestamp = '2026-12-19 10:13:00';
+  const result = {items: [], error: '', done: true, totalItems: 0};
+  await act(async () => [0, 1, 2].forEach(step => onResult(result, step)));
+  expect(CollectionManager.fetchCollection).toHaveBeenCalledTimes(2);
+
+  // À jour : pas de troisième
+  global.localTimestamp = global.serverTimestamp;
+  const [, onNextResult] = CollectionManager.fetchCollection.mock.calls[1];
+  await act(async () => [0, 1, 2].forEach(step => onNextResult(result, step)));
+  expect(CollectionManager.fetchCollection).toHaveBeenCalledTimes(2);
+
   // Écran fermé : il n'est plus prévenu
   await act(async () => tree.unmount());
   expect(AuthManager.listeners.size).toBe(0);

@@ -253,6 +253,18 @@ function CollectionScreen({route, navigation}) {
     }
   };
 
+  // The server collection was changed elsewhere during a sync: another one is
+  // done once the first one is over
+  const syncDone = useRef(false);
+  useEffect(() => {
+    if (!loading && syncDone.current) {
+      syncDone.current = false;
+      if (global.localTimestamp != global.serverTimestamp) {
+        refreshLatest();
+      }
+    }
+  }, [loading, refreshLatest]);
+
   // The server collection changed outside the app (e.g. from the website)
   useEffect(
     () => AuthManager.addCollectionChangeListener(() => refreshLatest()),
@@ -494,6 +506,7 @@ function CollectionScreen({route, navigation}) {
       const millis = Date.now() - loadTime;
       console.debug('Collection loaded in ' + millis / 1000 + ' seconds');
       cachedToken = global.token;
+      syncDone.current = true;
       if (global.verbose) {
         Helpers.showToast(
           false,

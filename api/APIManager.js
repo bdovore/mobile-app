@@ -739,11 +739,14 @@ export async function sendAlbumComment(
   );
 
   fetchZIP(url)
-    .then(response => {
-      // The answer is read even if unused: it frees the place of the request
-      // in the queue (see Network)
-      response.json().catch(() => {});
-      callback({error: response.status != '200'});
+    .then(response => response.json())
+    .then(errors => {
+      // Technical messages of the server, empty once the comment is saved
+      const refused = Object.keys(errors ?? '').length > 0;
+      if (refused) {
+        console.debug('Comment refused: ' + JSON.stringify(errors));
+      }
+      callback({error: refused});
     })
     .catch(error => {
       console.debug('==> error : ' + error.toString());
@@ -799,8 +802,9 @@ const ownTimestamps = new Set();
 // After a change of the collection made by the app, the local collection is
 // still in sync with the server only if nothing changed it elsewhere (website,
 // other device) since the last sync: the server timestamp before the change
-// (previous_timestamp) must then be the local one, or the one of another
-// change made by the app. Otherwise the local timestamp is kept, so that the
+// (previous_timestamp) must then be the local one, the one already known (the
+// app may be synchronizing with it), or the one of another change made by the
+// app. Otherwise the local timestamp is kept, so that the
 // collection is synchronized again.
 function onCollectionUpdated({timestamp, previous_timestamp: previous}) {
   if (previous === undefined) {
@@ -811,7 +815,9 @@ function onCollectionUpdated({timestamp, previous_timestamp: previous}) {
   }
   const wasInSync = global.localTimestamp == global.serverTimestamp;
   const changedElsewhere =
-    previous != global.localTimestamp && !ownTimestamps.has(previous);
+    previous != global.localTimestamp &&
+    previous != global.serverTimestamp &&
+    !ownTimestamps.has(previous);
   ownTimestamps.add(timestamp);
   // Answers may arrive in any order: the server timestamp is the latest one
   if (!global.serverTimestamp || timestamp > global.serverTimestamp) {

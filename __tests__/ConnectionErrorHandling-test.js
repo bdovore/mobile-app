@@ -586,6 +586,15 @@ describe('updateCollection', () => {
       expect(global.serverTimestamp).toBe('2026-12-20 10:06:00');
     });
 
+    it('does not take its own change during a sync for one made elsewhere', async () => {
+      // The app is downloading the changes made on the website at 10:02
+      global.serverTimestamp = '2026-12-20 10:02:00';
+      await update('2026-12-20 10:02:00', '2026-12-20 10:05:00');
+      expect(global.localTimestamp).toBe(T0);
+      expect(global.serverTimestamp).toBe('2026-12-20 10:05:00');
+      expect(AuthManager.notifyCollectionChange).not.toHaveBeenCalled();
+    });
+
     it('stays in sync after several changes of the app in a row', async () => {
       await update(T0, '2026-12-20 10:05:00');
       await update('2026-12-20 10:05:00', '2026-12-20 10:05:00');

@@ -313,6 +313,37 @@ describe('multipage fetch', () => {
 });
 
 describe('album comment', () => {
+  const send = async answer => {
+    const callback = jest.fn();
+    APIManager.sendAlbumComment(1, callback, 7, 'Super');
+    await flush();
+    requests[0].resolve({ok: true, status: 200, json: answer});
+    await flush();
+    expect(callback).toHaveBeenCalledTimes(1);
+    return callback.mock.calls[0][0].error;
+  };
+
+  it.each([[''], [[]], [null]])(
+    'is saved when the answer is %j',
+    async errors => {
+      expect(await send(async () => errors)).toBe(false);
+    },
+  );
+
+  it.each([[['[ NOTE ] : format error']], ['refusé']])(
+    'is refused when the answer is %j',
+    async errors => {
+      expect(await send(async () => errors)).toBe(true);
+    },
+  );
+
+  it('is not reported as saved when the answer cannot be read', async () => {
+    const error = await send(async () => {
+      throw new SyntaxError('Unexpected end of input');
+    });
+    expect(error).toBe(APIManager.INVALID_RESPONSE_ERROR);
+  });
+
   it('reports the message of an error, without "Error:" prefix', async () => {
     const callback = jest.fn();
     APIManager.sendAlbumComment(1, callback, 7, 'Super');

@@ -31,6 +31,8 @@ const newDatabase = (isNew = false) => ({
   objects: () => [],
   write: callback => callback(),
   close: jest.fn(),
+  trackChanges: jest.fn(),
+  stopTrackingChanges: jest.fn(),
 });
 const flush = () =>
   new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
