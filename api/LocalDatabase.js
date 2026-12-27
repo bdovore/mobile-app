@@ -157,6 +157,29 @@ export class LocalDatabase {
     this.transaction = null;
     // True if the file did not exist: the collection must be downloaded
     this.isNew = false;
+    // Keys of the entries changed by the app since trackChanges(), by table
+    this.trackedChanges = null;
+  }
+
+  // From now on, remembers the entries changed by the app (see hasChanged)
+  trackChanges() {
+    this.trackedChanges = new Map(
+      Object.keys(this.tables).map(name => [name, new Set()]),
+    );
+  }
+
+  stopTrackingChanges() {
+    this.trackedChanges = null;
+  }
+
+  // Marks an entry as changed, if the changes are tracked
+  markChanged(name, key) {
+    this.trackedChanges?.get(name).add(key);
+  }
+
+  // True if the entry was added, changed or deleted while tracking the changes
+  hasChanged(name, key) {
+    return this.trackedChanges?.get(name).has(key) ?? false;
   }
 
   async load() {
@@ -211,8 +234,10 @@ export class LocalDatabase {
     return this.tables[name].entries.get(key)?.object ?? null;
   }
 
-  // Runs the changes made by 'callback' (synchronous) in a transaction
-  write(callback) {
+  // Runs the changes made by 'callback' (synchronous) in a transaction.
+  // 'tracked' is false for the entries received from the server, which are not
+  // changes made by the app (see trackChanges).
+  write(callback, {tracked = true} = {}) {
     if (this.transaction) {
       throw new Error('The database is already in a write transaction');
     }
@@ -227,6 +252,11 @@ export class LocalDatabase {
     try {
       const result = callback();
       this.save(transaction);
+      if (tracked) {
+        transaction.changedKeys.forEach((keys, {name}) =>
+          keys.forEach(key => this.markChanged(name, key)),
+        );
+      }
       return result;
     } catch (error) {
       transaction.previousEntries.forEach((entries, table) => {

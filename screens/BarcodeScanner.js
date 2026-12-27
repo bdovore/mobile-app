@@ -363,6 +363,12 @@ function BarcodeScanner({route, navigation}) {
     }
   };
 
+  // The search failed, which does not mean that the album does not exist
+  const showSearchError = error => {
+    Helpers.showToast(true, 'Recherche impossible', String(error), 5000);
+    ReactNativeHapticFeedback.trigger('notificationError', options);
+  };
+
   const searchAndAddAlbumWithEAN = (ean, target) => {
     if (lastEan === ean) {
       setTimeout(() => {
@@ -384,8 +390,11 @@ function BarcodeScanner({route, navigation}) {
         // The connection was lost: the code is added later
         setLastEan('');
         addLater(ean, target);
+      } else if (result.error) {
+        // The album may exist: the same code can be scanned again
+        setLastEan('');
+        showSearchError(result.error);
       } else {
-        // The same code can be scanned again (e.g. after a network error)
         setLastEan('');
         Helpers.showToast(
           true,
@@ -483,7 +492,17 @@ function BarcodeScanner({route, navigation}) {
         navigation.goBack();
         navigation.push('Album', {item: result.items[0]});
       } else {
-        Helpers.showToast(true, 'Aucun album trouvé', '...');
+        if (result.error) {
+          showSearchError(result.error);
+        } else {
+          Helpers.showToast(
+            true,
+            'Aucun album trouvé avec ce code',
+            "Essayez la recherche textuelle avec le nom de la série ou de l'album",
+            5000,
+          );
+          ReactNativeHapticFeedback.trigger('notificationError', options);
+        }
         setTimeout(() => {
           isScanning.current = false;
         }, 2000);

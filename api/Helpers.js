@@ -153,9 +153,10 @@ export function checkConnectionToEdit(
   return false;
 }
 
-// Called once the local collection is in sync with the server
-export function saveTimestamp() {
-  setAndSaveGlobal('localTimestamp', global.serverTimestamp);
+// Called once the local collection is in sync with the server, as it was at
+// 'timestamp'
+export function saveTimestamp(timestamp = global.serverTimestamp) {
+  setAndSaveGlobal('localTimestamp', timestamp);
   setAndSaveGlobal('lastSyncDate', new Date().toISOString());
 }
 

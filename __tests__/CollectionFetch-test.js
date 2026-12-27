@@ -7,7 +7,14 @@ jest.mock('../api/Helpers', () => ({
   setAndSaveGlobal: jest.fn(),
 }));
 jest.mock('../api/LocalDatabase', () => ({
-  openLocalDatabase: jest.fn(() => Promise.resolve({close: jest.fn()})),
+  openLocalDatabase: jest.fn(() =>
+    Promise.resolve({
+      close: jest.fn(),
+      objects: () => [],
+      trackChanges: jest.fn(),
+      stopTrackingChanges: jest.fn(),
+    }),
+  ),
 }));
 
 beforeEach(() => {
@@ -66,7 +73,11 @@ it('une synchronisation valide enchaîne toujours les trois étapes', () => {
 it('une perte de connexion pendant la synchronisation ne la marque pas comme réussie', () => {
   CollectionManager.fetchSeries.mockRestore();
   CollectionManager.fetchAlbums.mockRestore();
-  global.db = {};
+  global.db = {
+    objects: () => [],
+    trackChanges: jest.fn(),
+    stopTrackingChanges: jest.fn(),
+  };
   global.isConnected = false;
   const callback = jest.fn();
   CollectionManager.fetchCollection({}, callback);
