@@ -14,10 +14,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('../styles/CommonStyles', () => ({CommonStyles: {}}));
-jest.mock('realm', () => ({
-  deleteFile: jest.fn(),
-  open: jest.fn(() => new Promise(() => {})),
-}));
 jest.mock('../api/APIManager', () => ({
   updateAlbumInCollection: jest.fn(),
 }));

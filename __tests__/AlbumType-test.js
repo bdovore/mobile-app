@@ -1,9 +1,5 @@
 /* Tests of the album type detection (CollectionManager.getAlbumType). */
 
-jest.mock('realm', () => ({
-  open: jest.fn(() => new Promise(() => {})),
-  deleteFile: jest.fn(),
-}));
 jest.mock('../api/APIManager', () => ({}));
 jest.mock('../api/Helpers', () => ({
   setAndSaveGlobal: jest.fn(),

@@ -126,7 +126,6 @@ android {
      repositories {
         google()
         mavenCentral()
-        maven { url 'https://packages.realm.io/android' } // À ajouter si absent
     }
 
     splits {

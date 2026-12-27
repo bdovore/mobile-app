@@ -1,10 +1,13 @@
 /* Tests of the opening of the local database: a failing open is retried
  * once after deleting the file (never in a loop), the collection can be
- * read and synchronized before the database is open.
+ * read and synchronized before the database is open, and it is downloaded
+ * again when the database is new.
  */
-import {FakeRealm} from '../test-utils/FakeRealm';
-
-jest.mock('realm', () => ({open: jest.fn(), deleteFile: jest.fn()}));
+jest.mock('../api/LocalDatabase', () => ({
+  openLocalDatabase: jest.fn(),
+  deleteLocalDatabase: jest.fn(),
+  deleteRealmDatabase: jest.fn(),
+}));
 jest.mock('../api/APIManager', () => ({
   fetchCollectionData: jest.fn(() => Promise.resolve()),
   fetchWishlist: jest.fn(() => Promise.resolve()),
@@ -20,11 +23,15 @@ jest.mock('../api/Helpers', () => ({
   toDict: item => ({...item}),
 }));
 
-const Realm = require('realm');
+const LocalDatabase = require('../api/LocalDatabase');
 const APIManager = require('../api/APIManager');
 const Helpers = require('../api/Helpers');
-const newRealm = () =>
-  new FakeRealm({Series: 'ID_SERIE', Albums: '_id', Wishes: '_id'});
+const newDatabase = (isNew = false) => ({
+  isNew,
+  objects: () => [],
+  write: callback => callback(),
+  close: jest.fn(),
+});
 const flush = () =>
   new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
 
@@ -37,31 +44,57 @@ const load = () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  LocalDatabase.openLocalDatabase.mockReset();
+  LocalDatabase.deleteLocalDatabase.mockReset();
   global.db = null;
   global.isConnected = true;
+  global.collectionFetched = true;
+  global.localTimestamp = '2026-12-01 10:00:00';
+});
+
+it('keeps the sync state when the database already exists', async () => {
+  LocalDatabase.openLocalDatabase.mockResolvedValue(newDatabase());
+  load();
+  await CollectionManager.whenDatabaseReady();
+  expect(global.collectionFetched).toBe(true);
+  expect(global.localTimestamp).toBe('2026-12-01 10:00:00');
+  expect(LocalDatabase.deleteRealmDatabase).not.toHaveBeenCalled();
+});
+
+it('asks for a new sync and deletes the Realm file when the database is new', async () => {
+  LocalDatabase.openLocalDatabase.mockResolvedValue(newDatabase(true));
+  load();
+  await CollectionManager.whenDatabaseReady();
+  expect(global.collectionFetched).toBe(false);
+  expect(global.localTimestamp).toBeNull();
+  expect(LocalDatabase.deleteRealmDatabase).toHaveBeenCalledTimes(1);
 });
 
 it('deletes the database and opens it again when it cannot be opened', async () => {
-  const realm = newRealm();
-  Realm.open
+  const database = newDatabase(true);
+  LocalDatabase.openLocalDatabase
     .mockRejectedValueOnce(new Error('corrupted'))
-    .mockResolvedValueOnce(realm);
+    .mockResolvedValueOnce(database);
   load();
   await CollectionManager.whenDatabaseReady();
-  expect(Realm.deleteFile).toHaveBeenCalledTimes(1);
-  expect(Realm.open).toHaveBeenCalledTimes(2);
-  expect(global.db).toBe(realm);
+  expect(LocalDatabase.deleteLocalDatabase).toHaveBeenCalledTimes(1);
+  expect(LocalDatabase.openLocalDatabase).toHaveBeenCalledTimes(2);
+  expect(global.db).toBe(database);
+  expect(global.collectionFetched).toBe(false);
 });
 
 it('does not loop when the database keeps failing to open', async () => {
-  Realm.open.mockRejectedValue(new Error('disk full'));
+  LocalDatabase.openLocalDatabase.mockRejectedValue(new Error('disk full'));
+  LocalDatabase.deleteLocalDatabase.mockImplementation(() => {
+    throw new Error('no such file');
+  });
   load();
   await expect(CollectionManager.whenDatabaseReady()).rejects.toThrow(
     'disk full',
   );
   await flush();
-  expect(Realm.open).toHaveBeenCalledTimes(2);
-  expect(Realm.deleteFile).toHaveBeenCalledTimes(1);
+  expect(LocalDatabase.openLocalDatabase).toHaveBeenCalledTimes(2);
+  expect(LocalDatabase.deleteLocalDatabase).toHaveBeenCalledTimes(1);
   expect(Helpers.showToast).toHaveBeenCalledWith(
     true,
     expect.any(String),
@@ -70,7 +103,7 @@ it('does not loop when the database keeps failing to open', async () => {
 });
 
 it('reads an empty collection while the database is not open', () => {
-  Realm.open.mockReturnValue(new Promise(() => {}));
+  LocalDatabase.openLocalDatabase.mockReturnValue(new Promise(() => {}));
   load();
   const album = {ID_TOME: 1, ID_EDITION: 2, ID_SERIE: 3};
   expect(CollectionManager.getAlbums().length).toBe(0);
@@ -82,7 +115,7 @@ it('reads an empty collection while the database is not open', () => {
 
 it('starts a sync requested before the database is open once it is', async () => {
   let openDatabase;
-  Realm.open.mockReturnValue(
+  LocalDatabase.openLocalDatabase.mockReturnValue(
     new Promise(resolve => {
       openDatabase = resolve;
     }),
@@ -91,7 +124,7 @@ it('starts a sync requested before the database is open once it is', async () =>
   CollectionManager.fetchCollection(null, () => {});
   expect(APIManager.fetchCollectionData).not.toHaveBeenCalled();
 
-  openDatabase(newRealm());
+  openDatabase(newDatabase());
   await flush();
   expect(APIManager.fetchCollectionData).toHaveBeenCalledWith(
     'Userserie',
@@ -101,13 +134,15 @@ it('starts a sync requested before the database is open once it is', async () =>
 });
 
 it('stops the sync with an error when the fetched entries cannot be saved', async () => {
-  const realm = newRealm();
-  Realm.open.mockResolvedValue(realm);
+  const database = newDatabase();
+  database.write = () => {
+    throw new Error('disk full');
+  };
+  LocalDatabase.openLocalDatabase.mockResolvedValue(database);
   load();
   await CollectionManager.whenDatabaseReady();
   APIManager.fetchCollectionData.mockImplementation(
     (request, context, callback) => {
-      realm.inWrite = true; // make the write transaction fail
       callback({items: [{ID_SERIE: 1}], done: true, error: ''});
       return Promise.resolve();
     },

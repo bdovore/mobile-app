@@ -87,5 +87,5 @@ ios/.xcode.env.local
 dist/
 web-build/
 
-# Local Realm database created when running Node scripts or tests
+# Local database created by the versions of the app using Realm
 default.realm*

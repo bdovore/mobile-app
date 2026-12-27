@@ -46,7 +46,6 @@ jest.mock('react-native-vision-camera', () => ({
 
 // The local database is not opened in the tests (tests needing a database
 // must provide their own implementation as global.db)
-jest.mock('realm', () => ({
-  open: jest.fn(() => new Promise(() => {})),
-  deleteFile: jest.fn(),
+jest.mock('@op-engineering/op-sqlite', () => ({
+  open: jest.fn(() => ({execute: () => new Promise(() => {})})),
 }));

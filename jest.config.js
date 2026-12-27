@@ -7,7 +7,7 @@ const common = {
   // Some dependencies are published untranspiled (ES modules, JSX, Flow):
   // they must be transformed by Babel like the app sources.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|react-native-.*|@react-navigation|@realm)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|react-native-.*|@react-navigation)/)',
   ],
 };
 

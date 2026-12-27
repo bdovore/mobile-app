@@ -9,8 +9,8 @@
 
 # Add any project specific keep options here:
 
-# Realm : classes appelées depuis le code natif (JNI)
--keep class io.realm.react.** { *; }
+# op-sqlite : classes appelées depuis le code natif (JNI)
+-keep class com.op.sqlite.** { *; }
 
 # VisionCamera : classes hybrides fbjni appelées depuis le code natif
 -keep class com.mrousavy.camera.** { *; }
