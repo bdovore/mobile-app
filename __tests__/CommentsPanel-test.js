@@ -49,3 +49,15 @@ it('laisse défiler la liste des avis dans la feuille', () => {
     header.findAll(node => node.props.children === 'Avis des lecteurs').length,
   ).toBeGreaterThan(0);
 });
+
+it("montre l'icône des avis quand il n'y en a aucun", () => {
+  let tree;
+  act(() => {
+    tree = renderer.create(
+      <CommentsPanel comments={[]} isVisible visibleSetter={() => {}} />,
+    );
+  });
+  expect(
+    tree.root.findAllByProps({name: 'BDovoreIcons/comments'}),
+  ).toHaveLength(1);
+});
