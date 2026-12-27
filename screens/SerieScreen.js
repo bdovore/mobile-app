@@ -37,10 +37,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {format} from 'react-string-format';
 import {useFocusEffect} from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import sectionListGetItemLayout from 'react-native-section-list-get-item-layout';
 
 import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
@@ -68,6 +66,7 @@ import {
   SectionHeaderColors,
   SectionHeaderHeight,
 } from '../components/SectionHeader';
+import {makeSectionListItemLayout} from '../components/SectionListLayout';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
@@ -121,6 +120,13 @@ export const SerieAlbumFilters = {
     test: album => someOwnedEdition(album, edition => edition.FLG_NUM === 'O'),
   },
 };
+
+// Layout of the list mode (see AlbumItem and Helpers.renderSeparator)
+const getItemLayout = makeSectionListItemLayout({
+  itemHeight: AlbumItemHeight,
+  separatorHeight: 1,
+  sectionHeaderHeight: SectionHeaderHeight,
+});
 
 function SerieScreen({route, navigation}) {
   const {gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning} =
@@ -284,22 +290,14 @@ function SerieScreen({route, navigation}) {
       const nbOwnTomes = CollectionManager.getNbOfTomesInCollection(
         serie.ID_SERIE,
       );
+      const plural = Helpers.plural(nbOfUserAlbums);
+      const pluralTomes = Helpers.plural(nbOwnTomes);
       Alert.alert(
         serie.NOM_SERIE,
-        format(
-          '{0} album{1} possédé{1} sur un total de {2} paru{3}.\n',
-          nbOfUserAlbums,
-          Helpers.plural(nbOfUserAlbums),
-          nbAlbums,
-          Helpers.plural(nbAlbums),
-        ) +
+        `${nbOfUserAlbums} album${plural} possédé${plural} sur un total de ` +
+          `${nbAlbums} paru${Helpers.plural(nbAlbums)}.\n` +
           (serie.NB_TOME && nbOwnTomes
-            ? format(
-                '{0} tome{1} possédé{1} sur {2}.',
-                nbOwnTomes,
-                Helpers.plural(nbOwnTomes),
-                serie.NB_TOME,
-              )
+            ? `${nbOwnTomes} tome${pluralTomes} possédé${pluralTomes} sur ${serie.NB_TOME}.`
             : ''),
       );
     }
@@ -417,16 +415,6 @@ function SerieScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
-
-  const getItemLayout = sectionListGetItemLayout({
-    // The height of the row with rowData at the given sectionIndex and rowIndex
-    getItemHeight: (rowData, sectionIndex, rowIndex) => AlbumItemHeight,
-    // These four properties are optional
-    getSeparatorHeight: () => 1, // The height of your separators
-    getSectionHeaderHeight: () => SectionHeaderHeight, // The height of your section headers
-    getSectionFooterHeight: () => 0, // The height of your section footers
-    listHeaderHeight: 0, // The height of your list header
-  });
 
   const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(
     serie.ID_SERIE,

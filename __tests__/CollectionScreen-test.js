@@ -106,7 +106,7 @@ jest.mock('../api/CollectionManager', () => ({
   getFirstAlbumEditionOfSerieInCollection: item => item,
   getSerieInCollection: jest.fn(() => null),
   isTomeInWishlist: jest.fn(() => false),
-  CollectionGenres: [['BD', '', '', '']],
+  CollectionGenres: [['Tout', '', ' albums', ' séries']],
 }));
 
 let screen;
@@ -184,6 +184,18 @@ it.each([1, 2, 3])(
     expect(data()).toEqual([albums[0]]);
   },
 );
+
+it('tells in the search field what is searched', () => {
+  const placeholder = () =>
+    screen.root.findByType(SearchField).props.placeholder;
+  expect(placeholder()).toBe('Rechercher dans mes séries...');
+  selectFilter(0, 1);
+  expect(placeholder()).toBe('Rechercher dans mes séries complètes...');
+  showAlbums();
+  expect(placeholder()).toBe('Rechercher dans mes albums...');
+  selectFilter(1, 1);
+  expect(placeholder()).toBe('Rechercher dans mes albums non lus...');
+});
 
 it('removes a newly read album while keeping the unread filter on focus', () => {
   showAlbums();
