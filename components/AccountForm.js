@@ -106,14 +106,28 @@ export function AccountPage({
   const logoWidth = Math.min(width * 0.78, 340);
   const [heroSize, setHeroSize] = useState({width: 0, height: 0});
   const heroImageStyle = heroBackgroundStyle(heroSize);
+  // The hero is light with both themes, but the page below it is not: once
+  // scrolled under the status bar, a dark page needs light icons
+  const [heroScrolled, setHeroScrolled] = useState(false);
+  const onScroll = ({nativeEvent}) =>
+    setHeroScrolled(
+      heroSize.height > 0 &&
+        nativeEvent.contentOffset.y > heroSize.height - insets.top,
+    );
   return (
     <View style={[styles.flex, {backgroundColor: c.bg}]}>
-      {showLogo ? <StatusBar barStyle="dark-content" /> : null}
+      {showLogo ? (
+        <StatusBar
+          barStyle={c.dark && heroScrolled ? 'light-content' : 'dark-content'}
+        />
+      ) : null}
       {/* Scrolls the focused field above the virtual keyboard, also on
           Android 15+ where the window is no longer resized for it */}
       <KeyboardAwareScrollView
         style={styles.flex}
         bottomOffset={24}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.page}>
         {showLogo ? (

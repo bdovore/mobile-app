@@ -6,7 +6,9 @@ import React from 'react';
 import {Modal, Platform, StatusBar} from 'react-native';
 import {SafeAreaInsetsContext} from 'react-native-safe-area-context';
 import renderer, {act} from 'react-test-renderer';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 
+import {AccountPage} from '../components/AccountForm';
 import {AnimatedModal} from '../components/AnimatedModal';
 
 let mockScheme;
@@ -73,4 +75,55 @@ it("n'ouvre la feuille qu'une fois la barre éclaircie sur Android", async () =>
   await act(async () => tree.unmount());
   jest.useRealTimers();
   platform.restore();
+});
+
+describe('écrans de compte', () => {
+  // Bandeau clair de 300 dp en haut de la page, sous une barre de 40 dp
+  const styles = async (isDarkMode, offsets) => {
+    global.isDarkMode = isDarkMode;
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <SafeAreaInsetsContext.Provider
+          value={{top: 40, bottom: 0, left: 0, right: 0}}>
+          <AccountPage title="Connexion" showLogo />
+        </SafeAreaInsetsContext.Provider>,
+      );
+    });
+    const hero = tree.root.find(
+      node => node.type === 'View' && node.props.onLayout,
+    );
+    await act(async () =>
+      hero.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 400, height: 300}},
+      }),
+    );
+    const results = [];
+    for (const y of offsets) {
+      await act(async () =>
+        tree.root
+          .findByType(KeyboardAwareScrollView)
+          .props.onScroll({nativeEvent: {contentOffset: {x: 0, y}}}),
+      );
+      results.push(tree.root.findByType(StatusBar).props.barStyle);
+    }
+    await act(async () => tree.unmount());
+    return results;
+  };
+
+  it('sombre : claire une fois le bandeau défilé, puis de retour', async () => {
+    expect(await styles(true, [0, 250, 270, 0])).toEqual([
+      'dark-content',
+      'dark-content',
+      'light-content',
+      'dark-content',
+    ]);
+  });
+
+  it('clair : toujours sombre', async () => {
+    expect(await styles(false, [0, 270])).toEqual([
+      'dark-content',
+      'dark-content',
+    ]);
+  });
 });
