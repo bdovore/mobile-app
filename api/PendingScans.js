@@ -44,13 +44,18 @@ export const PENDING_SCANS_KEY = 'pendingScans';
 // collection is not loaded yet
 export const PROCESS_DELAY = 3000;
 
-// [{id, ean, target, date}], the oldest first; target is 'collection' or
-// 'wishlist'
+// [{id, ean, target, date, owner}], the oldest first; target is 'collection'
+// or 'wishlist', owner the id of the account that scanned the code. The codes
+// of the other accounts are kept until these accounts are used again.
 let pendingScans = [];
 let loaded = null;
 let processing = null;
 let processTimer = null;
 const listeners = new Set();
+
+// The codes saved by older versions have no owner: see assignPendingScans
+const isMine = scan =>
+  scan.owner == null || scan.owner === global.collectionOwnerId;
 
 const notify = event => listeners.forEach(listener => listener(event));
 
@@ -81,14 +86,31 @@ export function loadPendingScans() {
   return loaded;
 }
 
+// Codes of the current account
 export function getPendingScans() {
-  return [...pendingScans];
+  return pendingScans.filter(isMine);
+}
+
+// To call before changing the account: the codes without owner are given to
+// the current one
+export async function assignPendingScans() {
+  await loadPendingScans();
+  const owner = global.collectionOwnerId;
+  if (owner && pendingScans.some(scan => scan.owner == null)) {
+    pendingScans = pendingScans.map(scan => ({
+      ...scan,
+      owner: scan.owner ?? owner,
+    }));
+    await save();
+  }
 }
 
 // Save a code to add later. Returns the pending scan, or null if the same code
 // is already waiting to be added to the same list.
 export function addPendingScan(ean, target) {
-  if (pendingScans.some(scan => scan.ean === ean && scan.target === target)) {
+  if (
+    getPendingScans().some(scan => scan.ean === ean && scan.target === target)
+  ) {
     return null;
   }
   const scan = {
@@ -96,6 +118,7 @@ export function addPendingScan(ean, target) {
     ean,
     target,
     date: new Date().toISOString(),
+    owner: global.collectionOwnerId ?? null,
   };
   pendingScans = [...pendingScans, scan];
   save();
@@ -216,8 +239,9 @@ export function processPendingScans() {
   processing = (async () => {
     await loadPendingScans();
     const results = [];
-    for (const scan of [...pendingScans]) {
-      if (!global.isConnected || !global.db) {
+    for (const scan of getPendingScans()) {
+      // The account may be changed meanwhile
+      if (!global.isConnected || !global.db || !isMine(scan)) {
         break;
       }
       let result;
@@ -261,7 +285,11 @@ export function scheduleProcessing(delay = PROCESS_DELAY) {
   processTimer = setTimeout(async () => {
     processTimer = null;
     await loadPendingScans();
-    if (!pendingScans.length || !global.isConnected || global.forceOffline) {
+    if (
+      !getPendingScans().length ||
+      !global.isConnected ||
+      global.forceOffline
+    ) {
       return;
     }
     if (!global.db || !global.settingsLoaded) {

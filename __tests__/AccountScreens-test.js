@@ -25,6 +25,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
 }));
 jest.mock('../api/CollectionManager', () => ({clearDatabase: jest.fn()}));
+jest.mock('../api/PendingScans', () => ({assignPendingScans: jest.fn()}));
 jest.mock('../api/APIManager', () => ({fetchSponsors: jest.fn()}));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(),
@@ -282,6 +283,23 @@ it('consulte hors ligne la collection enregistrée', async () => {
   await press('Consulter hors ligne : tom');
   expect(SettingsManager.setForceOffline).toHaveBeenCalledWith(true);
   expect(navigation.goBack).toHaveBeenCalledTimes(1);
+});
+it('garde les scans en attente pour l’ancien compte en changeant de compte', async () => {
+  const {assignPendingScans} = require('../api/PendingScans');
+  const {clearDatabase} = require('../api/CollectionManager');
+  global.db = {};
+  Auth.login.mockImplementationOnce(async (name, password, onAccountChange) =>
+    onAccountChange(),
+  );
+  await act(async () => {
+    tree = renderer.create(<LoginScreen navigation={navigation} />);
+  });
+  await type('Pseudo ou e-mail', 'autre');
+  await type('Mot de passe', 'secret');
+  await press('Se connecter');
+  expect(assignPendingScans).toHaveBeenCalledTimes(1);
+  expect(clearDatabase).toHaveBeenCalledTimes(1);
+  delete global.db;
 });
 it('quitte le mode hors ligne après une connexion', async () => {
   global.forceOffline = true;

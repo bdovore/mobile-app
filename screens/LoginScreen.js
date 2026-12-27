@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as AuthManager from '../api/AuthManager';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
+import {assignPendingScans} from '../api/PendingScans';
 import SettingsManager from '../api/SettingsManager';
 import ProfileScreen from './ProfileScreen';
 import {
@@ -145,6 +146,7 @@ function LoginScreen({navigation}) {
               'La collection locale est en cours d’ouverture. Réessayez.',
             );
           }
+          await assignPendingScans();
           CollectionManager.clearDatabase();
         },
         accountPseudo.trim(),

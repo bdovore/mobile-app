@@ -71,6 +71,7 @@ beforeEach(async () => {
   global.isConnected = true;
   global.settingsLoaded = true;
   global.db = {};
+  global.collectionOwnerId = 7;
   APIManager.fetchAlbum.mockImplementation((callback, params) =>
     callback(
       albums[params.EAN]
@@ -241,4 +242,37 @@ it('waits for the collection to be loaded', async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+describe('change of account', () => {
+  it('keeps the codes for the account that scanned them', async () => {
+    PendingScans.addPendingScan('9782413093169', 'collection');
+
+    global.collectionOwnerId = 8;
+    expect(PendingScans.getPendingScans()).toEqual([]);
+    expect(await PendingScans.processPendingScans()).toEqual([]);
+    expect(APIManager.fetchAlbum).not.toHaveBeenCalled();
+    // The same code is not a duplicate for this account
+    expect(
+      PendingScans.addPendingScan('9782413093169', 'collection'),
+    ).not.toBeNull();
+    expect(await PendingScans.processPendingScans()).toHaveLength(1);
+
+    global.collectionOwnerId = 7;
+    expect(await saved()).toMatchObject([{ean: '9782413093169', owner: 7}]);
+    expect(await PendingScans.processPendingScans()).toHaveLength(1);
+    expect(await saved()).toEqual([]);
+  });
+
+  it('gives the codes saved by an older version to the current account', async () => {
+    await AsyncStorage.setItem(
+      PendingScans.PENDING_SCANS_KEY,
+      JSON.stringify([{id: 'a', ean: '9782413093169', target: 'wishlist'}]),
+    );
+    await PendingScans.assignPendingScans();
+    expect(PendingScans.getPendingScans()).toHaveLength(1);
+    global.collectionOwnerId = 8;
+    expect(PendingScans.getPendingScans()).toEqual([]);
+    expect(await saved()).toMatchObject([{id: 'a', owner: 7}]);
+  });
 });
