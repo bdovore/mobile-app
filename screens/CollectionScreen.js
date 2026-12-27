@@ -35,11 +35,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Progress from 'react-native-progress';
 import {format} from 'react-string-format';
 
 import {ErrorMessage} from '../components/ErrorMessage';
 import {PresentationToggle} from '../components/PresentationToggle';
+import {ProgressBar} from '../components/ProgressBar';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
@@ -813,15 +813,7 @@ function CollectionScreen({route, navigation}) {
         text={errortext}
         onRetry={() => refreshDataIfNeeded(true)}
       />
-      {loading ? (
-        <Progress.Bar
-          animated={false}
-          progress={progressRate}
-          width={null}
-          color={CommonStyles.progressBarStyle.color}
-          style={CommonStyles.progressBarStyle}
-        />
-      ) : null}
+      {loading ? <ProgressBar progress={progressRate} /> : null}
       {!loading && CollectionManager.isCollectionEmpty() ? (
         // Scrollable to allow a manual sync (pull to refresh) when empty
         <ScrollView

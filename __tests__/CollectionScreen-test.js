@@ -26,7 +26,7 @@ jest.mock('../components/AlbumGridItem', () => ({
   AlbumGridItem: 'AlbumGridItem',
 }));
 
-jest.mock('react-native-progress', () => ({Bar: 'ProgressBar'}));
+jest.mock('../components/ProgressBar', () => ({ProgressBar: 'ProgressBar'}));
 jest.mock('@react-navigation/native', () => ({useFocusEffect: jest.fn()}));
 jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
 jest.mock('../components/LoadingIndicator', () => ({
@@ -48,7 +48,6 @@ jest.mock('../styles/CommonStyles', () => ({
   CommonStyles: {
     iconStyle: {},
     iconEnabledStyle: {},
-    progressBarStyle: {},
     switchStyle: {},
     markIconDisabled: {},
   },
