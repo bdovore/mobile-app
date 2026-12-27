@@ -10,17 +10,23 @@ import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 
 import {AccountPage} from '../components/AccountForm';
 import {AnimatedModal} from '../components/AnimatedModal';
-import {BelowStatusBar} from '../components/BelowStatusBar';
+import {BetweenSystemBars} from '../components/BetweenSystemBars';
+import {MenuSheet} from '../components/MenuSheet';
 
-// Le module natif mesure la place prise par la barre d'état : 40 dp en haut de
-// la fenêtre, et rien pour ce qui est placé dessous
+// Le module natif mesure la place prise par les barres du système dans la
+// fenêtre, et rien pour ce qui est placé entre elles
 jest.mock('react-native-safe-area-context', () => {
   const {createElement, useContext} = require('react');
   const actual = jest.requireActual('react-native-safe-area-context');
   const Context = actual.SafeAreaInsetsContext;
   const SafeAreaProvider = ({children}) => {
-    const top = useContext(Context) ? 0 : 40;
-    const value = {top, bottom: 0, left: 0, right: 0};
+    const inner = useContext(Context);
+    const value = {
+      top: inner ? 0 : 40,
+      bottom: inner ? 0 : 48,
+      left: 0,
+      right: 0,
+    };
     return createElement(Context.Provider, {value}, children);
   };
   return {...actual, SafeAreaProvider};
@@ -58,23 +64,43 @@ it.each([
 });
 
 if (Platform.OS === 'android') {
-  it("affiche l'application sous une bande opaque", async () => {
+  it("affiche l'application entre deux bandes opaques", async () => {
     let tree;
     await act(async () => {
       tree = renderer.create(
-        <BelowStatusBar>
+        <BetweenSystemBars navigationBarColor="white">
           <SafeAreaInsetsContext.Consumer>
-            {insets => <Text>{insets.top}</Text>}
+            {insets => <Text>{`${insets.top} ${insets.bottom}`}</Text>}
           </SafeAreaInsetsContext.Consumer>
-        </BelowStatusBar>,
+        </BetweenSystemBars>,
       );
     });
-    const [band, content] = tree.toJSON();
-    const {height, backgroundColor} = StyleSheet.flatten(band.props.style);
-    expect(height).toBe(40);
-    expect(backgroundColor).toBe('#303030');
-    // Rien à laisser libre en haut des écrans, qui commencent sous la bande
-    expect(content.children).toEqual(['0']);
+    const [status, content, navigation] = tree.toJSON();
+    expect(StyleSheet.flatten(status.props.style)).toEqual({
+      height: 40,
+      backgroundColor: '#303030',
+    });
+    expect(StyleSheet.flatten(navigation.props.style)).toEqual({
+      height: 48,
+      backgroundColor: 'white',
+    });
+    // Rien à laisser libre dans les écrans, placés entre les deux
+    expect(content.children).toEqual(['0 0']);
+    await act(async () => tree.unmount());
+  });
+
+  // Elles ont leur propre fenêtre, qui s'étend sous les boutons
+  it('les feuilles laissent libres les boutons de navigation', async () => {
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <BetweenSystemBars navigationBarColor="white">
+          <MenuSheet isVisible title="Paramètres" />
+        </BetweenSystemBars>,
+      );
+    });
+    const sheet = tree.root.findByProps({testID: 'menu-sheet'});
+    expect(StyleSheet.flatten(sheet.props.style).paddingBottom).toBe(60);
     await act(async () => tree.unmount());
   });
 }

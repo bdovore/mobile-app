@@ -26,26 +26,52 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-/* Zone de la barre d'état (heure, batterie…), que l'application ne recouvre
- * jamais. Depuis React Native 0.89, l'application s'étend dessous sur Android
- * 15 et suivants : une bande opaque y tient lieu de la barre du système, comme
- * sur les versions précédentes d'Android, où celle-ci est toujours présente.
- * Sur iOS, les en-têtes des écrans gèrent eux-mêmes cette zone.
+/* Place de l'application entre les barres du système : la barre d'état (heure,
+ * batterie…) en haut, et la navigation d'Android en bas. L'application ne les
+ * recouvre jamais. Depuis React Native 0.89, elle s'étend dessous sur Android 15
+ * et suivants : des bandes opaques leur sont réservées, comme le fait le système
+ * sur les versions précédentes d'Android.
+ * Sur iOS, les écrans gèrent eux-mêmes ces zones.
  */
 
-import React from 'react';
+import React, {createContext, useContext} from 'react';
 import {Platform, StatusBar, StyleSheet, View} from 'react-native';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
-function StatusBarBand() {
-  const {top} = useSafeAreaInsets();
-  return <View testID="status-bar-band" style={[styles.band, {height: top}]} />;
+const NavigationBarHeight = createContext(0);
+
+// A sheet has its own window, which does extend below the navigation bar of
+// Android: height to leave free at its bottom (0 when there is none, and on iOS)
+export const useNavigationBarHeight = () => useContext(NavigationBarHeight);
+
+function AndroidLayout({navigationBarColor, children}) {
+  const {top, bottom} = useSafeAreaInsets();
+  return (
+    <NavigationBarHeight.Provider value={bottom}>
+      <View
+        testID="status-bar-band"
+        style={[styles.statusBar, {height: top}]}
+      />
+      {/* Measures its own insets: none is left at the top nor at the bottom for
+          the screens */}
+      <SafeAreaProvider style={styles.content}>{children}</SafeAreaProvider>
+      <View
+        testID="navigation-bar-band"
+        style={{height: bottom, backgroundColor: navigationBarColor}}
+      />
+    </NavigationBarHeight.Provider>
+  );
 }
 
-export function BelowStatusBar({isDark, children}) {
+export function BetweenSystemBars({
+  isDark,
+  // The one of the tab bar, just above it on most screens
+  navigationBarColor,
+  children,
+}) {
   if (Platform.OS !== 'android') {
     return (
       <>
@@ -56,18 +82,18 @@ export function BelowStatusBar({isDark, children}) {
   }
   return (
     <SafeAreaProvider>
-      {/* The band is dark with both themes */}
+      {/* The status bar band is dark with both themes */}
       <StatusBar barStyle="light-content" />
-      <StatusBarBand />
-      {/* Measures its own insets: none is left at the top for the screens */}
-      <SafeAreaProvider style={styles.content}>{children}</SafeAreaProvider>
+      <AndroidLayout navigationBarColor={navigationBarColor}>
+        {children}
+      </AndroidLayout>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   // Color of the system bar before Android 15
-  band: {
+  statusBar: {
     backgroundColor: '#303030',
   },
   content: {

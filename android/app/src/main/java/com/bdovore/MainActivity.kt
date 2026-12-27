@@ -1,6 +1,8 @@
 package com.mobileapp.bdovore
 
+import android.content.res.Configuration
 import android.os.Bundle
+import androidx.core.view.WindowCompat
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -24,6 +26,15 @@ class MainActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
     super.onCreate(savedInstanceState);
+  }
+
+  // The activity is not re-created when the system theme changes: Android would keep
+  // the navigation buttons (and the veil behind them) of the previous theme
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars =
+        night != Configuration.UI_MODE_NIGHT_YES
   }
 
   // Called when the JS side has nothing left to go back to (root of the first tab).

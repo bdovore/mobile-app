@@ -37,7 +37,7 @@ import {KeyboardProvider} from 'react-native-keyboard-controller';
 import {DefaultTheme, DarkTheme} from '@react-navigation/native';
 import {rebuildSheet} from './styles/CommonStyles';
 import MainTab from './routes/MainTab';
-import {BelowStatusBar} from './components/BelowStatusBar';
+import {BetweenSystemBars} from './components/BetweenSystemBars';
 import {ErrorBoundary} from './components/ErrorBoundary';
 
 declare global {
@@ -48,17 +48,20 @@ const App = () => {
   const isDark = useColorScheme() === 'dark';
   globalThis.isDarkMode = isDark;
   console.debug('Set dark mode to ' + isDark);
+  const theme = isDark ? DarkTheme : DefaultTheme;
   rebuildSheet();
 
   return (
     <ErrorBoundary>
       <KeyboardProvider>
-        <BelowStatusBar isDark={isDark}>
-          <NavigationContainer theme={isDark ? DarkTheme : DefaultTheme}>
+        <BetweenSystemBars
+          isDark={isDark}
+          navigationBarColor={theme.colors.card}>
+          <NavigationContainer theme={theme}>
             <MainTab />
             <Toast />
           </NavigationContainer>
-        </BelowStatusBar>
+        </BetweenSystemBars>
       </KeyboardProvider>
     </ErrorBoundary>
   );
