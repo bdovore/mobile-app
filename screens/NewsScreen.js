@@ -86,8 +86,6 @@ const forthcomingOrders = {
   ],
 };
 
-let cachedToken = '';
-
 function NewsScreen({route, navigation}) {
   const {
     gridMode,
@@ -134,6 +132,9 @@ function NewsScreen({route, navigation}) {
   // Identifies the last request of the genre news: the late answers of a
   // previous genre are ignored
   const newsRequest = useRef(0);
+  // Token for which the user news were fetched ('fetching' meanwhile): kept
+  // with them, so that a screen rebuilt (theme change) fetches them again
+  const fetchedToken = useRef('');
   const {isConnected} = useConnectivity();
   const wasConnected = useRef(isConnected);
 
@@ -166,19 +167,19 @@ function NewsScreen({route, navigation}) {
 
   const refreshDataIfNeeded = () => {
     if (
-      cachedToken !== 'fetching' &&
+      fetchedToken.current !== 'fetching' &&
       !global.forceOffline &&
-      cachedToken != global.token
+      fetchedToken.current != global.token
     ) {
-      const savedCachedToken = cachedToken;
-      cachedToken = 'fetching';
+      const savedToken = fetchedToken.current;
+      fetchedToken.current = 'fetching';
       APIManager.onConnected(
         navigation,
         () => {
           fetchUserNewsData();
         },
         () => {
-          cachedToken = savedCachedToken;
+          fetchedToken.current = savedToken;
         },
       );
     }
@@ -190,6 +191,10 @@ function NewsScreen({route, navigation}) {
       refreshLatest();
       setToggleElement(Date.now());
     });
+    // The screen is rebuilt when the theme changes: no focus event in that case
+    if (navigation.isFocused?.()) {
+      refreshLatest();
+    }
     return () => {
       willFocusSubscription();
     };
@@ -219,7 +224,7 @@ function NewsScreen({route, navigation}) {
         .then()
         .catch(error => {
           setLoading(0, false);
-          cachedToken = '';
+          fetchedToken.current = '';
           console.debug(error);
         });
     } else if (userNewsAlbums.length === 0) {
@@ -282,7 +287,7 @@ function NewsScreen({route, navigation}) {
     setError(0, result.error);
     setLoading(0, false);
     // After a failure, the news are fetched again when the screen is shown again
-    cachedToken = result.error ? '' : global.token;
+    fetchedToken.current = result.error ? '' : global.token;
     scrollToTop();
   };
 

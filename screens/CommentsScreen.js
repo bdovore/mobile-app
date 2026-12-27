@@ -52,10 +52,12 @@ import SettingsManager from '../api/SettingsManager';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import {openAlbumOfTome} from '../api/OpenScreens';
+import {ErrorMessage} from '../components/ErrorMessage';
 import {LoadingIndicator} from '../components/LoadingIndicator';
 
 function CommentsScreen({route, navigation}) {
   const [comments, setComments] = useState([]);
+  const [errortext, setErrortext] = useState('');
   const [loading, setLoading] = useState(false);
   const flatList = useRef();
 
@@ -108,6 +110,7 @@ function CommentsScreen({route, navigation}) {
         Helpers.showToast(false, 'Téléchargement des commentaires...');
       }
       setLoading(true);
+      setErrortext('');
       fetchComments();
     } else if (comments.length === 0) {
       if (global.verbose) {
@@ -130,6 +133,7 @@ function CommentsScreen({route, navigation}) {
       fetchedToken.current = global.token ?? '';
     }
     setComments(result.items);
+    setErrortext(result.error);
     setLoading(false);
   };
 
@@ -274,6 +278,8 @@ function CommentsScreen({route, navigation}) {
         />
       ) : loading ? (
         <LoadingIndicator />
+      ) : errortext ? (
+        <ErrorMessage text={errortext} onRetry={fetchData} />
       ) : (
         <FlatList
           ref={flatList}

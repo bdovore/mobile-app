@@ -245,6 +245,28 @@ describe('SerieScreen', () => {
     expect(list().props.keyExtractor(sections()[0], null)).toBe('null');
   });
 
+  it('hides the excluded albums once the server has told them', () => {
+    let answer;
+    APIManager.fetchExcludeStatusOfSerieAlbums.mockImplementation(
+      (id, callback) => (answer = callback),
+    );
+    const excluded = new Set();
+    CollectionManager.setAlbumExcludedFlag.mockImplementation(
+      (album, isExcluded) => isExcluded && excluded.add(album.ID_TOME),
+    );
+    CollectionManager.isAlbumExcluded.mockImplementation(album =>
+      excluded.has(album.ID_TOME),
+    );
+    renderSerie();
+    expect(sections()[0].data).toHaveLength(7);
+    act(() => answer({items: ['102'], error: ''}));
+    APIManager.fetchExcludeStatusOfSerieAlbums.mockReset();
+    CollectionManager.setAlbumExcludedFlag.mockReset();
+    expect(sections()[0].data.map(a => a.ID_TOME)).toEqual([
+      101, 103, 104, 105, 106, 107,
+    ]);
+  });
+
   it('does not leave holes in the grid for hidden excluded albums', () => {
     setGridMode(true);
     CollectionManager.isAlbumExcluded.mockImplementation(
