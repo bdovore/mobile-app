@@ -7,7 +7,7 @@ import renderer, {act} from 'react-test-renderer';
 import {Keyboard, ScrollView, StyleSheet, Text, TextInput} from 'react-native';
 import {BottomSheet, KeyboardMargin} from '../components/BottomSheet';
 
-jest.mock('react-native-modal', () => 'Modal');
+jest.mock('../components/AnimatedModal', () => ({AnimatedModal: 'Modal'}));
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;

@@ -5,6 +5,7 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {Image} from 'react-native';
+import {DefaultTheme, ThemeProvider} from '@react-navigation/native';
 import {
   CollectionGenreBadge,
   CollectionGenreHeaderTitle,
@@ -51,9 +52,11 @@ it('makes the title a button choosing the collection', () => {
   let tree;
   act(() => {
     tree = renderer.create(
-      <CollectionGenreHeaderTitle genre={1} onPress={onPress}>
-        Mes envies
-      </CollectionGenreHeaderTitle>,
+      <ThemeProvider value={DefaultTheme}>
+        <CollectionGenreHeaderTitle genre={1} onPress={onPress}>
+          Mes envies
+        </CollectionGenreHeaderTitle>
+      </ThemeProvider>,
     );
   });
   const button = tree.root.findByProps({accessibilityRole: 'button'});

@@ -36,7 +36,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - uses: actions/setup-java@v6
         with:
@@ -48,12 +48,7 @@ jobs:
       # suffit pour une version de debug
       - run: cp android/gradle.properties.bak android/gradle.properties
       # Une seule architecture : quatre fois moins de code natif à compiler
-      # Sans cache, la conversion de React Native (Jetifier) dépasse les 2 Go
-      # de mémoire prévus par gradle.properties
-      - run: >-
-          ./gradlew app:assembleDebug --no-daemon
-          -PreactNativeArchitectures=x86_64
-          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+      - run: ./gradlew app:assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
 
   ios:
@@ -66,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - uses: ruby/setup-ruby@v1
         with:

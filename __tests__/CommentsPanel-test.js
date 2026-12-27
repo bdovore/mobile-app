@@ -7,7 +7,7 @@ import renderer, {act} from 'react-test-renderer';
 import {ScrollView} from 'react-native';
 import CommentsPanel from '../panels/CommentsPanel';
 
-jest.mock('react-native-modal', () => 'Modal');
+jest.mock('../components/AnimatedModal', () => ({AnimatedModal: 'Modal'}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../components/ReviewCard', () => ({ReviewCard: 'ReviewCard'}));
 
