@@ -32,7 +32,7 @@ jest.mock('react-native-inappbrowser-reborn', () => ({InAppBrowser: {}}));
 jest.mock('../components/LoadingIndicator', () => ({
   LoadingIndicator: 'LoadingIndicator',
 }));
-jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
+jest.mock('@react-native-vector-icons/ionicons/static', () => 'Ionicons');
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/SerieItem', () => ({SerieItem: 'SerieItem'}));
 jest.mock('../components/BottomSheet', () => ({BottomSheet: 'BottomSheet'}));

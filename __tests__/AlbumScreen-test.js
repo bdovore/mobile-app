@@ -527,3 +527,12 @@ describe('own rating', () => {
     },
   );
 });
+
+it('shows the readers reviews with the same icon as in the menu', () => {
+  const {fetchAlbumComments} = require('../api/APIManager');
+  const onFetched = fetchAlbumComments.mock.calls[0][1];
+  act(() => onFetched({items: [{NOTE: 8, COMMENT: 'Très bon'}]}));
+  expect(
+    tree.root.findAllByProps({name: 'BDovoreIcons/comments'}),
+  ).toHaveLength(1);
+});

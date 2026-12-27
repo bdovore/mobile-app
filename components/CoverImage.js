@@ -126,11 +126,7 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
             color: theme.muted,
           },
         ]}>
-        <Icon
-          name="MaterialIcons/image-not-supported"
-          size={20}
-          color={theme.muted}
-        />
+        <Icon name="image-off" size={20} color={theme.muted} />
         {'\n'}
         Image{'\n'}non disponible{'\n'}hors{' '}
         {!global.isConnected ? 'connexion' : 'WiFi'}

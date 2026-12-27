@@ -58,7 +58,7 @@ function CommentsPanel({comments, isVisible, visibleSetter}) {
           ratedComments.map(renderComment)
         ) : (
           <View style={styles.empty}>
-            <Icon name="comment-text-outline" size={40} color={theme.muted} />
+            <Icon name="BDovoreIcons/comments" size={40} color={theme.muted} />
             <Text style={[styles.emptyText, {color: theme.muted}]}>
               Aucun avis pour cet album
             </Text>

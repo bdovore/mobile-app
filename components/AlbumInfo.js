@@ -38,7 +38,7 @@ export const AlbumStatusFlags = [
   {field: 'FLG_NUM', icon: 'devices', label: 'Édition numérique'},
   {field: 'FLG_CADEAU', icon: 'gift', label: 'Cadeau'},
   {field: 'FLG_DEDICACE', icon: 'Custom/dedicace', label: 'Dédicacé'},
-  {field: 'FLG_TETE', icon: 'FontAwesome/diamond', label: 'Édition originale'},
+  {field: 'FLG_TETE', icon: 'diamond-stone', label: 'Édition originale'},
 ];
 
 // États de l'album dans la collection

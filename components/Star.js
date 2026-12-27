@@ -31,7 +31,7 @@
 
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
-import Icons from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icons from '@react-native-vector-icons/material-design-icons/static';
 
 const STAR_COUNT = 5;
 

@@ -109,7 +109,7 @@ export function GridMarkerButton({
 export function GridMoreButton({onPress}) {
   return (
     <GridMarkerButton
-      icon="MaterialIcons/more-horiz"
+      icon="dots-horizontal"
       color={GridColors.off}
       label="Plus d'actions"
       onPress={onPress}

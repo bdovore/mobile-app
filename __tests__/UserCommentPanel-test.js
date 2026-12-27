@@ -5,7 +5,10 @@ import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 
 jest.mock('react-native-haptic-feedback', () => ({trigger: jest.fn()}));
-jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icons');
+jest.mock(
+  '@react-native-vector-icons/material-design-icons/static',
+  () => 'Icons',
+);
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../components/Star', () => 'Star');
 jest.mock('../components/MenuSheet', () => ({

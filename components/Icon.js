@@ -28,26 +28,40 @@
 
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
-import AntDesign from 'react-native-vector-icons/AntDesign';
-import FontAwesome from 'react-native-vector-icons/FontAwesome';
-import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import SimpleLineIcons from 'react-native-vector-icons/SimpleLineIcons';
+import {createIconSet} from '@react-native-vector-icons/common';
+import Ionicons from '@react-native-vector-icons/ionicons/static';
+import MaterialDesignIcons from '@react-native-vector-icons/material-design-icons/static';
+
+// Icons kept from Font Awesome, in a font holding only them (see
+// assets/native/fonts) rather than its two whole families
+export const BDovoreGlyphs = {
+  comments: 0xe001,
+  signature: 0xe002,
+};
+
+const BDovoreIcons = createIconSet(BDovoreGlyphs, {
+  postScriptName: 'BDovoreIcons',
+  fontFileName: 'BDovoreIcons.ttf',
+});
+
+const COLLECTIONS = {
+  BDovoreIcons,
+  Ionicons,
+  MaterialDesignIcons,
+};
 
 // Custom icons composed of several glyphs: [collection, name, size ratio, position]
 // Positions and sizes are expressed as ratios of the icon size.
-const CUSTOM_ICONS = {
+export const CUSTOM_ICONS = {
   // Fountain pen (top right) signing (bottom left)
   dedicace: [
     [
-      'MaterialCommunityIcons',
+      'MaterialDesignIcons',
       'fountain-pen-tip',
       0.72,
       {top: -0.08, right: -0.08},
     ],
-    ['FontAwesome5', 'signature', 0.66, {bottom: -0.02, left: -0.06}],
+    ['BDovoreIcons', 'signature', 0.66, {bottom: -0.02, left: -0.06}],
   ],
 };
 
@@ -83,7 +97,7 @@ function CustomIcon({name, size, color, style}) {
 }
 
 export function Icon({
-  collection = 'MaterialCommunityIcons',
+  collection = 'MaterialDesignIcons',
   name,
   size,
   color,
@@ -93,54 +107,13 @@ export function Icon({
   const iconCol = names.length > 1 ? names[0] : collection;
   const iconName = names.length > 1 ? names[1] : names[0];
 
-  switch (iconCol) {
-    case 'Custom':
-      return (
-        <CustomIcon name={iconName} size={size} color={color} style={style} />
-      );
-    case 'AntDesign':
-      return (
-        <AntDesign name={iconName} size={size} color={color} style={style} />
-      );
-    case 'FontAwesome':
-      return (
-        <FontAwesome name={iconName} size={size} color={color} style={style} />
-      );
-    case 'FontAwesome5':
-      return (
-        <FontAwesome5 name={iconName} size={size} color={color} style={style} />
-      );
-    case 'Ionicons':
-      return (
-        <Ionicons name={iconName} size={size} color={color} style={style} />
-      );
-    case 'MaterialCommunityIcons':
-      return (
-        <MaterialCommunityIcons
-          name={iconName}
-          size={size}
-          color={color}
-          style={style}
-        />
-      );
-    case 'MaterialIcons':
-      return (
-        <MaterialIcons
-          name={iconName}
-          size={size}
-          color={color}
-          style={style}
-        />
-      );
-    case 'SimpleLineIcons':
-      return (
-        <SimpleLineIcons
-          name={iconName}
-          size={size}
-          color={color}
-          style={style}
-        />
-      );
+  if (iconCol === 'Custom') {
+    return (
+      <CustomIcon name={iconName} size={size} color={color} style={style} />
+    );
   }
-  return null;
+  const Glyph = COLLECTIONS[iconCol];
+  return Glyph ? (
+    <Glyph name={iconName} size={size} color={color} style={style} />
+  ) : null;
 }

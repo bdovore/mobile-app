@@ -29,7 +29,7 @@
 import React, {useRef} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-import Icons from 'react-native-vector-icons/MaterialCommunityIcons';
+import Icons from '@react-native-vector-icons/material-design-icons/static';
 
 import {CommonStyles} from '../styles/CommonStyles';
 import * as Helpers from '../api/Helpers';
