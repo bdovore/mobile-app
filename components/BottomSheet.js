@@ -90,7 +90,7 @@ export function BottomSheet({
       onClose={() => visibleSetter(false)}
       onHidden={modalProps.onModalHide}
       swipeDirections={['down', 'right']}
-      propagateSwipe={true}
+      scrollable={true}
       style={[styles.modalStyle, {margin: width * 0.05}]}>
       {/* The sheet is pushed to the bottom by an empty space above it (a tap
           there closes it, as on the backdrop). Taller than the screen, it

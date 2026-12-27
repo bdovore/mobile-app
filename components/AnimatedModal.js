@@ -32,7 +32,13 @@
  * React Native 0.89 (InteractionManager supprimé).
  */
 
-import React, {useEffect, useRef, useState} from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   Animated,
   BackHandler,
@@ -51,6 +57,18 @@ import {useLatestCallback} from '../hooks/useLatestCallback';
 export const SwipeThreshold = 100;
 const DragThreshold = 4;
 
+const DragHandlers = createContext(null);
+
+// Part of a scrollable content (see 'scrollable') by which it is dragged to be
+// closed: its handle and its title
+export function DragArea({children, ...props}) {
+  return (
+    <View {...props} {...useContext(DragHandlers)}>
+      {children}
+    </View>
+  );
+}
+
 export function AnimatedModal({
   isVisible = false,
   onClose = () => {},
@@ -64,8 +82,10 @@ export function AnimatedModal({
   openDuration = 300,
   closeDuration = 300,
   swipeDirections = ['down'],
-  // The moves are left to the content, which can be scrolled
-  propagateSwipe = false,
+  // The content scrolls: it is only dragged by its DragArea. Dragged from
+  // anywhere, it would take the finger over from the scroll, which would then
+  // not move or would close the modal.
+  scrollable = false,
   style,
   children,
 }) {
@@ -149,9 +169,6 @@ export function AnimatedModal({
     const allowed = swipeDirections.includes(right ? 'right' : 'down');
     return {right, distance: allowed ? Math.max(0, right ? dx : dy) : 0};
   };
-  const shouldDrag = useLatestCallback(
-    (event, gesture) => !propagateSwipe && isDrag(gesture),
-  );
   const onDrag = useLatestCallback((event, gesture) => {
     const {right, distance} = dragged(gesture);
     offset.setValue(right ? {x: distance, y: 0} : {x: 0, y: distance});
@@ -169,10 +186,9 @@ export function AnimatedModal({
   const [panResponder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: shouldDrag,
+      onMoveShouldSetPanResponder: (event, gesture) => isDrag(gesture),
       onPanResponderMove: onDrag,
       onPanResponderRelease: onDrop,
-      // The scroll of the content took the gesture over
       onPanResponderTerminate: open,
     }),
   );
@@ -198,7 +214,7 @@ export function AnimatedModal({
       </Animated.View>
       <Animated.View
         testID="modal-content"
-        {...panResponder.panHandlers}
+        {...(scrollable ? null : panResponder.panHandlers)}
         pointerEvents="box-none"
         style={[
           styles.content,
@@ -206,7 +222,9 @@ export function AnimatedModal({
           fade && {opacity: shown},
           {transform: offset.getTranslateTransform()},
         ]}>
-        {children}
+        <DragHandlers.Provider value={panResponder.panHandlers}>
+          {children}
+        </DragHandlers.Provider>
       </Animated.View>
     </>
   );

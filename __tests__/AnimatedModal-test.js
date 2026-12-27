@@ -4,7 +4,11 @@ import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {BackHandler, Modal, Text} from 'react-native';
 
-import {AnimatedModal, SwipeThreshold} from '../components/AnimatedModal';
+import {
+  AnimatedModal,
+  DragArea,
+  SwipeThreshold,
+} from '../components/AnimatedModal';
 
 const mockPan = {};
 jest.mock('react-native/Libraries/Interaction/PanResponder', () => ({
@@ -12,18 +16,14 @@ jest.mock('react-native/Libraries/Interaction/PanResponder', () => ({
   default: {
     create: handlers => {
       Object.assign(mockPan, handlers);
-      return {panHandlers: {}};
+      return {panHandlers: {onDragTest: true}};
     },
   },
 }));
 
 let tree;
-const render = props => {
-  const element = (
-    <AnimatedModal {...props}>
-      <Text>Contenu</Text>
-    </AnimatedModal>
-  );
+const render = ({children = <Text>Contenu</Text>, ...props}) => {
+  const element = <AnimatedModal {...props}>{children}</AnimatedModal>;
   act(() => {
     tree ? tree.update(element) : (tree = renderer.create(element));
   });
@@ -106,13 +106,38 @@ describe('glissement', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('laisse défiler un contenu défilant', () => {
+  const dragged = node => node.props.onDragTest === true;
+
+  it('se fait glisser depuis tout son contenu', () => {
     render({isVisible: true});
     expect(mockPan.onMoveShouldSetPanResponder({}, {dx: 0, dy: 20})).toBe(true);
     expect(mockPan.onMoveShouldSetPanResponder({}, {dx: 0, dy: 1})).toBe(false);
-    render({isVisible: true, propagateSwipe: true});
-    expect(mockPan.onMoveShouldSetPanResponder({}, {dx: 0, dy: 20})).toBe(
+    expect(dragged(tree.root.findByProps({testID: 'modal-content'}))).toBe(
+      true,
+    );
+  });
+
+  // Sinon le doigt posé sur la liste des avis fermait la feuille, ou ne la
+  // faisait pas défiler
+  it('défilable, ne se fait glisser que par son bandeau', () => {
+    render({
+      isVisible: true,
+      scrollable: true,
+      children: (
+        <>
+          <DragArea testID="header">
+            <Text>Titre</Text>
+          </DragArea>
+          <Text>Contenu</Text>
+        </>
+      ),
+    });
+    expect(dragged(tree.root.findByProps({testID: 'modal-content'}))).toBe(
       false,
     );
+    const header = tree.root
+      .findAllByProps({testID: 'header'})
+      .find(node => node.type === 'View');
+    expect(dragged(header)).toBe(true);
   });
 });

@@ -7,7 +7,10 @@ import renderer, {act} from 'react-test-renderer';
 import {ScrollView} from 'react-native';
 import CommentsPanel from '../panels/CommentsPanel';
 
-jest.mock('../components/AnimatedModal', () => ({AnimatedModal: 'Modal'}));
+jest.mock('../components/AnimatedModal', () => ({
+  AnimatedModal: 'Modal',
+  DragArea: 'DragArea',
+}));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 jest.mock('../components/ReviewCard', () => ({ReviewCard: 'ReviewCard'}));
 
@@ -38,4 +41,11 @@ it('laisse défiler la liste des avis dans la feuille', () => {
   const list = scrollViews[1];
   expect(list.props.nestedScrollEnabled).toBe(true);
   expect(list.findAllByType('ReviewCard')).toHaveLength(3);
+  // La feuille se ferme en glissant son titre, jamais la liste
+  expect(tree.root.findByType('Modal').props.scrollable).toBe(true);
+  const header = tree.root.findByType('DragArea');
+  expect(header.findAllByType(ScrollView)).toHaveLength(0);
+  expect(
+    header.findAll(node => node.props.children === 'Avis des lecteurs').length,
+  ).toBeGreaterThan(0);
 });
