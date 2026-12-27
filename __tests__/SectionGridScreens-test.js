@@ -1,6 +1,12 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Dimensions, SectionList, Text} from 'react-native';
+import {
+  Alert,
+  Dimensions,
+  SectionList,
+  Text,
+  TouchableOpacity,
+} from 'react-native';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
 import SettingsManager from '../api/SettingsManager';
@@ -154,7 +160,10 @@ const pressRetry = () =>
 describe('SerieScreen', () => {
   let albums;
 
-  const renderSerie = (result = {items: albums, error: ''}) => {
+  const renderSerie = (
+    result = {items: albums, error: ''},
+    serieFields = {},
+  ) => {
     APIManager.fetchSerieAlbums.mockImplementation((id, callback) =>
       callback(result),
     );
@@ -167,6 +176,7 @@ describe('SerieScreen', () => {
                 ID_SERIE: 1,
                 NOM_SERIE: 'Série 1',
                 HISTOIRE_SERIE: 'Il était une fois',
+                ...serieFields,
               },
             },
           }}
@@ -178,6 +188,20 @@ describe('SerieScreen', () => {
 
   beforeEach(() => {
     albums = makeAlbums(7);
+  });
+
+  it('tells how many albums of the serie are owned', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    renderSerie(undefined, {NB_TOME: 7, NB_ALBUM: 7});
+    const [button] = tree.root
+      .findAllByType(TouchableOpacity)
+      .filter(node => node.props.onPress?.name === 'onShowNumberOfAlbums');
+    act(() => button.props.onPress());
+    expect(alert).toHaveBeenCalledWith(
+      'Série 1',
+      '1 album possédé sur un total de 7 parus.\n1 tome possédé sur 7.',
+    );
+    alert.mockRestore();
   });
 
   it('loads the serie again from the error message', () => {

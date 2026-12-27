@@ -35,7 +35,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {format} from 'react-string-format';
 
 import {ErrorMessage} from '../components/ErrorMessage';
 import {PresentationToggle} from '../components/PresentationToggle';
@@ -120,22 +119,25 @@ const MinIndexedItems = 50;
 // The menu gives the filter modes as strings
 const isSameFilter = (mode1, mode2) => String(mode1) === String(mode2);
 
-const filterModesAlbumsSearch = {
-  0: 'Rechercher dans mes{0}...',
-  1: 'Rechercher dans mes{0} non lus...',
-  2: 'Rechercher dans mes{0} prêtés...',
-  3: 'Rechercher dans mes{0} numériques...',
+// Placeholders of the search field, by filter: the name of the collection is
+// inserted between 'mes' and the filter ('Rechercher dans mes mangas non lus...')
+const albumSearchFilters = {
+  1: ' non lus',
+  2: ' prêtés',
+  3: ' numériques',
 };
 
-const filterModesSeriesSearch = {
-  0: 'Rechercher dans mes{0}...',
-  1: 'Rechercher dans mes{0} complètes...',
-  2: 'Rechercher dans mes{0} incomplètes...',
-  3: 'Rechercher dans mes{0} one shot...',
-  4: 'Rechercher dans mes{0} terminées...',
-  5: 'Rechercher dans mes{0} en cours...',
-  6: 'Rechercher dans mes{0} interrompues...',
+const serieSearchFilters = {
+  1: ' complètes',
+  2: ' incomplètes',
+  3: ' one shot',
+  4: ' terminées',
+  5: ' en cours',
+  6: ' interrompues',
 };
+
+const getSearchPlaceholder = (name, filter = '') =>
+  `Rechercher dans mes${name}${filter}...`;
 
 let cachedToken = '';
 let loadingSteps = 0;
@@ -916,17 +918,17 @@ function CollectionScreen({route, navigation}) {
                   <SearchField
                     placeholder={
                       collectionType === 0
-                        ? format(
-                            filterModesSeriesSearch[serieFilterMode],
+                        ? getSearchPlaceholder(
                             CollectionManager.CollectionGenres[
                               collectionGenre
                             ][3],
+                            serieSearchFilters[serieFilterMode],
                           )
-                        : format(
-                            filterModesAlbumsSearch[filterMode],
+                        : getSearchPlaceholder(
                             CollectionManager.CollectionGenres[
                               collectionGenre
                             ][2],
+                            albumSearchFilters[filterMode],
                           )
                     }
                     onChangeText={onSearchChanged}
