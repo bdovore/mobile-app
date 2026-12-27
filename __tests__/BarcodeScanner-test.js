@@ -257,6 +257,49 @@ it('searches the EAN when a CODE_128 label is also in view', async () => {
   expect(APIManager.fetchAlbum.mock.calls[0][1]).toEqual({EAN: ean.value});
 });
 
+describe('failed search', () => {
+  const failures = [
+    ['the server does not answer', 'Le serveur ne répond pas.', true],
+    ['the album is unknown', '', false],
+  ];
+  beforeEach(() => {
+    jest.useFakeTimers();
+    global.isConnected = true;
+    jest.spyOn(Helpers, 'showToast').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    Helpers.showToast.mockRestore();
+    APIManager.fetchAlbum.mockReset();
+  });
+  const search = async error => {
+    APIManager.fetchAlbum.mockImplementation(callback =>
+      callback({error, items: []}),
+    );
+    await scanConfirmed([ean]);
+    await act(async () => jest.advanceTimersByTime(2000));
+    return Helpers.showToast.mock.calls.map(call => call[1]);
+  };
+
+  it.each(failures)('tells it when %s', async (_, error, failed) => {
+    expect(await search(error)).toEqual([
+      failed ? 'Recherche impossible' : 'Aucun album trouvé avec ce code',
+    ]);
+  });
+
+  it.each(failures)('tells it when adding if %s', async (_, error, failed) => {
+    await act(async () => modeButton("J'ai").props.onPress());
+    expect(await search(error)).toEqual([
+      failed ? 'Recherche impossible' : 'Aucun album trouvé avec ce code',
+    ]);
+    // An unknown album can be proposed, not one that could not be searched
+    const proposal = tree.root.findAll(
+      node => node.props.accessibilityLabel === 'Proposer cet album',
+    );
+    expect(proposal.length > 0).toBe(!failed);
+  });
+});
+
 // ── Adding mode ──
 
 describe('adding mode', () => {
