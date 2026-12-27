@@ -456,8 +456,8 @@ export function AlbumMarkers({
 
               {renderMarker({
                 name: 'head',
-                iconEnabled: 'FontAwesome/diamond',
-                iconDisabled: 'FontAwesome/diamond',
+                iconEnabled: 'diamond-stone',
+                iconDisabled: 'diamond-stone',
                 text: 'E.O.',
                 onPressCb: onHeadPrint,
                 isCheckedCb: () => album.FLG_TETE === 'O',

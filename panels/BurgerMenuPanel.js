@@ -231,7 +231,7 @@ function BurgerMenuPanel({isVisible, visibleSetter}) {
                 screen: 'CollectionStat',
               })}
               {renderItem({
-                icon: 'FontAwesome/comments-o',
+                icon: 'BDovoreIcons/comments',
                 title: 'Critiques',
                 screen: 'Critiques',
               })}

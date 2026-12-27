@@ -93,7 +93,7 @@ function AboutPanel({isVisible, visibleSetter}) {
           right={openIcon}
         />
         <MenuRow
-          icon="discord"
+          icon="Ionicons/logo-discord"
           title="Discord"
           subtitle="Rejoindre la communauté"
           onPress={() => Linking.openURL('https://discord.gg/NJVptrR9y9')}
