@@ -59,5 +59,19 @@ target 'bdovore' do
         end
       end
     end
+
+    # Workaround for React Native 0.89: its headers now declare these members
+    # non-null, which VisionCamera 4 (no longer updated) overrides as optional.
+    vision_camera = File.join(__dir__, '..', 'node_modules', 'react-native-vision-camera', 'ios', 'React')
+    {
+      'CameraDevicesManager.swift' => ['func constantsToExport() -> [AnyHashable: Any]!', 'func constantsToExport() -> [AnyHashable: Any]'],
+      'CameraViewManager.swift' => ['var methodQueue: DispatchQueue!', 'var methodQueue: DispatchQueue'],
+    }.each do |name, (optional, non_null)|
+      file = File.join(vision_camera, name)
+      next unless File.exist?(file)
+
+      content = File.read(file)
+      File.write(file, content.sub(optional, non_null)) if content.include?(optional)
+    end
   end
 end
