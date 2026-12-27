@@ -27,9 +27,8 @@
  */
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Text, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
 
-import {Image} from 'react-native-elements';
 import SettingsManager from '../api/SettingsManager';
 
 import {
@@ -40,6 +39,7 @@ import {
   FullAlbumImageWidth,
 } from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
+import {LoadingImage} from '../components/LoadingImage';
 import * as APIManager from '../api/APIManager';
 import {getMenuTheme} from '../styles/MenuTheme';
 
@@ -137,7 +137,7 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
       </Text>
     </View>
   ) : (
-    <Image
+    <LoadingImage
       key={attempt}
       source={{
         uri: source,
@@ -150,7 +150,6 @@ export function CoverImage({item, category, style, noResize, largeMode}) {
         noResize ? {resizeMode: 'cover'} : {height, width},
         style,
       ]}
-      //PlaceholderContent={nodownload ? null : <ActivityIndicator size='small' color={bdovored} />}
     />
   );
 }

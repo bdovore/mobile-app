@@ -40,7 +40,6 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {createStackNavigator} from '@react-navigation/stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {useRoute, getFocusedRouteNameFromRoute} from '@react-navigation/native';
-import SplashScreen from 'react-native-splash-screen';
 
 import {bdovored, bdovorlightred} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
@@ -792,13 +791,7 @@ function MainTab() {
   // The codes scanned without connection are added once it is back
   useEffect(() => startPendingScansProcessing(), []);
 
-  useEffect(() => {
-    if (initialRouteName) {
-      SplashScreen.hide();
-    }
-  }, [initialRouteName]);
-
-  // The splash screen stays visible while the session is loaded
+  // Nothing is shown while the session is loaded
   if (!initialRouteName) {
     return null;
   }

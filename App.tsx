@@ -44,8 +44,6 @@ declare global {
 }
 
 const App = () => {
-  // Note: the splash screen is hidden by MainTab, once the session is loaded
-
   global.isDarkMode = useColorScheme() === 'dark';
   console.debug('Set dark mode to ' + global.isDarkMode);
   rebuildSheet();

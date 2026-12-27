@@ -110,15 +110,6 @@ jest.mock('../api/CollectionManager', () => ({
   CollectionGenres: [['BD', '', '', '']],
 }));
 
-// Simple host components keep these tests focused on screen state and navigation.
-jest.mock('react-native-elements', () => {
-  const Item = props =>
-    require('react').createElement('ListItem', props, props.children);
-  Item.Content = 'ListItemContent';
-  Item.Title = 'ListItemTitle';
-  return {ButtonGroup: 'ButtonGroup', ListItem: Item, SearchBar: 'SearchBar'};
-});
-
 let screen;
 let focus;
 let albums;
