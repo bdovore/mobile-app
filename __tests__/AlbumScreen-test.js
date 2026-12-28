@@ -536,3 +536,17 @@ it('shows the readers reviews with the same icon as in the menu', () => {
     tree.root.findAllByProps({name: 'BDovoreIcons/comments'}),
   ).toHaveLength(1);
 });
+
+it('shows that the album is excluded once the server tells it', () => {
+  const {fetchIsAlbumExcluded} = require('../api/APIManager');
+  const [, onFetched] = fetchIsAlbumExcluded.mock.calls[0];
+  // The marker reads the flag while it is rendered: a new element is needed
+  const marker = () => tree.root.findByType('AlbumMarkers').props;
+  const before = marker();
+  act(() => onFetched({error: '', items: '1'}));
+  expect(CollectionManager.setAlbumExcludedFlag).toHaveBeenCalledWith(
+    album,
+    true,
+  );
+  expect(marker()).not.toBe(before);
+});

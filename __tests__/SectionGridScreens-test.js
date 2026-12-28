@@ -190,6 +190,27 @@ describe('SerieScreen', () => {
     albums = makeAlbums(7);
   });
 
+  it.each([
+    ['Collectif', 'AUTEURS'],
+    ['Peyo', 'AUTEUR'],
+  ])('labels the author %s: %s', (name, label) => {
+    albums = albums.map(album => ({
+      ...album,
+      ID_SCENAR: 5,
+      ID_DESSIN: 5,
+      ID_COLOR: 5,
+      scpseudo: name,
+      depseudo: name,
+      copseudo: name,
+    }));
+    renderSerie();
+    const labels = tree.root
+      .findAllByType(Text)
+      .map(text => text.props.children)
+      .filter(text => /^AUTEURS?$/.test(text));
+    expect(labels).toEqual([label]);
+  });
+
   it('tells how many albums of the serie are owned', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     renderSerie(undefined, {NB_TOME: 7, NB_ALBUM: 7});

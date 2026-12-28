@@ -1082,3 +1082,16 @@ it('forgets the excluded albums of the previous account', () => {
   CollectionManager.clearDatabase();
   expect(CollectionManager.isAlbumExcluded(album(3, 30))).toBe(false);
 });
+
+it('counts the albums of an author, whatever the role', () => {
+  addLocal('Albums', [
+    ...['SCENAR', 'DESSIN', 'COLOR'].flatMap((role, i) => [
+      album(i + 1, 10, 100, {['ID_' + role]: 5}),
+      album(i + 11, 10, 100, {['ID_' + role]: 1, ['ID_' + role + '_ALT']: 5}),
+    ]),
+    // Several roles: counted once
+    album(21, 10, 100, {ID_SCENAR: 5, ID_DESSIN_ALT: 5}),
+    album(22, 10, 100, {ID_SCENAR: 1}),
+  ]);
+  expect(CollectionManager.getNbOfUserAlbumsByAuthor('5')).toBe(7);
+});

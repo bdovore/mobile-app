@@ -68,7 +68,8 @@ function replaceAt(text, index, replacement) {
 }
 
 export function lowerCaseNoAccentuatedChars(str) {
-  return str
+  // The titles are optional in the database
+  return (str ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
@@ -739,11 +740,11 @@ export function convertDate(date) {
 }
 
 export function getAlbumName(album) {
-  let title = album.TITRE_TOME;
+  let title = album.TITRE_TOME ?? '';
   let tome = album.NUM_TOME;
   if (tome > 0) {
     title = title.replace(/(.*), Tome (\d)+/, '$1');
-    title = 'T' + album.NUM_TOME + ' - ' + title;
+    title = 'T' + album.NUM_TOME + (title ? ' - ' + title : '');
   }
   return title;
 }

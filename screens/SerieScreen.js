@@ -308,7 +308,7 @@ function SerieScreen({route, navigation}) {
   const getAuthorsLabel = () => {
     let authors = Helpers.getAuthors(getAlbums());
     let len = authors.length;
-    if (len === 1 && authors.name === 'Collectif') {
+    if (len === 1 && authors[0].name === 'Collectif') {
       len++;
     }
     return Helpers.pluralize(len, 'Auteur');
