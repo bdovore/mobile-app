@@ -42,6 +42,7 @@ import {ProgressBar} from '../components/ProgressBar';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {
   albumGridDetailCount,
@@ -553,6 +554,10 @@ function CollectionScreen({route, navigation}) {
     [serieSortMode, serieSortValues],
   );
 
+  // Albums or series shown, in their order: their sheets go from one to the other
+  const getShownItems = useLatestCallback(() => listData);
+  useReturnToItem(navigation, flatList, getShownItems, {numColumns});
+
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -560,6 +565,7 @@ function CollectionScreen({route, navigation}) {
           case 0:
             return (
               <SerieItem
+                getSiblings={getShownItems}
                 navigation={navigation}
                 item={Helpers.toDict(item)}
                 index={index}
@@ -571,6 +577,7 @@ function CollectionScreen({route, navigation}) {
             return (
               <AlbumItem
                 navigation={navigation}
+                getSiblings={getShownItems}
                 item={Helpers.toDict(item)}
                 index={index}
                 collectionMode={true}
@@ -582,7 +589,14 @@ function CollectionScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType, navigation, toggle, getSerieSortInfo, albumSort.sortMode],
+    [
+      getShownItems,
+      collectionType,
+      navigation,
+      toggle,
+      getSerieSortInfo,
+      albumSort.sortMode,
+    ],
   );
 
   const renderGridItem = useCallback(
@@ -593,6 +607,7 @@ function CollectionScreen({route, navigation}) {
       const props = {navigation, item: Helpers.toDict(item)};
       return collectionType === 0 ? (
         <SerieItem
+          getSiblings={getShownItems}
           {...props}
           index={index}
           collectionMode={true}
@@ -602,6 +617,7 @@ function CollectionScreen({route, navigation}) {
       ) : (
         <AlbumGridItem
           {...props}
+          getSiblings={getShownItems}
           width={itemWidth}
           showMarkers={false}
           sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
@@ -610,6 +626,7 @@ function CollectionScreen({route, navigation}) {
       );
     },
     [
+      getShownItems,
       collectionType,
       navigation,
       itemWidth,

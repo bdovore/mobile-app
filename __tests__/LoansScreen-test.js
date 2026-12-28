@@ -28,7 +28,8 @@
 
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Linking, Share, Text} from 'react-native';
+import {Linking, SectionList, Share, Text} from 'react-native';
+import {makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('../api/CollectionManager', () => ({
   getLentAlbums: jest.fn(() => []),
@@ -37,6 +38,7 @@ jest.mock('../api/CollectionManager', () => ({
 }));
 jest.mock('../api/Helpers', () => ({
   toDict: item => ({...item}),
+  isValid: () => true,
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
   getAlbumName: item => item.TITRE_TOME,
   checkConnectionToEdit: jest.fn(() => true),
@@ -46,6 +48,8 @@ jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 
 const CollectionManager = require('../api/CollectionManager');
 const Helpers = require('../api/Helpers');
+const {getBrowsedItems, setLastItem} = require('../components/BrowsedLists');
+const {ReturnDelay} = require('../hooks/useReturnToItem');
 const LoansScreen = require('../screens/LoansScreen').default;
 
 const album = (id, serie, tome, borrower, email = '') => ({
@@ -61,16 +65,15 @@ const album = (id, serie, tome, borrower, email = '') => ({
 
 let screen;
 let navigation;
-let focus;
+let events;
+const focus = () => events.focus();
 
 const render = albums => {
   CollectionManager.getLentAlbums.mockReturnValue(albums);
+  events = makeFocusEvents();
   navigation = {
     push: jest.fn(),
-    addListener: jest.fn((event, listener) => {
-      focus = listener;
-      return () => {};
-    }),
+    addListener: events.addListener,
   };
   act(() => {
     screen = renderer.create(<LoansScreen navigation={navigation} />);
@@ -147,7 +150,41 @@ it('opens an album', () => {
   act(() => row.props.onPress());
   expect(navigation.push).toHaveBeenCalledWith('Album', {
     item: expect.objectContaining({ID_TOME: 4}),
+    dontShowSerieScreen: false,
+    listId: expect.any(Number),
+    listIndex: expect.any(Number),
   });
+  // The other albums lent are reached from the sheet, in the order shown
+  const [, {listId, listIndex}] = navigation.push.mock.calls[0];
+  const albums = getBrowsedItems(listId);
+  expect(albums).toHaveLength(loans().length);
+  expect(albums[listIndex].ID_TOME).toBe(4);
+});
+
+it('shows the last album reached from the album sheets', async () => {
+  render(loans());
+  const [row] = screen.root.findAll(
+    node => node.props.onPress && node.props.android_ripple,
+  );
+  const scroll = jest
+    .spyOn(SectionList.prototype, 'scrollToLocation')
+    .mockImplementation(() => {});
+  act(() => row.props.onPress());
+  const [, {listId}] = navigation.push.mock.calls[0];
+  const albums = getBrowsedItems(listId);
+  const sections = screen.root.findByType(SectionList).props.sections;
+  setLastItem(listId, albums.at(-1));
+  await act(async () => {
+    focus();
+    await new Promise(resolve => setTimeout(resolve, ReturnDelay + 20));
+  });
+  expect(scroll).toHaveBeenCalledWith({
+    sectionIndex: sections.length - 1,
+    itemIndex: sections.at(-1).data.length - 1,
+    viewPosition: 0.5,
+    animated: false,
+  });
+  scroll.mockRestore();
 });
 
 it('marks an album as returned, and cancels it', () => {

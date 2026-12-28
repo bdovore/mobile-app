@@ -47,6 +47,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumItem} from '../components/AlbumItem';
 import {
   bdovored,
@@ -504,6 +505,10 @@ function ToCompleteScreen({route, navigation}) {
     [serieSortMode, serieSortValues],
   );
 
+  // Albums or series shown, in their order: their sheets go from one to the other
+  const getShownItems = useLatestCallback(() => listData);
+  useReturnToItem(navigation, flatList, getShownItems, {numColumns});
+
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -511,6 +516,7 @@ function ToCompleteScreen({route, navigation}) {
           case 0:
             return (
               <SerieItem
+                getSiblings={getShownItems}
                 navigation={navigation}
                 item={Helpers.toDict(item)}
                 index={index}
@@ -523,6 +529,7 @@ function ToCompleteScreen({route, navigation}) {
             return gridMode ? (
               <AlbumGridItem
                 navigation={navigation}
+                getSiblings={getShownItems}
                 item={Helpers.toDict(item)}
                 width={itemWidth}
                 showExclude={true}
@@ -531,6 +538,7 @@ function ToCompleteScreen({route, navigation}) {
             ) : (
               <AlbumItem
                 navigation={navigation}
+                getSiblings={getShownItems}
                 item={Helpers.toDict(item)}
                 index={index}
                 showExclude={true}
@@ -542,6 +550,7 @@ function ToCompleteScreen({route, navigation}) {
       return null;
     },
     [
+      getShownItems,
       collectionType,
       gridMode,
       itemWidth,

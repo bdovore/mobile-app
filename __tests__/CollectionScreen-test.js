@@ -14,6 +14,7 @@ import SettingsManager from '../api/SettingsManager';
 import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
 import {getGridItemHeight} from '../components/GridLayout';
 import * as APIManager from '../api/APIManager';
+import {comeBackFromAlbum, makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -110,10 +111,12 @@ jest.mock('../api/CollectionManager', () => ({
 }));
 
 let screen;
-let focus;
+let events;
+const focus = () => events.focus();
 let albums;
 
 beforeEach(() => {
+  events = makeFocusEvents();
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.autoSync = false;
   global.listSorts = null; // no saved sort
@@ -149,10 +152,7 @@ beforeEach(() => {
       <CollectionScreen
         route={{params: {collectionGenre: 0}}}
         navigation={{
-          addListener: (event, callback) => {
-            focus = callback;
-            return () => {};
-          },
+          addListener: events.addListener,
           setOptions: jest.fn(),
         }}
       />,
@@ -420,6 +420,9 @@ it('switches collection albums and series to the shared grid mode', () => {
     .findByType(FlatList)
     .props.renderItem({item: albums[0], index: 0});
   expect(row.type).toBe('AlbumGridItem');
+  expect(row.props.getSiblings()).toBe(
+    screen.root.findByType(FlatList).props.data,
+  );
   selectFilter(1, 1);
   albums[0].FLG_LU = 'O';
   act(() => focus());
@@ -502,12 +505,15 @@ it('shares the grid mode with ToComplete for missing albums and incomplete serie
     row = list().props.renderItem({item: albums[0], index: 0});
     expect(row.type).toBe('AlbumGridItem');
     expect(row.props.showExclude).toBe(true);
+    // The album sheet goes through the list shown
+    expect(row.props.getSiblings()).toBe(list().props.data);
     act(() => toComplete.root.findByType(PresentationToggle).props.onPress());
     expect(list().props.numColumns).toBe(1);
     expect(screen.root.findByType(FlatList).props.numColumns).toBe(1);
     expect(list().props.getItemLayout).toEqual(expect.any(Function));
     row = list().props.renderItem({item: albums[0], index: 0});
     expect(row.type).toBe('AlbumItem');
+    expect(row.props.getSiblings()).toBe(list().props.data);
   } finally {
     act(() => toComplete.unmount());
   }
@@ -1549,4 +1555,103 @@ describe('alphabetical index', () => {
       },
     );
   });
+});
+
+it.each([false, true])(
+  'shows the last album reached from the album sheets (grid: %s)',
+  async grid => {
+    // Enough albums for several rows in a grid
+    albums = Array.from({length: 9}, (_, i) => ({
+      ...albums[0],
+      ID_TOME: i + 1,
+      ID_EDITION: i + 1,
+      ID_SERIE: i + 1,
+      TITRE_TOME: 'Album ' + i,
+    }));
+    act(() => focus());
+    showAlbums();
+    if (grid) {
+      act(() => SettingsManager.toggleAlbumGridMode());
+    }
+    const list = screen.root.findByType(FlatList);
+    const {getSiblings} = list.props.renderItem({
+      item: albums[0],
+      index: 0,
+    }).props;
+    const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+    try {
+      await comeBackFromAlbum(getSiblings, data()[0], data()[7], focus);
+      expect(scroll.mock.calls).toEqual([
+        [
+          {
+            index: grid ? Math.floor(7 / columns('medium')) : 7,
+            viewPosition: 0.5,
+            animated: false,
+          },
+        ],
+      ]);
+    } finally {
+      scroll.mockRestore();
+    }
+  },
+);
+
+it('shows the last missing album reached from the album sheets', async () => {
+  const toCompleteEvents = makeFocusEvents();
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{
+          addListener: toCompleteEvents.addListener,
+          setOptions: jest.fn(),
+        }}
+      />,
+    );
+  });
+  const scroll = jest
+    .spyOn(FlatList.prototype, 'scrollToIndex')
+    .mockImplementation(() => {});
+  try {
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
+    act(() => toCompleteEvents.focus());
+    const fetched = APIManager.fetchAlbumsManquants.mock.calls.at(-1)[1];
+    act(() =>
+      fetched({
+        items: albums,
+        error: '',
+        totalItems: albums.length,
+        done: true,
+      }),
+    );
+    const {data: shown, renderItem} =
+      toComplete.root.findByType(FlatList).props;
+    const {getSiblings} = renderItem({item: shown[0], index: 0}).props;
+    await comeBackFromAlbum(
+      getSiblings,
+      shown[0],
+      shown[1],
+      toCompleteEvents.focus,
+    );
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({index: 1}));
+  } finally {
+    scroll.mockRestore();
+    act(() => toComplete.unmount());
+  }
+});
+
+it('gives the series shown to their sheet', () => {
+  const series = Array.from({length: 9}, (_, i) => ({
+    ID_SERIE: i + 1,
+    NOM_SERIE: 'Série ' + i,
+  }));
+  CollectionManager.getSeries.mockImplementation(() => series);
+  act(() => focus());
+  const shown = data();
+  expect(shown).toHaveLength(9);
+  const {getSiblings} = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: shown[0], index: 0}).props;
+  expect(getSiblings()).toBe(shown);
 });

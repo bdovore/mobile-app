@@ -41,6 +41,7 @@ export function CollapsableSection({
   children,
   onCollapse = v => {},
   noAnimation = false,
+  right, // element shown on the header
 }) {
   const [collasped, setCollapsed] = useState(isCollapsed);
 
@@ -63,6 +64,7 @@ export function CollapsableSection({
       <SectionHeader
         title={sectionName}
         icon={icon}
+        right={right}
         onPress={collapsable ? onCollapsePress : undefined}
         collapsed={collapsable ? collasped : undefined}
       />

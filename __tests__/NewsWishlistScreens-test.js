@@ -13,6 +13,7 @@ import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
+import {comeBackFromAlbum, makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -64,16 +65,15 @@ const album = (ID_TOME, extra = {}) => ({
 });
 
 let tree;
-let onFocus;
+let events;
+const onFocus = () => events.focus();
 const navigation = {
-  addListener: (event, callback) => {
-    onFocus = callback;
-    return () => {};
-  },
+  addListener: (...args) => events.addListener(...args),
   setOptions: jest.fn(),
 };
 
 beforeEach(() => {
+  events = makeFocusEvents();
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.isConnected = true;
   global.forceOffline = false;
@@ -106,6 +106,25 @@ const reverseSort = reversed =>
   act(() =>
     tree.root.findByType(AlbumSortSheet).props.sort.setReversed(reversed),
   );
+// The album sheet goes through the list shown, in its order
+const expectSiblingsShown = () => {
+  const {data, renderItem} = tree.root.findByType(FlatList).props;
+  const card = renderItem({item: data[0], index: 0});
+  expect(card.props.getSiblings()).toEqual(data);
+};
+// Back from the album sheets, the list shows the last one reached
+const expectReturnToAlbum = async () => {
+  const {data, renderItem} = tree.root.findByType(FlatList).props;
+  const {getSiblings} = renderItem({item: data[0], index: 0}).props;
+  const scroll = jest
+    .spyOn(FlatList.prototype, 'scrollToIndex')
+    .mockImplementation(() => {});
+  await comeBackFromAlbum(getSiblings, data[0], data[1], onFocus);
+  expect(scroll.mock.calls).toEqual([
+    [{index: 1, viewPosition: 0.5, animated: false}],
+  ]);
+  scroll.mockRestore();
+};
 const sortButton = () =>
   tree.root
     .findAllByType(IconButton)
@@ -129,6 +148,14 @@ describe('Actualité', () => {
     });
   };
 
+  it('shows the last album reached from the sheets of the news', async () => {
+    global.token = 'token-return';
+    render(renderNews(1));
+    act(() => onFocus());
+    answerUserNews();
+    await expectReturnToAlbum();
+  });
+
   it('sorts the user news of the current genre according to the sort menu', () => {
     global.token = 'token-sort';
     render(renderNews(1));
@@ -138,6 +165,7 @@ describe('Actualité', () => {
     // Most recent publication first by default (BD news only)
     expect(displayed()).toEqual([2, 1]);
     expect(sortButton().props.active).toBe(false);
+    expectSiblingsShown();
     reverseSort(true);
     expect(displayed()).toEqual([1, 2]);
     expect(sortButton().props.active).toBe(true);
@@ -388,6 +416,12 @@ describe('Wishlist', () => {
       />,
     );
 
+  it('shows the last album reached from the sheets of the wishes', async () => {
+    CollectionManager.getWishes.mockReturnValue(wishes);
+    renderWishlist();
+    await expectReturnToAlbum();
+  });
+
   it('tells that the wishlist of a genre is empty', () => {
     CollectionManager.getWishes.mockReturnValue([]);
     // Albums of the other genres
@@ -413,6 +447,7 @@ describe('Wishlist', () => {
     CollectionManager.getWishes.mockReturnValue(wishes);
     renderWishlist();
     expect(displayed()).toEqual([2, 3, 1]); // most recent first
+    expectSiblingsShown();
 
     // Album 3 is removed from the wishlist from its row
     CollectionManager.getWishes.mockReturnValue(

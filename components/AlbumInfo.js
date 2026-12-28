@@ -62,8 +62,3 @@ export function getAlbumNote(item) {
     isUserNote: !!item.USER_NOTE,
   };
 }
-
-// Ouvre la fiche de l'album
-export function openAlbum(navigation, item, dontShowSerieScreen) {
-  navigation.push('Album', {item: Helpers.toDict(item), dontShowSerieScreen});
-}

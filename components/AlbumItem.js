@@ -42,8 +42,8 @@ import {
   getAlbumEditionDate,
   getAlbumNote,
   getAlbumStatusFlags,
-  openAlbum,
 } from './AlbumInfo';
+import {openAlbum} from './BrowsedLists';
 import * as Helpers from '../api/Helpers';
 
 export function AlbumItem({
@@ -52,13 +52,16 @@ export function AlbumItem({
   index,
   collectionMode,
   dontShowSerieScreen,
+  // Function giving the albums to go through from the album sheet
+  getSiblings,
   showEditionDate = false,
   showExclude,
   showOwn = true,
   sortInfo = null,
   refreshCallback,
 }) {
-  const onPressAlbum = () => openAlbum(navigation, item, dontShowSerieScreen);
+  const onPressAlbum = () =>
+    openAlbum(navigation, item, dontShowSerieScreen, getSiblings);
 
   const theme = getMenuTheme();
   const {note, isUserNote} = getAlbumNote(item);

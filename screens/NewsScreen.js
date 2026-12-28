@@ -44,6 +44,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {OfflineMessage} from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
 import {AlbumItem} from '../components/AlbumItem';
@@ -364,11 +365,16 @@ function NewsScreen({route, navigation}) {
     setKeywords(searchText);
   };
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => listData);
+  useReturnToItem(navigation, flatList, getShownAlbums, {numColumns});
+
   const renderAlbum = useCallback(
     ({item, index}) =>
       Helpers.isValid(item) && (
         <AlbumItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           index={index}
           showEditionDate={true}
@@ -376,7 +382,7 @@ function NewsScreen({route, navigation}) {
           showOwn={newsMode != 2}
         />
       ),
-    [navigation, newsMode],
+    [getShownAlbums, navigation, newsMode],
   );
 
   const renderGridAlbum = useCallback(
@@ -384,6 +390,7 @@ function NewsScreen({route, navigation}) {
       Helpers.isValid(item) && (
         <AlbumGridItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           width={itemWidth}
           showEditionDate
@@ -391,7 +398,7 @@ function NewsScreen({route, navigation}) {
           showOwn={newsMode != 2}
         />
       ),
-    [navigation, itemWidth, newsMode],
+    [getShownAlbums, navigation, itemWidth, newsMode],
   );
 
   const gridDetails = albumGridDetailCount(true);

@@ -44,6 +44,7 @@ import {OfflineBanner} from '../components/OfflineBanner';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
@@ -154,18 +155,23 @@ function WishlistScreen({route, navigation}) {
     setKeywords(searchText);
   };
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => listData);
+  useReturnToItem(navigation, flatList, getShownAlbums, {numColumns});
+
   const renderItem = useCallback(
     ({item, index}) =>
       Helpers.isValid(item) && (
         <AlbumItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           index={index}
           sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
           refreshCallback={refreshData}
         />
       ),
-    [navigation, refreshData, albumSort.sortMode],
+    [getShownAlbums, navigation, refreshData, albumSort.sortMode],
   );
 
   const renderGridItem = useCallback(
@@ -173,13 +179,14 @@ function WishlistScreen({route, navigation}) {
       Helpers.isValid(item) && (
         <AlbumGridItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           width={itemWidth}
           sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
           refreshCallback={refreshData}
         />
       ),
-    [navigation, itemWidth, refreshData, albumSort.sortMode],
+    [getShownAlbums, navigation, itemWidth, refreshData, albumSort.sortMode],
   );
 
   // The value of the sort criterion takes a detail line

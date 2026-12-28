@@ -48,6 +48,7 @@ import {
 } from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {AlbumSortModes, sortAlbums} from '../api/AlbumSort';
 import {useListSort} from '../hooks/useListSort';
@@ -220,11 +221,15 @@ function AuteurScreen({route, navigation}) {
     );
   };
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => sectionAlbums);
+
   const renderAlbum = useCallback(
     ({item, index}) =>
       Helpers.isValid(item) && (
         <AlbumItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           index={index}
           dontShowSerieScreen={false}
@@ -232,7 +237,7 @@ function AuteurScreen({route, navigation}) {
           refreshCallback={toggle}
         />
       ),
-    [navigation, toggle],
+    [getShownAlbums, navigation, toggle],
   );
 
   const renderGridAlbum = useCallback(
@@ -243,6 +248,7 @@ function AuteurScreen({route, navigation}) {
         renderCell={album => (
           <AlbumGridItem
             navigation={navigation}
+            getSiblings={getShownAlbums}
             item={Helpers.toDict(album)}
             width={itemWidth}
             showEditionDate={true}
@@ -251,7 +257,7 @@ function AuteurScreen({route, navigation}) {
         )}
       />
     ),
-    [itemWidth, navigation, toggle],
+    [getShownAlbums, itemWidth, navigation, toggle],
   );
 
   const keyExtractor = useCallback(
@@ -320,6 +326,12 @@ function AuteurScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
+  const onScrollToIndexFailed = useReturnToItem(
+    navigation,
+    sectionListRef,
+    getShownAlbums,
+    {sections},
+  );
 
   const theme = getMenuTheme();
 
@@ -460,6 +472,7 @@ function AuteurScreen({route, navigation}) {
         disableVirtualization={!gridMode}
         {...getListTuning(albumGridDetailCount(true))}
         sections={sections}
+        onScrollToIndexFailed={onScrollToIndexFailed}
         {...coverPrefetch}
         keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
         renderItem={gridMode ? renderGridAlbum : renderAlbum}

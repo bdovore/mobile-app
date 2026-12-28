@@ -45,6 +45,11 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 
 import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
+import {
+  getBrowsedItems,
+  openAlbum,
+  setLastItem,
+} from '../components/BrowsedLists';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
@@ -55,6 +60,8 @@ import {
 } from '../components/CopyDetailsToggle';
 import {PriceField, PriceFieldMessages} from '../components/PriceField';
 import {AttributeInput} from '../components/AttributeInput';
+import {PagerBar} from '../components/PagerBar';
+import {BROWSE_FETCH_DELAY, SwipePager} from '../components/SwipePager';
 import {SaveStatusIcon} from '../components/SaveStatusIcon';
 import {CommonStyles} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
@@ -112,8 +119,79 @@ function DetailTile({icon, caption, children, theme, accent = false}) {
   );
 }
 
+// Sheet of an album. Opened from a list (see openAlbum), the previous and next
+// albums are reached with a swipe or the buttons: the album is changed in the
+// same screen, so that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
-  const [album, setAlbum] = useState(route.params.item);
+  const {item, listId, listIndex, dontShowSerieScreen} = route.params;
+  const albums = getBrowsedItems(listId);
+  // The album opened, in the edition chosen
+  const [opened] = useState({item, listIndex});
+  if (!albums[listIndex]) {
+    return (
+      <AlbumSheet
+        getItem={() => item}
+        dontShowSerieScreen={dontShowSerieScreen}
+        navigation={navigation}
+      />
+    );
+  }
+  const getItem = index => {
+    if (index === opened.listIndex) {
+      return opened.item;
+    }
+    // A serie lists one edition of each album: the one owned is shown
+    return Helpers.toDict(
+      dontShowSerieScreen
+        ? CollectionManager.getFirstAlbumEditionOfSerieInCollection(
+            albums[index],
+          )
+        : albums[index],
+    );
+  };
+  return (
+    <SwipePager
+      index={listIndex}
+      count={albums.length}
+      pageKey={index => String(Helpers.getAlbumUID(albums[index]))}
+      onChange={index => {
+        navigation.setParams({item: getItem(index), listIndex: index});
+        // The list stays where it is when the album opened is shown again
+        setLastItem(listId, index === opened.listIndex ? null : albums[index]);
+      }}
+      renderPage={(index, change) => (
+        <AlbumSheet
+          getItem={() => getItem(index)}
+          dontShowSerieScreen={dontShowSerieScreen}
+          navigation={navigation}
+          active={index === listIndex}
+          fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
+          pager={
+            <PagerBar
+              type="album"
+              position={index + 1}
+              count={albums.length}
+              onChange={change}
+            />
+          }
+        />
+      )}
+    />
+  );
+}
+
+// 'getItem' gives the first album shown: another edition can be chosen.
+// 'active' is false for a sheet prepared beside the one shown: it asks nothing
+// to the server.
+function AlbumSheet({
+  getItem,
+  dontShowSerieScreen,
+  navigation,
+  active = true,
+  fetchDelay = 0,
+  pager,
+}) {
+  const [album, setAlbum] = useState(getItem);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
   const [borrower, setBorrower] = useState('');
   const [borrowerEmail, setBorrowerEmail] = useState('');
@@ -121,7 +199,6 @@ function AlbumScreen({route, navigation}) {
   const [comments, setComments] = useState([]);
   const [purchaseDate, setPurchaseDate] = useState('');
   const [price, setPrice] = useState('');
-  const [dontShowSerieScreen] = useState(route.params.dontShowSerieScreen);
   const [editionIndex, setEditionIndex] = useState(0);
   const [editionsLoaded, setEditionsLoaded] = useState(false);
   const [isAlbumInCollection, setIsAlbumInCollection] = useState(false);
@@ -130,6 +207,7 @@ function AlbumScreen({route, navigation}) {
   const [showEditionsChooser, setShowEditionsChooser] = useState(false);
   const [showUserComment, setShowUserComment] = useState(false);
   const [similAlbums, setSimilAlbums] = useState([]);
+  const theme = getMenuTheme();
   const [showMore, setShowMore] = useState(false);
   const [, setIsExcluded] = useState(false);
   const [isBorrowed, setIsBorrowed] = useState(false);
@@ -147,17 +225,32 @@ function AlbumScreen({route, navigation}) {
   // Stable, calls the current functions (the effect below runs once per album)
   const loadAlbum = useLatestCallback(() => {
     setIsAlbumInCollection(CollectionManager.isAlbumInCollection(album));
-    getAlbumEditions();
-    getAlbumIsExclude();
 
     // Another edition: its own values are shown
     editedFields.current.clear();
     onRefresh();
   });
 
+  const fetchAlbumData = useLatestCallback(() => {
+    getAlbumEditions();
+    getAlbumIsExclude();
+  });
+
   useEffect(() => {
     loadAlbum();
   }, [album, loadAlbum]);
+
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    if (!fetchDelay) {
+      fetchAlbumData();
+      return;
+    }
+    const timer = setTimeout(fetchAlbumData, fetchDelay);
+    return () => clearTimeout(timer);
+  }, [album, active, fetchAlbumData, fetchDelay]);
 
   // Saves the fields typed in and not saved yet. The keyboard may be closed
   // (Android back key) without leaving the field: onEndEditing is not called
@@ -177,16 +270,19 @@ function AlbumScreen({route, navigation}) {
   });
 
   useEffect(() => {
+    if (!active) {
+      return;
+    }
     const subscription = Keyboard.addListener(
       'keyboardDidHide',
       saveEditedFields,
     );
     return () => {
       subscription.remove();
-      // Leaving the screen with the keyboard open
+      // Leaving the screen, or the album, with the keyboard open
       saveEditedFields();
     };
-  }, [saveEditedFields]);
+  }, [active, saveEditedFields]);
 
   const getAlbumEditions = () => {
     if (!editionsLoaded && global.isConnected) {
@@ -442,20 +538,26 @@ function AlbumScreen({route, navigation}) {
     ({item, index}) => (
       <TouchableOpacity
         key={index}
-        onPress={() => navigation.push('Album', {item})}
+        onPress={() => openAlbum(navigation, item, false, () => similAlbums)}
         title={item.TITRE_TOME}>
         <View style={{flexDirection: 'column', width: 110}}>
           <CoverImage item={item} category={1} />
           <Text
             numberOfLines={1}
             textBreakStrategy="balanced"
-            style={{width: 110, fontSize: 12, paddingLeft: 4, paddingRight: 4}}>
+            style={{
+              width: 110,
+              fontSize: 12,
+              paddingLeft: 4,
+              paddingRight: 4,
+              color: theme.text,
+            }}>
             {item.TITRE_TOME}
           </Text>
         </View>
       </TouchableOpacity>
     ),
-    [navigation],
+    [navigation, similAlbums, theme.text],
   );
 
   const renderAuthorRows = () => {
@@ -624,7 +726,6 @@ function AlbumScreen({route, navigation}) {
   const onSubmitNewEdition = () =>
     openContribution({type: 'edition', id_tome: album.ID_TOME});
 
-  const theme = getMenuTheme();
   // The blurred cover background needs the cover to be downloadable
   const canShowCoverBackground =
     global.isConnected &&
@@ -711,6 +812,7 @@ function AlbumScreen({route, navigation}) {
               style={CommonStyles.fullAlbumImageStyle}
             />
           </TouchableOpacity>
+          {pager}
           <Text style={[styles.heroTitle, {color: theme.text}]}>{tome}</Text>
 
           {/* Rating, comments and own rating on a single line */}

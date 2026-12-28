@@ -30,6 +30,7 @@ import React from 'react';
 import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
 import {AlbumImageHeight, AlbumImageWidth} from '../styles/CommonStyles';
+import {openSerie} from './BrowsedLists';
 import {CoverImage} from './CoverImage';
 import {Icon} from './Icon';
 import {getMenuTheme, getProgressColor} from '../styles/MenuTheme';
@@ -41,7 +42,6 @@ import {
 import {serieGridDetailCount} from './GridLayout';
 import {RatingStars} from './RatingStars';
 import {SerieMarkers} from './SerieMarkers';
-import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 
@@ -52,19 +52,11 @@ export function SerieItem({
   collectionMode,
   showExclude,
   gridWidth,
+  // Function giving the series to go through from the serie screen
+  getSiblings,
   sortInfo, // {icon, label}: value of the criterion the list is sorted by
 }) {
-  const onPressSerie = () => {
-    const nbtomes = Math.max(item.NB_TOME, item.NB_ALBUM);
-
-    if (isNaN(nbtomes)) {
-      APIManager.fetchSerie(item.ID_SERIE, result =>
-        Helpers.openFetchedItem(navigation, 'Serie', result),
-      );
-    } else {
-      navigation.push('Serie', {item: Helpers.toDict(item)});
-    }
-  };
+  const onPressSerie = () => openSerie(navigation, item, getSiblings);
 
   const nbUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(
     item.ID_SERIE,
