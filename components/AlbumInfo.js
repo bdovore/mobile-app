@@ -63,7 +63,19 @@ export function getAlbumNote(item) {
   };
 }
 
-// Ouvre la fiche de l'album
-export function openAlbum(navigation, item, dontShowSerieScreen) {
-  navigation.push('Album', {item: Helpers.toDict(item), dontShowSerieScreen});
+// Ouvre la fiche de l'album. 'siblings' : albums entre lesquels passer d'une
+// fiche à l'autre (une seule édition de chaque), dans leur ordre d'affichage.
+export function openAlbum(navigation, item, dontShowSerieScreen, siblings) {
+  const params = {item: Helpers.toDict(item), dontShowSerieScreen};
+  if (siblings) {
+    const ids = new Set();
+    params.siblings = siblings
+      .filter(album => {
+        const isNew = !ids.has(String(album.ID_TOME));
+        ids.add(String(album.ID_TOME));
+        return isNew;
+      })
+      .map(Helpers.toDict);
+  }
+  navigation.push('Album', params);
 }

@@ -55,6 +55,7 @@ import {
 } from '../components/CopyDetailsToggle';
 import {PriceField, PriceFieldMessages} from '../components/PriceField';
 import {AttributeInput} from '../components/AttributeInput';
+import {SwipePager} from '../components/SwipePager';
 import {SaveStatusIcon} from '../components/SaveStatusIcon';
 import {CommonStyles} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
@@ -112,7 +113,86 @@ function DetailTile({icon, caption, children, theme, accent = false}) {
   );
 }
 
+// Time an album reached from another one must be shown before its data is
+// asked to the server: nothing is sent for the albums only passed by
+export const BROWSE_FETCH_DELAY = 400;
+
+// Position among the albums gone through, with the buttons to change
+function PagerBar({position, count, onChange, theme}) {
+  const button = (direction, icon, label, disabled) => (
+    <TouchableOpacity
+      onPress={() => onChange(direction)}
+      disabled={disabled}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{disabled}}
+      style={[
+        styles.pagerButton,
+        {backgroundColor: theme.chip},
+        disabled && styles.pagerDisabled,
+      ]}>
+      <Icon name={icon} size={22} color={theme.text} />
+    </TouchableOpacity>
+  );
+  return (
+    <View style={styles.pagerBar}>
+      {button(-1, 'chevron-left', 'Album précédent', position === 1)}
+      <Text
+        accessibilityLabel={`Album ${position} sur ${count}`}
+        style={[styles.pagerText, {color: theme.text}]}>
+        {position} / {count}
+      </Text>
+      {button(1, 'chevron-right', 'Album suivant', position === count)}
+    </View>
+  );
+}
+
+// Sheet of an album. Opened from a list giving its albums ('siblings'), the
+// previous and next ones are reached with a swipe or the buttons: the album
+// is changed in the same screen, so that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
+  const {item, siblings = []} = route.params;
+  const index = siblings.findIndex(album => album.ID_TOME == item.ID_TOME);
+  const [browsed, setBrowsed] = useState(false);
+  if (index < 0 || siblings.length < 2) {
+    return <AlbumSheet route={route} navigation={navigation} />;
+  }
+  return (
+    <SwipePager
+      pageKey={String(item.ID_TOME)}
+      hasPrevious={index > 0}
+      hasNext={index < siblings.length - 1}
+      onChange={direction => {
+        setBrowsed(true);
+        navigation.setParams({
+          item: Helpers.toDict(
+            CollectionManager.getFirstAlbumEditionOfSerieInCollection(
+              siblings[index + direction],
+            ),
+          ),
+        });
+      }}>
+      {change => (
+        <AlbumSheet
+          route={route}
+          navigation={navigation}
+          fetchDelay={browsed ? BROWSE_FETCH_DELAY : 0}
+          renderPager={theme => (
+            <PagerBar
+              position={index + 1}
+              count={siblings.length}
+              onChange={change}
+              theme={theme}
+            />
+          )}
+        />
+      )}
+    </SwipePager>
+  );
+}
+
+function AlbumSheet({route, navigation, fetchDelay = 0, renderPager}) {
   const [album, setAlbum] = useState(route.params.item);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
   const [borrower, setBorrower] = useState('');
@@ -147,17 +227,26 @@ function AlbumScreen({route, navigation}) {
   // Stable, calls the current functions (the effect below runs once per album)
   const loadAlbum = useLatestCallback(() => {
     setIsAlbumInCollection(CollectionManager.isAlbumInCollection(album));
-    getAlbumEditions();
-    getAlbumIsExclude();
 
     // Another edition: its own values are shown
     editedFields.current.clear();
     onRefresh();
   });
 
+  const fetchAlbumData = useLatestCallback(() => {
+    getAlbumEditions();
+    getAlbumIsExclude();
+  });
+
   useEffect(() => {
     loadAlbum();
-  }, [album, loadAlbum]);
+    if (!fetchDelay) {
+      fetchAlbumData();
+      return;
+    }
+    const timer = setTimeout(fetchAlbumData, fetchDelay);
+    return () => clearTimeout(timer);
+  }, [album, loadAlbum, fetchAlbumData, fetchDelay]);
 
   // Saves the fields typed in and not saved yet. The keyboard may be closed
   // (Android back key) without leaving the field: onEndEditing is not called
@@ -711,6 +800,7 @@ function AlbumScreen({route, navigation}) {
               style={CommonStyles.fullAlbumImageStyle}
             />
           </TouchableOpacity>
+          {renderPager?.(theme)}
           <Text style={[styles.heroTitle, {color: theme.text}]}>{tome}</Text>
 
           {/* Rating, comments and own rating on a single line */}
@@ -1181,6 +1271,26 @@ function AlbumScreen({route, navigation}) {
 }
 
 const styles = StyleSheet.create({
+  pagerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  pagerButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pagerDisabled: {opacity: 0.35},
+  pagerText: {
+    minWidth: 72,
+    marginHorizontal: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   hero: {
     alignItems: 'center',
     paddingTop: 16,

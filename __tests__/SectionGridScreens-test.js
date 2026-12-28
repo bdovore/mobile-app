@@ -211,6 +211,26 @@ describe('SerieScreen', () => {
     expect(labels).toEqual([label]);
   });
 
+  it.each([false, true])(
+    'gives the albums shown to their sheet, in their order (grid: %s)',
+    grid => {
+      setGridMode(grid);
+      CollectionManager.isAlbumExcluded.mockImplementation(
+        album => album.ID_TOME === 102,
+      );
+      global.showExcludedAlbums = false;
+      renderSerie();
+      const [card] = tree.root.findAll(
+        node => typeof node.props.getSiblings === 'function',
+      );
+      expect(card.props.getSiblings().map(album => album.ID_TOME)).toEqual([
+        101, 103, 104, 105, 106, 107,
+      ]);
+      CollectionManager.isAlbumExcluded.mockImplementation(() => false);
+      setGridMode(false);
+    },
+  );
+
   it('tells how many albums of the serie are owned', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     renderSerie(undefined, {NB_TOME: 7, NB_ALBUM: 7});

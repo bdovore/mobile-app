@@ -316,6 +316,9 @@ function SerieScreen({route, navigation}) {
 
   const onPressAuteur = auteur => openAuthor(navigation, auteur);
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => sectionAlbums);
+
   const renderAlbum = useCallback(
     // The sections hold only the albums to display (see sections)
     ({item, index}) => (
@@ -326,11 +329,12 @@ function SerieScreen({route, navigation}) {
         )}
         index={index}
         dontShowSerieScreen={true}
+        getSiblings={getShownAlbums}
         showExclude={true}
         refreshCallback={toggle}
       />
     ),
-    [navigation, toggle],
+    [navigation, toggle, getShownAlbums],
   );
 
   const renderGridAlbum = useCallback(
@@ -346,13 +350,14 @@ function SerieScreen({route, navigation}) {
             )}
             width={itemWidth}
             dontShowSerieScreen={true}
+            getSiblings={getShownAlbums}
             showExclude={true}
             refreshCallback={toggle}
           />
         )}
       />
     ),
-    [itemWidth, navigation, toggle],
+    [itemWidth, navigation, toggle, getShownAlbums],
   );
 
   const keyExtractor = useCallback(

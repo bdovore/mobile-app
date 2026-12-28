@@ -1,0 +1,249 @@
+/* Tests of the change of album from the album sheet, opened from a serie: with
+ * a swipe (to the left for the next one) or with the buttons under the cover.
+ */
+import React, {useState} from 'react';
+import {Animated, Text, TextInput} from 'react-native';
+import {State} from 'react-native-gesture-handler';
+import {
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
+import renderer, {act} from 'react-test-renderer';
+
+import * as APIManager from '../api/APIManager';
+import CollectionManager from '../api/CollectionManager';
+import {openAlbum} from '../components/AlbumInfo';
+import AlbumScreen, {BROWSE_FETCH_DELAY} from '../screens/AlbumScreen';
+import {rebuildSheet} from '../styles/CommonStyles';
+
+jest.mock('../components/AlbumMarkers', () => ({AlbumMarkers: 'AlbumMarkers'}));
+jest.mock('../components/AchatSponsorIcon', () => ({
+  AchatSponsorIcon: 'AchatSponsorIcon',
+}));
+jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
+jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
+jest.mock('../components/MenuSheet', () => ({OptionSheet: 'OptionSheet'}));
+jest.mock('../panels/CommentsPanel', () => 'CommentsPanel');
+jest.mock('../panels/UserCommentPanel', () => 'UserCommentPanel');
+jest.mock('../api/APIManager', () => ({
+  fetchSimilAlbums: jest.fn(),
+  fetchAlbumComments: jest.fn(),
+  fetchIsAlbumExcluded: jest.fn(),
+  getAlbumCoverURL: () => 'cover',
+}));
+jest.mock('../api/CollectionManager', () => ({
+  isAlbumInCollection: jest.fn(() => false),
+  getAlbumInCollection: jest.fn(() => null),
+  getFirstAlbumEditionOfSerieInCollection: jest.fn(album => album),
+  getNbOfUserAlbumsInSerie: () => 1,
+  fetchAlbumEditions: jest.fn(),
+  getAlbumEditionsInCollection: () => [],
+  setAlbumComment: jest.fn(),
+  getUserRating: () => 0,
+}));
+
+const albums = [1, 2, 3].map(id => ({
+  ID_TOME: id,
+  ID_EDITION: id * 10,
+  ID_SERIE: 100,
+  TITRE_TOME: 'Album ' + id,
+  NOM_SERIE: 'Série',
+}));
+
+let tree;
+let navigation;
+// Keeps the params of the screen, as the navigation does
+function Screen({params: initialParams}) {
+  const [params, setParams] = useState(initialParams);
+  navigation.setParams = changes => setParams(prev => ({...prev, ...changes}));
+  return <AlbumScreen route={{params}} navigation={navigation} />;
+}
+
+const open = (item, siblings) =>
+  act(async () => {
+    openAlbum(navigation, item, true, siblings);
+    tree = renderer.create(
+      <Screen params={navigation.push.mock.calls[0][1]} />,
+    );
+  });
+// Step by step: the screen is only rendered at the end of each act
+const wait = async (time = 1000) => {
+  for (let left = time; left > 0; left -= 20) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(Math.min(left, 20));
+    });
+  }
+};
+const texts = () =>
+  tree.root
+    .findAllByType(Text)
+    .map(node => [].concat(node.props.children).join(''));
+const shown = () => texts().filter(text => /^Album \d$/.test(text));
+const button = label =>
+  tree.root.find(
+    node => node.props.accessibilityLabel === label && node.props.onPress,
+  );
+const swipe = async (translationX, velocityX = 0) => {
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId('pager-pan'), [
+      {state: State.BEGAN, translationX: 0},
+      {state: State.ACTIVE, translationX: 0},
+      {translationX},
+      {state: State.END, translationX, velocityX},
+    ]);
+  });
+  await wait();
+};
+const offset = () => {
+  const [style] = [
+    tree.root.findAllByProps({testID: 'pager-page'})[0].props.style,
+  ];
+  return style[1].transform[0].translateX.__getValue();
+};
+
+// The native animations do not move anything here
+const {timing} = Animated;
+jest
+  .spyOn(Animated, 'timing')
+  .mockImplementation((value, config) =>
+    timing(value, {...config, useNativeDriver: false}),
+  );
+
+// As at the launch of the app
+beforeAll(() => rebuildSheet());
+
+beforeEach(() => {
+  // The gestures are updated in a microtask after each render
+  jest.useFakeTimers({doNotFake: ['queueMicrotask']});
+  jest.clearAllMocks();
+  global.isConnected = true;
+  global.localTimestamp = global.serverTimestamp = '2026-12-20 10:00:00';
+  navigation = {push: jest.fn(), addListener: () => () => {}};
+});
+afterEach(async () => {
+  await act(async () => tree.unmount());
+  jest.useRealTimers();
+});
+
+it('shows the next album with a swipe to the left, the previous one to the right', async () => {
+  await open(albums[0], albums);
+  expect(texts()).toContain('1 / 3');
+  await swipe(-400);
+  expect(shown()).toEqual(['Album 2']);
+  expect(texts()).toContain('2 / 3');
+  expect(offset()).toBe(0);
+  await swipe(400);
+  expect(shown()).toEqual(['Album 1']);
+  // The same screen is used: the back button goes back to the serie
+  expect(navigation.push).toHaveBeenCalledTimes(1);
+});
+
+it('accepts a short and fast swipe, but not a short and slow one', async () => {
+  await open(albums[0], albums);
+  await swipe(-40, -100);
+  expect(shown()).toEqual(['Album 1']);
+  expect(offset()).toBe(0);
+  await swipe(-40, -1500);
+  expect(shown()).toEqual(['Album 2']);
+});
+
+it('keeps the album when the finger goes back before leaving the screen', async () => {
+  await open(albums[0], albums);
+  await swipe(-400, 1500);
+  expect(shown()).toEqual(['Album 1']);
+  expect(offset()).toBe(0);
+});
+
+it('stays on the first and the last albums', async () => {
+  await open(albums[0], albums);
+  await swipe(400);
+  expect(shown()).toEqual(['Album 1']);
+  expect(offset()).toBe(0);
+  await swipe(-400);
+  await swipe(-400);
+  await swipe(-400);
+  expect(shown()).toEqual(['Album 3']);
+  expect(offset()).toBe(0);
+  expect(button('Album suivant').props.disabled).toBe(true);
+});
+
+it('changes the album with the buttons, once at a time', async () => {
+  await open(albums[0], albums);
+  expect(button('Album précédent').props.disabled).toBe(true);
+  await act(async () => {
+    button('Album suivant').props.onPress();
+    button('Album suivant').props.onPress();
+  });
+  await wait();
+  expect(shown()).toEqual(['Album 2']);
+});
+
+it('shows the edition owned of the album reached', async () => {
+  CollectionManager.getFirstAlbumEditionOfSerieInCollection.mockImplementation(
+    album => ({...album, ID_EDITION: 99}),
+  );
+  await open(albums[0], albums);
+  await swipe(-400);
+  expect(CollectionManager.fetchAlbumEditions.mock.calls.at(-1)[0]).toEqual({
+    ...albums[1],
+    ID_EDITION: 99,
+  });
+  CollectionManager.getFirstAlbumEditionOfSerieInCollection.mockImplementation(
+    album => album,
+  );
+});
+
+it('asks nothing to the server for the albums only passed by', async () => {
+  await open(albums[0], albums);
+  // The first one is opened as usual
+  expect(APIManager.fetchSimilAlbums.mock.calls.map(c => c[0])).toEqual([1]);
+  for (let i = 0; i < 2; i++) {
+    await act(async () => button('Album suivant').props.onPress());
+    // Time of the animations only
+    await wait(BROWSE_FETCH_DELAY - 1);
+  }
+  await wait();
+  expect(shown()).toEqual(['Album 3']);
+  expect(APIManager.fetchSimilAlbums.mock.calls.map(c => c[0])).toEqual([1, 3]);
+  expect(APIManager.fetchIsAlbumExcluded).toHaveBeenCalledTimes(2);
+});
+
+it('saves the memo being typed before changing the album', async () => {
+  CollectionManager.isAlbumInCollection.mockReturnValue(true);
+  CollectionManager.getAlbumInCollection.mockImplementation(album => ({
+    ...album,
+    comment: 'Mémo ' + album.ID_TOME,
+  }));
+  await open(albums[0], albums);
+  await act(async () =>
+    tree.root.findByProps({testID: 'copy-details-toggle'}).props.onPress(),
+  );
+  const memo = tree.root
+    .findAllByType(TextInput)
+    .find(field => field.props.value === 'Mémo 1');
+  await act(async () => memo.props.onChangeText('Nouveau'));
+  await swipe(-400);
+  expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(1);
+  const [savedAlbum, text] = CollectionManager.setAlbumComment.mock.calls[0];
+  expect(savedAlbum.ID_TOME).toBe(1);
+  expect(text).toBe('Nouveau');
+  CollectionManager.isAlbumInCollection.mockReturnValue(false);
+  CollectionManager.getAlbumInCollection.mockReturnValue(null);
+});
+
+it('goes once through an album listed twice', async () => {
+  await open(albums[0], [albums[0], albums[1], albums[0], albums[2]]);
+  expect(texts()).toContain('1 / 3');
+});
+
+it.each([
+  ['opened from elsewhere', undefined],
+  ['alone in its serie', [albums[0]]],
+  ['missing in the list', [albums[1], albums[2]]],
+])('has no button for an album %s', async (_, siblings) => {
+  await open(albums[0], siblings);
+  expect(shown()).toEqual(['Album 1']);
+  expect(
+    tree.root.findAllByProps({accessibilityLabel: 'Album suivant'}),
+  ).toHaveLength(0);
+});

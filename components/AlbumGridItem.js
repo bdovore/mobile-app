@@ -58,6 +58,8 @@ export function AlbumGridItem({
   showOwn = true,
   showMarkers = true,
   dontShowSerieScreen,
+  // Function giving the albums to go through from the album sheet
+  getSiblings,
   sortInfo = null,
   refreshCallback,
 }) {
@@ -102,7 +104,8 @@ export function AlbumGridItem({
       </CoverGridBadge>
     ) : null;
 
-  const onPress = () => openAlbum(navigation, item, dontShowSerieScreen);
+  const onPress = () =>
+    openAlbum(navigation, item, dontShowSerieScreen, getSiblings?.());
 
   const openSheet = () => {
     setSheetMounted(true);
