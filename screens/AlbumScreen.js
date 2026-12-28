@@ -45,6 +45,7 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 
 import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
+import {getBrowsedAlbums, openAlbum} from '../components/AlbumInfo';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
@@ -148,50 +149,55 @@ function PagerBar({position, count, onChange, theme}) {
   );
 }
 
-// Sheet of an album. Opened from a list giving its albums ('siblings'), the
-// previous and next ones are reached with a swipe or the buttons: the album
-// is changed in the same screen, so that the back button leaves the sheet.
+// Sheet of an album. Opened from a list (see openAlbum), the previous and next
+// albums are reached with a swipe or the buttons: the album is changed in the
+// same screen, so that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
-  const {item, siblings = [], dontShowSerieScreen} = route.params;
+  const {item, listId, listIndex, dontShowSerieScreen} = route.params;
+  const albums = getBrowsedAlbums(listId);
   // The album opened, in the edition chosen
-  const [opened] = useState(item);
-  const index = siblings.findIndex(album => album.ID_TOME == item.ID_TOME);
-  if (index < 0 || siblings.length < 2) {
+  const [opened] = useState({item, listIndex});
+  if (!albums[listIndex]) {
     return (
       <AlbumSheet
-        item={item}
+        getItem={() => item}
         dontShowSerieScreen={dontShowSerieScreen}
         navigation={navigation}
       />
     );
   }
-  const isOpened = page => siblings[page].ID_TOME == opened.ID_TOME;
-  // The edition owned, if any
-  const albumOf = page =>
-    isOpened(page)
-      ? opened
-      : Helpers.toDict(
-          CollectionManager.getFirstAlbumEditionOfSerieInCollection(
-            siblings[page],
-          ),
-        );
+  const getItem = index => {
+    if (index === opened.listIndex) {
+      return opened.item;
+    }
+    // A serie lists one edition of each album: the one owned is shown
+    return Helpers.toDict(
+      dontShowSerieScreen
+        ? CollectionManager.getFirstAlbumEditionOfSerieInCollection(
+            albums[index],
+          )
+        : albums[index],
+    );
+  };
   return (
     <SwipePager
-      index={index}
-      count={siblings.length}
-      pageKey={page => String(siblings[page].ID_TOME)}
-      onChange={page => navigation.setParams({item: albumOf(page)})}
-      renderPage={(page, change) => (
+      index={listIndex}
+      count={albums.length}
+      pageKey={index => String(Helpers.getAlbumUID(albums[index]))}
+      onChange={index =>
+        navigation.setParams({item: getItem(index), listIndex: index})
+      }
+      renderPage={(index, change) => (
         <AlbumSheet
-          item={albumOf(page)}
+          getItem={() => getItem(index)}
           dontShowSerieScreen={dontShowSerieScreen}
           navigation={navigation}
-          active={page === index}
-          fetchDelay={isOpened(page) ? 0 : BROWSE_FETCH_DELAY}
+          active={index === listIndex}
+          fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
           renderPager={theme => (
             <PagerBar
-              position={page + 1}
-              count={siblings.length}
+              position={index + 1}
+              count={albums.length}
               onChange={change}
               theme={theme}
             />
@@ -202,18 +208,18 @@ function AlbumScreen({route, navigation}) {
   );
 }
 
-// 'item' is only the first album shown: another edition can be chosen.
+// 'getItem' gives the first album shown: another edition can be chosen.
 // 'active' is false for a sheet prepared beside the one shown: it asks nothing
 // to the server.
 function AlbumSheet({
-  item: initialAlbum,
+  getItem,
   dontShowSerieScreen,
   navigation,
   active = true,
   fetchDelay = 0,
   renderPager,
 }) {
-  const [album, setAlbum] = useState(initialAlbum);
+  const [album, setAlbum] = useState(getItem);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
   const [borrower, setBorrower] = useState('');
   const [borrowerEmail, setBorrowerEmail] = useState('');
@@ -559,7 +565,7 @@ function AlbumSheet({
     ({item, index}) => (
       <TouchableOpacity
         key={index}
-        onPress={() => navigation.push('Album', {item})}
+        onPress={() => openAlbum(navigation, item, false, similAlbums)}
         title={item.TITRE_TOME}>
         <View style={{flexDirection: 'column', width: 110}}>
           <CoverImage item={item} category={1} />
@@ -572,7 +578,7 @@ function AlbumSheet({
         </View>
       </TouchableOpacity>
     ),
-    [navigation],
+    [navigation, similAlbums],
   );
 
   const renderAuthorRows = () => {

@@ -420,6 +420,9 @@ it('switches collection albums and series to the shared grid mode', () => {
     .findByType(FlatList)
     .props.renderItem({item: albums[0], index: 0});
   expect(row.type).toBe('AlbumGridItem');
+  expect(row.props.getSiblings()).toBe(
+    screen.root.findByType(FlatList).props.data,
+  );
   selectFilter(1, 1);
   albums[0].FLG_LU = 'O';
   act(() => focus());
@@ -502,12 +505,15 @@ it('shares the grid mode with ToComplete for missing albums and incomplete serie
     row = list().props.renderItem({item: albums[0], index: 0});
     expect(row.type).toBe('AlbumGridItem');
     expect(row.props.showExclude).toBe(true);
+    // The album sheet goes through the list shown
+    expect(row.props.getSiblings()).toBe(list().props.data);
     act(() => toComplete.root.findByType(PresentationToggle).props.onPress());
     expect(list().props.numColumns).toBe(1);
     expect(screen.root.findByType(FlatList).props.numColumns).toBe(1);
     expect(list().props.getItemLayout).toEqual(expect.any(Function));
     row = list().props.renderItem({item: albums[0], index: 0});
     expect(row.type).toBe('AlbumItem');
+    expect(row.props.getSiblings()).toBe(list().props.data);
   } finally {
     act(() => toComplete.unmount());
   }

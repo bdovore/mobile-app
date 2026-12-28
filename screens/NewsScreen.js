@@ -364,11 +364,15 @@ function NewsScreen({route, navigation}) {
     setKeywords(searchText);
   };
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => listData);
+
   const renderAlbum = useCallback(
     ({item, index}) =>
       Helpers.isValid(item) && (
         <AlbumItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           index={index}
           showEditionDate={true}
@@ -376,7 +380,7 @@ function NewsScreen({route, navigation}) {
           showOwn={newsMode != 2}
         />
       ),
-    [navigation, newsMode],
+    [getShownAlbums, navigation, newsMode],
   );
 
   const renderGridAlbum = useCallback(
@@ -384,6 +388,7 @@ function NewsScreen({route, navigation}) {
       Helpers.isValid(item) && (
         <AlbumGridItem
           navigation={navigation}
+          getSiblings={getShownAlbums}
           item={Helpers.toDict(item)}
           width={itemWidth}
           showEditionDate
@@ -391,7 +396,7 @@ function NewsScreen({route, navigation}) {
           showOwn={newsMode != 2}
         />
       ),
-    [navigation, itemWidth, newsMode],
+    [getShownAlbums, navigation, itemWidth, newsMode],
   );
 
   const gridDetails = albumGridDetailCount(true);

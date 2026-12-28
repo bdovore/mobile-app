@@ -1,4 +1,4 @@
-/* Tests of the change of album from the album sheet, opened from a serie: with
+/* Tests of the change of album from the album sheet, opened from a list: with
  * a swipe (to the left for the next one) or with the buttons under the cover.
  */
 import React, {useState} from 'react';
@@ -12,7 +12,7 @@ import renderer, {act} from 'react-test-renderer';
 
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
-import {openAlbum} from '../components/AlbumInfo';
+import {getBrowsedAlbums, openAlbum} from '../components/AlbumInfo';
 import AlbumScreen, {BROWSE_FETCH_DELAY} from '../screens/AlbumScreen';
 import {rebuildSheet} from '../styles/CommonStyles';
 
@@ -59,9 +59,9 @@ function Screen({params: initialParams}) {
   return <AlbumScreen route={{params}} navigation={navigation} />;
 }
 
-const open = (item, siblings) =>
+const open = (item, siblings, fromSerie = true) =>
   act(async () => {
-    openAlbum(navigation, item, true, siblings);
+    openAlbum(navigation, item, fromSerie, siblings);
     tree = renderer.create(
       <Screen params={navigation.push.mock.calls[0][1]} />,
     );
@@ -130,7 +130,8 @@ beforeEach(() => {
   navigation = {push: jest.fn(), addListener: () => () => {}};
 });
 afterEach(async () => {
-  await act(async () => tree.unmount());
+  await act(async () => tree?.unmount());
+  tree = null;
   jest.useRealTimers();
 });
 
@@ -252,6 +253,51 @@ it('shows the edition owned of the album reached', async () => {
   CollectionManager.getFirstAlbumEditionOfSerieInCollection.mockImplementation(
     album => album,
   );
+});
+
+it('opens the edition owned from a serie listing another one', async () => {
+  // Same album, another edition: found in the list anyway
+  await open({...albums[1], ID_EDITION: 99}, albums);
+  expect(texts()).toContain('2 / 3');
+});
+
+it('goes through each edition of the other lists', async () => {
+  const editions = [albums[0], {...albums[0], ID_EDITION: 11}, albums[1]];
+  await open(editions[0], editions, false);
+  expect(texts()).toContain('1 / 3');
+  await swipe(-400);
+  expect(texts()).toContain('2 / 3');
+  expect(CollectionManager.fetchAlbumEditions.mock.calls.at(-1)[0]).toEqual(
+    editions[1],
+  );
+  expect(
+    CollectionManager.getFirstAlbumEditionOfSerieInCollection,
+  ).not.toHaveBeenCalled();
+});
+
+it('only gives plain values to the navigation, whatever the list', () => {
+  const list = Array.from({length: 5000}, (_, i) => ({
+    ...albums[0],
+    ID_TOME: i + 1,
+  }));
+  openAlbum(navigation, list[4000], false, list);
+  const [, params] = navigation.push.mock.calls[0];
+  expect(params).toEqual({
+    item: list[4000],
+    dontShowSerieScreen: false,
+    listId: expect.any(Number),
+    listIndex: 4000,
+  });
+  expect(getBrowsedAlbums(params.listId)).toHaveLength(5000);
+});
+
+it('forgets the oldest lists', () => {
+  for (let i = 0; i < 21; i++) {
+    openAlbum(navigation, albums[0], false, albums);
+  }
+  const ids = navigation.push.mock.calls.map(call => call[1].listId);
+  expect(getBrowsedAlbums(ids[0])).toEqual([]);
+  expect(getBrowsedAlbums(ids[1])).toHaveLength(3);
 });
 
 it('asks nothing to the server for the albums only passed by', async () => {

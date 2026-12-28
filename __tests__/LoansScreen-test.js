@@ -37,6 +37,7 @@ jest.mock('../api/CollectionManager', () => ({
 }));
 jest.mock('../api/Helpers', () => ({
   toDict: item => ({...item}),
+  isValid: () => true,
   getAlbumUID: item => item.ID_TOME * 1000000 + item.ID_EDITION,
   getAlbumName: item => item.TITRE_TOME,
   checkConnectionToEdit: jest.fn(() => true),
@@ -46,6 +47,7 @@ jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 
 const CollectionManager = require('../api/CollectionManager');
 const Helpers = require('../api/Helpers');
+const {getBrowsedAlbums} = require('../components/AlbumInfo');
 const LoansScreen = require('../screens/LoansScreen').default;
 
 const album = (id, serie, tome, borrower, email = '') => ({
@@ -147,7 +149,15 @@ it('opens an album', () => {
   act(() => row.props.onPress());
   expect(navigation.push).toHaveBeenCalledWith('Album', {
     item: expect.objectContaining({ID_TOME: 4}),
+    dontShowSerieScreen: false,
+    listId: expect.any(Number),
+    listIndex: expect.any(Number),
   });
+  // The other albums lent are reached from the sheet, in the order shown
+  const [, {listId, listIndex}] = navigation.push.mock.calls[0];
+  const albums = getBrowsedAlbums(listId);
+  expect(albums).toHaveLength(loans().length);
+  expect(albums[listIndex].ID_TOME).toBe(4);
 });
 
 it('marks an album as returned, and cancels it', () => {

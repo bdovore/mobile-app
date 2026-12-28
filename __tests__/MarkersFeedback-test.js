@@ -76,6 +76,20 @@ const marker = (tree, text) =>
   tree.root.findAllByType(MarkerButton).find(b => b.props.text === text);
 const press = (tree, text) => act(() => marker(tree, text).props.onPress());
 
+it('ne fait défiler les marqueurs que s’ils dépassent, pour laisser le balayage de la fiche', () => {
+  const tree = render(<AlbumMarkers item={album} reduceMode={false} />);
+  const row = () => tree.root.findAllByProps({testID: 'markers-row'})[0].props;
+  const measure = (content, place) =>
+    act(() => {
+      row().onContentSizeChange(content, 60);
+      row().onLayout({nativeEvent: {layout: {width: place}}});
+    });
+  measure(350, 400);
+  expect(row().scrollEnabled).toBe(false);
+  measure(350, 300);
+  expect(row().scrollEnabled).toBe(true);
+});
+
 it.each([
   ['Lu', 'setAlbumReadFlag'],
   ['Prêt', 'setAlbumLendFlag'],

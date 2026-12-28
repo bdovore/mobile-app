@@ -504,6 +504,9 @@ function ToCompleteScreen({route, navigation}) {
     [serieSortMode, serieSortValues],
   );
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => listData);
+
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -523,6 +526,7 @@ function ToCompleteScreen({route, navigation}) {
             return gridMode ? (
               <AlbumGridItem
                 navigation={navigation}
+                getSiblings={getShownAlbums}
                 item={Helpers.toDict(item)}
                 width={itemWidth}
                 showExclude={true}
@@ -531,6 +535,7 @@ function ToCompleteScreen({route, navigation}) {
             ) : (
               <AlbumItem
                 navigation={navigation}
+                getSiblings={getShownAlbums}
                 item={Helpers.toDict(item)}
                 index={index}
                 showExclude={true}
@@ -542,6 +547,7 @@ function ToCompleteScreen({route, navigation}) {
       return null;
     },
     [
+      getShownAlbums,
       collectionType,
       gridMode,
       itemWidth,

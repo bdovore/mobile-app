@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Alert, ScrollView, View} from 'react-native';
 
 import {CommonStyles} from '../styles/CommonStyles';
@@ -85,6 +85,16 @@ export function AlbumMarkers({
 
     setAlbum(Helpers.toDict(alb));
   });
+
+  // Widths of the row of markers and of its place: it only scrolls if it is
+  // too long, or it would keep for itself the swipe changing the album
+  const rowWidths = useRef({content: 0, place: 0});
+  const [isRowTooLong, setIsRowTooLong] = useState(false);
+  const onRowMeasured = widths => {
+    Object.assign(rowWidths.current, widths);
+    const {content, place} = rowWidths.current;
+    setIsRowTooLong(place > 0 && content > place + 1);
+  };
 
   useEffect(() => {
     setInitAlbum(item);
@@ -358,6 +368,12 @@ export function AlbumMarkers({
     <View style={[{flexDirection: 'column'}, style]}>
       <ScrollView
         horizontal={true}
+        testID="markers-row"
+        scrollEnabled={isRowTooLong}
+        onContentSizeChange={content => onRowMeasured({content})}
+        onLayout={event =>
+          onRowMeasured({place: event.nativeEvent.layout.width})
+        }
         showsHorizontalScrollIndicator={false}
         style={{alignSelf: 'center'}}
         contentContainerStyle={{}}>

@@ -106,6 +106,12 @@ const reverseSort = reversed =>
   act(() =>
     tree.root.findByType(AlbumSortSheet).props.sort.setReversed(reversed),
   );
+// The album sheet goes through the list shown, in its order
+const expectSiblingsShown = () => {
+  const {data, renderItem} = tree.root.findByType(FlatList).props;
+  const card = renderItem({item: data[0], index: 0});
+  expect(card.props.getSiblings()).toEqual(data);
+};
 const sortButton = () =>
   tree.root
     .findAllByType(IconButton)
@@ -138,6 +144,7 @@ describe('Actualité', () => {
     // Most recent publication first by default (BD news only)
     expect(displayed()).toEqual([2, 1]);
     expect(sortButton().props.active).toBe(false);
+    expectSiblingsShown();
     reverseSort(true);
     expect(displayed()).toEqual([1, 2]);
     expect(sortButton().props.active).toBe(true);
@@ -413,6 +420,7 @@ describe('Wishlist', () => {
     CollectionManager.getWishes.mockReturnValue(wishes);
     renderWishlist();
     expect(displayed()).toEqual([2, 3, 1]); // most recent first
+    expectSiblingsShown();
 
     // Album 3 is removed from the wishlist from its row
     CollectionManager.getWishes.mockReturnValue(

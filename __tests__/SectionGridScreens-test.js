@@ -529,6 +529,20 @@ describe('AuteurScreen', () => {
     albums = [...makeAlbums(5, 1), ...makeAlbums(3, 2)];
   });
 
+  it.each([false, true])('gives its albums to their sheet (grid: %s)', grid => {
+    setGridMode(grid);
+    renderAuthor();
+    const [card] = tree.root.findAll(
+      node => typeof node.props.getSiblings === 'function',
+    );
+    expect(card.props.getSiblings()).toEqual(
+      sections()
+        .flatMap(s => s.data)
+        .flat(),
+    );
+    setGridMode(false);
+  });
+
   it('loads the author again from the error message', () => {
     renderAuthor({items: [], totalItems: 0, error: ERROR});
     expect(shownTexts()).toContain(ERROR);

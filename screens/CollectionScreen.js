@@ -553,6 +553,9 @@ function CollectionScreen({route, navigation}) {
     [serieSortMode, serieSortValues],
   );
 
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() => listData);
+
   const renderItem = useCallback(
     ({item, index}) => {
       if (Helpers.isValid(item)) {
@@ -571,6 +574,7 @@ function CollectionScreen({route, navigation}) {
             return (
               <AlbumItem
                 navigation={navigation}
+                getSiblings={getShownAlbums}
                 item={Helpers.toDict(item)}
                 index={index}
                 collectionMode={true}
@@ -582,7 +586,14 @@ function CollectionScreen({route, navigation}) {
       }
       return null;
     },
-    [collectionType, navigation, toggle, getSerieSortInfo, albumSort.sortMode],
+    [
+      getShownAlbums,
+      collectionType,
+      navigation,
+      toggle,
+      getSerieSortInfo,
+      albumSort.sortMode,
+    ],
   );
 
   const renderGridItem = useCallback(
@@ -602,6 +613,7 @@ function CollectionScreen({route, navigation}) {
       ) : (
         <AlbumGridItem
           {...props}
+          getSiblings={getShownAlbums}
           width={itemWidth}
           showMarkers={false}
           sortInfo={getAlbumSortInfo(albumSort.sortMode, item)}
@@ -610,6 +622,7 @@ function CollectionScreen({route, navigation}) {
       );
     },
     [
+      getShownAlbums,
       collectionType,
       navigation,
       itemWidth,

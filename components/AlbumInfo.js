@@ -63,19 +63,48 @@ export function getAlbumNote(item) {
   };
 }
 
-// Ouvre la fiche de l'album. 'siblings' : albums entre lesquels passer d'une
-// fiche à l'autre (une seule édition de chaque), dans leur ordre d'affichage.
+// Listes d'où des fiches ont été ouvertes, pour passer d'une fiche à l'autre.
+// Seul leur numéro est donné à l'écran : une collection compte des milliers
+// d'albums, qui ne peuvent être copiés à chaque ouverture. Les plus anciennes
+// sont oubliées : leurs fiches ne permettent alors plus de changer d'album.
+const MaxBrowsedLists = 20;
+const browsedLists = new Map();
+let lastListId = 0;
+
+export function getBrowsedAlbums(listId) {
+  return browsedLists.get(listId) ?? [];
+}
+
+// Position de l'album dans la liste : la même édition, sinon le même album (une
+// série montre une seule édition de chacun, et la fiche celle possédée)
+function findAlbum(albums, item) {
+  const uid = Helpers.getAlbumUID(item);
+  const index = albums.findIndex(album => Helpers.getAlbumUID(album) === uid);
+  return index >= 0
+    ? index
+    : albums.findIndex(album => album.ID_TOME == item.ID_TOME);
+}
+
+// Ouvre la fiche de l'album. 'siblings' : albums de la liste affichée, dans leur
+// ordre, entre lesquels passer d'une fiche à l'autre.
 export function openAlbum(navigation, item, dontShowSerieScreen, siblings) {
   const params = {item: Helpers.toDict(item), dontShowSerieScreen};
-  if (siblings) {
-    const ids = new Set();
-    params.siblings = siblings
-      .filter(album => {
-        const isNew = !ids.has(String(album.ID_TOME));
-        ids.add(String(album.ID_TOME));
-        return isNew;
-      })
-      .map(Helpers.toDict);
+  if (siblings?.length > 1) {
+    // Un album peut être affiché plusieurs fois (ex : séries d'un auteur)
+    const albums = [
+      ...new Map(
+        siblings
+          .filter(album => Helpers.isValid(album))
+          .map(album => [Helpers.getAlbumUID(album), album]),
+      ).values(),
+    ];
+    const index = findAlbum(albums, item);
+    if (index >= 0 && albums.length > 1) {
+      browsedLists.set(++lastListId, albums);
+      browsedLists.delete(lastListId - MaxBrowsedLists);
+      params.listId = lastListId;
+      params.listIndex = index;
+    }
   }
   navigation.push('Album', params);
 }

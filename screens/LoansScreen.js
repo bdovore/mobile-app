@@ -45,6 +45,7 @@ import {
   loanReminderMailUrl,
   loansSummary,
 } from '../api/Loans';
+import {openAlbum} from '../components/AlbumInfo';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
 import {SectionHeader, SectionHeaderButton} from '../components/SectionHeader';
@@ -192,7 +193,14 @@ function LoansScreen({navigation}) {
     const isReturned = returned.has(Helpers.getAlbumUID(item));
     return (
       <Pressable
-        onPress={() => navigation.push('Album', {item})}
+        onPress={() =>
+          openAlbum(
+            navigation,
+            item,
+            false,
+            sections.flatMap(group => group.data),
+          )
+        }
         android_ripple={{color: theme.pressed}}
         style={[styles.row, {borderBottomColor: theme.separator}]}>
         <View style={[styles.album, isReturned && styles.returned]}>
