@@ -925,6 +925,8 @@ export async function wishlistSerieInCollection(
   });
 }
 
+// Ids of the ignored albums of a serie (0: the whole serie is ignored, its albums
+// are then not listed)
 export async function fetchExcludeStatusOfSerieAlbums(
   id_serie,
   callback,
@@ -933,17 +935,6 @@ export async function fetchExcludeStatusOfSerieAlbums(
   fetchJSON('ListTomesExclus', null, callback, {
     ...{
       id_serie,
-    },
-    ...params,
-  });
-}
-
-export async function fetchIsAlbumExcluded(album, callback, params = {}) {
-  fetchJSON('isExclu', null, callback, {
-    ...{
-      id_tome: album.ID_TOME,
-      id_serie: album.ID_SERIE,
-      id_edition: album.ID_EDITION,
     },
     ...params,
   });

@@ -308,12 +308,15 @@ function AlbumSheet({
 
   const getAlbumIsExclude = () => {
     if (album.IS_EXCLU == undefined && global.isConnected) {
-      APIManager.fetchIsAlbumExcluded(album, result => {
+      APIManager.fetchExcludeStatusOfSerieAlbums(album.ID_SERIE, result => {
         if (!result.error) {
-          const isExcluded = result.items != 0;
-          CollectionManager.setAlbumExcludedFlag(album, isExcluded);
+          CollectionManager.applySerieExclusions(
+            {ID_SERIE: album.ID_SERIE},
+            [album],
+            result.items,
+          );
           // Renders the marker again: it reads the flag
-          setIsExcluded(isExcluded);
+          setIsExcluded(CollectionManager.isAlbumExcluded(album));
         }
       });
     }

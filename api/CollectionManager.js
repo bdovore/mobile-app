@@ -217,6 +217,9 @@ class CCollectionManager {
     this.editionUpdates = new Map();
 
     global.excludeAlbums = {};
+    // Whether the series are ignored, by id: for the ones that are not in the
+    // local collection
+    this.excludedSeries = new Map();
   }
 
   release() {
@@ -260,8 +263,9 @@ class CCollectionManager {
     global.db.write(() => {
       global.db.deleteAll();
     });
-    // The excluded albums are the ones of the previous account
+    // The excluded albums and series are the ones of the previous account
     global.excludeAlbums = {};
+    this.excludedSeries.clear();
 
     Helpers.setAndSaveGlobal('collectionFetched', false);
   }
@@ -1573,32 +1577,57 @@ class CCollectionManager {
     }
   }
 
+  // Changes the flag of the serie, in the local collection too if it is there
+  #writeSerieExcluded(serie, isExcluded) {
+    const value = isExcluded ? 1 : 0;
+    const colSerie = this.getSerieInCollection(serie.ID_SERIE);
+    this.excludedSeries.set(parseInt(serie.ID_SERIE, 10), !!isExcluded);
+    global.db.write(() => {
+      serie.IS_EXCLU = value;
+      if (colSerie) {
+        colSerie.IS_EXCLU = value;
+      }
+    });
+  }
+
+  // The user ignores a whole serie, or not any more: in both cases, the server
+  // forgets the albums of the serie that were ignored one by one
   setSerieExcludeFlag(serie, isExcluded) {
-    let ret = global.db?.objectForPrimaryKey(
-      'Series',
-      parseInt(serie.ID_SERIE, 10),
-    );
-    if (ret) {
-      global.db.write(() => {
-        ret.IS_EXCLU = isExcluded ? 1 : 0;
-        serie.IS_EXCLU = isExcluded ? 1 : 0;
-      });
+    this.#writeSerieExcluded(serie, isExcluded);
+    const idSerie = parseInt(serie.ID_SERIE, 10);
+    for (const [uid, id] of Object.entries(global.excludeAlbums)) {
+      if (id === idSerie) {
+        delete global.excludeAlbums[uid];
+      }
     }
   }
 
   isSerieExcluded(serie) {
-    let ret = global.db?.objectForPrimaryKey(
-      'Series',
-      parseInt(serie.ID_SERIE, 10),
-    );
-    return ret ? ret.IS_EXCLU == 1 : serie.IS_EXCLU == 1;
+    const colSerie = this.getSerieInCollection(serie.ID_SERIE);
+    return colSerie
+      ? colSerie.IS_EXCLU == 1
+      : this.excludedSeries.get(parseInt(serie.ID_SERIE, 10)) ??
+          serie.IS_EXCLU == 1;
   }
 
+  // Saves what the server tells of a serie: 'excludedTomes' are the ids of its
+  // ignored albums, with 0 when the whole serie is ignored
+  applySerieExclusions(serie, albums, excludedTomes) {
+    const tomes = new Set(excludedTomes.map(id => parseInt(id, 10)));
+    if (this.isSerieExcluded(serie) !== tomes.has(0)) {
+      this.#writeSerieExcluded(serie, tomes.has(0));
+    }
+    albums.forEach(album =>
+      this.setAlbumExcludedFlag(album, tomes.has(parseInt(album.ID_TOME, 10))),
+    );
+  }
+
+  // Album ignored itself (see isAlbumExcluded): with the id of its serie
   setAlbumExcludedFlag(album, isExcluded) {
     const uid = Helpers.getAlbumUID(album);
     global.db.write(() => {
       if (isExcluded) {
-        global.excludeAlbums[uid] = true;
+        global.excludeAlbums[uid] = parseInt(album.ID_SERIE, 10) || true;
         album.IS_EXCLU = 1;
       } else if (global.excludeAlbums.hasOwnProperty(uid)) {
         delete global.excludeAlbums[uid];
@@ -1607,9 +1636,21 @@ class CCollectionManager {
     });
   }
 
+  // Album ignored itself, or through its serie. In an ignored serie, the albums
+  // owned or wished are not ignored.
   isAlbumExcluded(album) {
-    const uid = Helpers.getAlbumUID(album);
-    return global.excludeAlbums[uid] ?? false;
+    return (
+      !!global.excludeAlbums[Helpers.getAlbumUID(album)] ||
+      this.isExcludedBySerie(album)
+    );
+  }
+
+  isExcludedBySerie(album) {
+    return (
+      this.isSerieExcluded({ID_SERIE: album.ID_SERIE}) &&
+      !this.isAlbumInCollection(album) &&
+      !this.isAlbumInWishlist(album)
+    );
   }
 }
 

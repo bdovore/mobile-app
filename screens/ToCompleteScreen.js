@@ -291,6 +291,8 @@ function ToCompleteScreen({route, navigation}) {
       albums.filter(
         album =>
           !CollectionManager.isAlbumExcluded(album) &&
+          // The wished albums of an ignored serie too, as the server does
+          !CollectionManager.isSerieExcluded({ID_SERIE: album.ID_SERIE}) &&
           (collectionGenre == 0
             ? true
             : album.ORIGINE == genre ||
@@ -304,7 +306,7 @@ function ToCompleteScreen({route, navigation}) {
     setFilteredSeries(
       series.filter(
         serie =>
-          serie.IS_EXCLU != 1 &&
+          !CollectionManager.isSerieExcluded(serie) &&
           (collectionGenre == 0
             ? true
             : serie.ORIGINE == genre ||
@@ -379,6 +381,11 @@ function ToCompleteScreen({route, navigation}) {
     console.debug('series ' + (result.done ? 'done' : 'in progress'));
     console.debug(result.items.length + ' series to complete fetched');
     series.push(...result.items);
+    // The server does not send the ignored series: these ones are not ignored any
+    // more (changed on the website or on another device)
+    result.items
+      .filter(serie => CollectionManager.isSerieExcluded(serie))
+      .forEach(serie => CollectionManager.setSerieExcludeFlag(serie, false));
     if (result.error) {
       seriesError.current = result.error;
     }

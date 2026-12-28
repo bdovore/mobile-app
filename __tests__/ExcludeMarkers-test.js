@@ -2,6 +2,7 @@
  * refuses or cannot be reached.
  */
 import React from 'react';
+import {Alert} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {SerieMarkers} from '../components/SerieMarkers';
@@ -50,10 +51,15 @@ jest.mock('../api/CollectionManager', () => ({
   getNbOfUserAlbumsInSerie: jest.fn(() => 2),
   isSerieComplete: jest.fn(() => false),
   getSerieAlbumsToWish: jest.fn(() => []),
-  isSerieExcluded: jest.fn(() => false),
+  isSerieExcluded: jest.fn(serie => serie.IS_EXCLU == 1),
+  isExcludedBySerie: jest.fn(() => false),
   setAlbumExcludedFlag: jest.fn(),
   setSerieExcludeFlag: jest.fn(),
 }));
+
+const setSerieExcludeFlag = (serie, value) => {
+  serie.IS_EXCLU = value ? 1 : 0;
+};
 
 const serverFails = api =>
   api.mockImplementation((item, callback) =>
@@ -65,6 +71,7 @@ beforeEach(() => {
   global.isConnected = true;
   global.db = {write: fn => fn()};
   jest.clearAllMocks();
+  CollectionManager.setSerieExcludeFlag.mockImplementation(setSerieExcludeFlag);
 });
 
 let mounted = [];
@@ -136,7 +143,12 @@ it('stops the serie "Ignorer" button and keeps the serie unchanged when the serv
 describe('undo of "Ignorer"', () => {
   const succeeds = (item, callback) => callback({error: ''});
   const excluded = new Set();
-  const album = {ID_TOME: 7, ID_EDITION: 1, TITRE_TOME: 'La Marque'};
+  const album = {
+    ID_TOME: 7,
+    ID_SERIE: 9,
+    ID_EDITION: 1,
+    TITRE_TOME: 'La Marque',
+  };
   let refresh;
   let undone;
 
@@ -243,7 +255,10 @@ describe('undo of "Ignorer"', () => {
     const tree = render(<Screen>{albumMarkers()}</Screen>);
     await pressMarker(tree);
     const button = undoButton(tree);
+    global.collectionManquantsUpdated = true;
     await pressMarker(tree); // not ignored any more
+    // The missing albums must be fetched again
+    expect(global.collectionManquantsUpdated).toBe(false);
     expect(APIManager.includeAlbum).toHaveBeenCalledTimes(1);
     pressUndo(button);
     expect(APIManager.includeAlbum).toHaveBeenCalledTimes(1);
@@ -271,6 +286,43 @@ describe('undo of "Ignorer"', () => {
     await pressMarker(tree);
     expect(show).not.toHaveBeenCalled();
     show.mockRestore();
+  });
+
+  it('proposes to bring back the whole serie from one of its albums', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    let serieExcluded = true;
+    excluded.add(7);
+    CollectionManager.isExcludedBySerie.mockImplementation(() => serieExcluded);
+    CollectionManager.setSerieExcludeFlag.mockImplementation((serie, value) => {
+      serieExcluded = value;
+      excluded.clear();
+    });
+    const tree = render(<Screen>{albumMarkers()}</Screen>);
+    expect(marker(tree).props.checked).toBe(true);
+    await pressMarker(tree);
+    expect(APIManager.includeAlbum).not.toHaveBeenCalled();
+    expect(APIManager.includeSerie).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2];
+
+    // Refused by the server
+    serverFails(APIManager.includeSerie);
+    act(() => buttons[0].onPress());
+    expect(marker(tree).props.checked).toBe(true);
+    expect(undone).not.toHaveBeenCalled();
+
+    APIManager.includeSerie.mockImplementation(succeeds);
+    global.collectionManquantsUpdated = true;
+    act(() => buttons[0].onPress());
+    expect(global.collectionManquantsUpdated).toBe(false);
+    expect(APIManager.includeSerie.mock.calls[0][0].ID_SERIE).toBe(9);
+    expect(marker(tree).props.checked).toBe(false);
+    expect(undone).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    CollectionManager.isExcludedBySerie.mockImplementation(() => false);
+    CollectionManager.setSerieExcludeFlag.mockImplementation(
+      setSerieExcludeFlag,
+    );
+    alert.mockRestore();
   });
 
   it('includes the serie again, and leaves a few seconds to do it', async () => {

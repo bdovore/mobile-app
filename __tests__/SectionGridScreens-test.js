@@ -16,6 +16,7 @@ import {openSerie, takeLastItem} from '../components/BrowsedLists';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
 import SettingsManager from '../api/SettingsManager';
+import {notifyUndone} from '../components/UndoToast';
 import CollectionManager from '../api/CollectionManager';
 import * as APIManager from '../api/APIManager';
 import {getGridColumns, getGridListTuning} from '../hooks/useAlbumPresentation';
@@ -76,7 +77,8 @@ jest.mock('../api/CollectionManager', () => ({
   isAlbumExcluded: jest.fn(() => false),
   isAlbumInWishlist: jest.fn(() => false),
   getAlbumEditionsInCollection: jest.fn(() => []),
-  setAlbumExcludedFlag: jest.fn(),
+  isSerieExcluded: jest.fn(() => false),
+  applySerieExclusions: jest.fn(),
   getAlbumsInSerie: () => [],
   refreshAlbumSeries: jest.fn(),
   getNbOfUserAlbumsByAuthor: () => 0,
@@ -332,8 +334,9 @@ describe('SerieScreen', () => {
       (id, callback) => (answer = callback),
     );
     const excluded = new Set();
-    CollectionManager.setAlbumExcludedFlag.mockImplementation(
-      (album, isExcluded) => isExcluded && excluded.add(album.ID_TOME),
+    CollectionManager.applySerieExclusions.mockImplementation(
+      (serie, albums, tomes) =>
+        tomes.forEach(id => excluded.add(parseInt(id, 10))),
     );
     CollectionManager.isAlbumExcluded.mockImplementation(album =>
       excluded.has(album.ID_TOME),
@@ -342,10 +345,28 @@ describe('SerieScreen', () => {
     expect(sections()[0].data).toHaveLength(7);
     act(() => answer({items: ['102'], error: ''}));
     APIManager.fetchExcludeStatusOfSerieAlbums.mockReset();
-    CollectionManager.setAlbumExcludedFlag.mockReset();
+    CollectionManager.applySerieExclusions.mockReset();
     expect(sections()[0].data.map(a => a.ID_TOME)).toEqual([
       101, 103, 104, 105, 106, 107,
     ]);
+  });
+
+  it('keeps showing the albums of a serie ignored as a whole', () => {
+    CollectionManager.isAlbumExcluded.mockImplementation(() => true);
+    CollectionManager.isSerieExcluded.mockReturnValue(true);
+    try {
+      renderSerie();
+      expect(sections()[0].data).toHaveLength(7);
+      // Not ignored any more, from one of its albums
+      CollectionManager.isSerieExcluded.mockReturnValue(false);
+      CollectionManager.isAlbumExcluded.mockImplementation(
+        album => album.ID_TOME === 102,
+      );
+      act(() => notifyUndone());
+      expect(sections()[0].data).toHaveLength(6);
+    } finally {
+      CollectionManager.isSerieExcluded.mockReturnValue(false);
+    }
   });
 
   it('does not leave holes in the grid for hidden excluded albums', () => {

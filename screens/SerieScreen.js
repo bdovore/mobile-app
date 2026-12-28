@@ -329,20 +329,11 @@ function SerieSheet({item, navigation, active = true, fetchDelay = 0, pager}) {
         // Now fetch the exclude status of the albums of the serie
         APIManager.fetchExcludeStatusOfSerieAlbums(serie.ID_SERIE, excluded => {
           if (!excluded.error) {
-            // Transform the result array into a dictionary for fast&easy access
-            let dict = excluded.items.reduce(
-              (a, x) => ({...a, [parseInt(x, 10)]: 1}),
-              {},
+            CollectionManager.applySerieExclusions(
+              serie,
+              newdata.flatMap(section => section.data),
+              excluded.items,
             );
-            // Save all albums in all sections and set their exclude flag
-            newdata.forEach(section => {
-              section.data.forEach(album => {
-                CollectionManager.setAlbumExcludedFlag(
-                  album,
-                  dict[parseInt(album.ID_TOME, 10)] === 1,
-                );
-              });
-            });
             // The albums are already shown: hides the excluded ones, or marks them
             toggle();
           }
@@ -463,13 +454,17 @@ function SerieSheet({item, navigation, active = true, fetchDelay = 0, pager}) {
   const sections = useMemo(() => {
     const nonEmpty = serieAlbums.filter(s => s.data.length > 0);
     const filter = SerieAlbumFilters[albumFilter] ?? SerieAlbumFilters.all;
+    // The albums of an ignored serie stay shown, marked as ignored: its page
+    // would otherwise be empty
+    const showExcluded =
+      showExcludedAlbums || CollectionManager.isSerieExcluded(serie);
     let visible = nonEmpty
       .map(section => ({
         ...section,
         data: section.data.filter(
           album =>
             Helpers.isValid(album) &&
-            (showExcludedAlbums || !CollectionManager.isAlbumExcluded(album)) &&
+            (showExcluded || !CollectionManager.isAlbumExcluded(album)) &&
             filter.test(album),
         ),
       }))
@@ -489,6 +484,7 @@ function SerieSheet({item, navigation, active = true, fetchDelay = 0, pager}) {
     // excluded albums are read from the database
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    serie,
     serieAlbums,
     gridMode,
     numColumns,
