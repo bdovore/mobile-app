@@ -27,7 +27,13 @@
  */
 
 import * as Helpers from './Helpers';
-import {getRatingLabel, getYearLabel} from './AlphabetIndex';
+import {
+  buildDateIndex,
+  buildListIndex,
+  buildRankIndex,
+  getIndexLetter,
+  getRatingLabel,
+} from './AlphabetIndex';
 
 // Sort modes of the album lists. Each mode gives its label and icon in the
 // sort menu, its orders (natural one, then reversed one: the icons have a down
@@ -35,9 +41,9 @@ import {getRatingLabel, getYearLabel} from './AlphabetIndex';
 // function, which returns a sorted copy of the albums.
 //
 // The modes sorting by a name give it with 'indexKey' (alphabetical index of
-// the list, see AlphabetIndex); the ones sorting by a date or a rating give
-// the label of an album in the index of the list with 'indexLabel' (year,
-// stars).
+// the list, see AlphabetIndex), the ones sorting by a date give it with
+// 'indexDate' (index by year, month or day), and the ones sorting by a rating with
+// 'indexRating' (index by number of stars). See getAlbumIndex.
 //
 // The modes whose criterion is not always visible on the albums (the dates)
 // give it with 'value', displayed with the icon of the mode (see
@@ -97,7 +103,7 @@ export const AlbumSortModes = {
     orders: bestRatedFirstOrders,
     sort: (albums, reversed) =>
       Helpers.sliceSortByUserRating(albums, 'USER_NOTE', reversed),
-    indexLabel: album => getRatingLabel(album.USER_NOTE),
+    indexRating: album => album.USER_NOTE,
   },
   moyenne: {
     label: 'Tri par note moyenne',
@@ -105,7 +111,7 @@ export const AlbumSortModes = {
     orders: bestRatedFirstOrders,
     sort: (albums, reversed) =>
       Helpers.sliceSortByUserRating(albums, 'MOYENNE_NOTE_TOME', reversed),
-    indexLabel: album => getRatingLabel(album.MOYENNE_NOTE_TOME),
+    indexRating: album => album.MOYENNE_NOTE_TOME,
   },
   ajout: {
     label: "Tri par date d'ajout",
@@ -114,7 +120,7 @@ export const AlbumSortModes = {
     sort: (albums, reversed) =>
       Helpers.sliceSortByDate(albums, 'DATE_AJOUT', reversed),
     value: album => dateValue(album.DATE_AJOUT),
-    indexLabel: album => getYearLabel(album.DATE_AJOUT),
+    indexDate: album => album.DATE_AJOUT,
   },
   achat: {
     label: "Tri par date d'achat",
@@ -123,7 +129,7 @@ export const AlbumSortModes = {
     sort: (albums, reversed) =>
       Helpers.sliceSortByDate(albums, 'DATE_ACHAT', reversed),
     value: album => dateValue(album.DATE_ACHAT),
-    indexLabel: album => getYearLabel(album.DATE_ACHAT),
+    indexDate: album => album.DATE_ACHAT,
   },
   parution: {
     label: 'Tri par date de parution',
@@ -137,11 +143,11 @@ export const AlbumSortModes = {
         album[parutionFields.find(field => album[field])],
       ),
     isPublicationDate: true,
-    indexLabel: album =>
-      getYearLabel(album[parutionFields.find(field => album[field])]),
+    indexDate: album => album[parutionFields.find(field => album[field])],
   },
   // Order of the server (ex: trends)
   popularite: {
+    indexRank: true,
     label: 'Tri par popularité',
     icon: 'trending-up',
     orders: [
@@ -157,6 +163,40 @@ export const AlbumSortModes = {
 export function sortAlbums(albums, mode, reversed = false) {
   const sortMode = AlbumSortModes[mode];
   return albums && sortMode ? sortMode.sort(albums, reversed) : albums;
+}
+
+// Index of a list of albums sorted with this mode: position of the first album
+// of each label, and name of the index for the screen readers (see
+// useIndexWheel). Null if the mode has no index.
+export function getAlbumIndex(albums, mode, reversed = false) {
+  const sortMode = AlbumSortModes[mode];
+  // An album deleted from the local database has no label
+  const read = valueOf => album =>
+    Helpers.isValid(album) ? valueOf(album) : null;
+  if (sortMode?.indexKey) {
+    const keyOf = read(sortMode.indexKey);
+    return {
+      positions: buildListIndex(albums, item => getIndexLetter(keyOf(item))),
+      name: 'Index alphabétique',
+    };
+  }
+  if (sortMode?.indexDate) {
+    return buildDateIndex(albums, read(sortMode.indexDate));
+  }
+  if (sortMode?.indexRating) {
+    const ratingOf = read(sortMode.indexRating);
+    return {
+      positions: buildListIndex(albums, item => getRatingLabel(ratingOf(item))),
+      name: 'Index des notes',
+    };
+  }
+  if (sortMode?.indexRank) {
+    return {
+      positions: buildRankIndex(albums, reversed),
+      name: 'Index du classement',
+    };
+  }
+  return null;
 }
 
 // Whether the albums display the value of the sort criterion of this mode

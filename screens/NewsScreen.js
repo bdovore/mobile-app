@@ -44,6 +44,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useIndexWheel} from '../hooks/useIndexWheel';
 import {useReturnToItem} from '../hooks/useReturnToItem';
 import {OfflineMessage} from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
@@ -60,7 +61,7 @@ import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {useListSort} from '../hooks/useListSort';
-import {sortAlbums} from '../api/AlbumSort';
+import {getAlbumIndex, sortAlbums} from '../api/AlbumSort';
 
 const newsModeMap = {
   0: '',
@@ -347,20 +348,6 @@ function NewsScreen({route, navigation}) {
     Helpers.safeScrollToOffset(flatList, {offset, animated: false});
   };
 
-  const onScrollEvent = useCallback(
-    event => {
-      if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
-        const curPos = event.nativeEvent.contentOffset.y;
-        // Updated in place: scrolling must not render the screen again
-        setScrollPos(pos => {
-          pos.splice(newsMode, 1, curPos);
-          return pos;
-        });
-      }
-    },
-    [newsMode],
-  );
-
   const onSearchChanged = searchText => {
     setKeywords(searchText);
   };
@@ -432,6 +419,35 @@ function NewsScreen({route, navigation}) {
     [],
   );
 
+  // Index of the long lists, according to their sort
+  const buildIndex = useCallback(
+    items => getAlbumIndex(items, currentSort.sortMode, currentSort.reversed),
+    [currentSort.sortMode, currentSort.reversed],
+  );
+  const {indexWheel, onScroll: onIndexScroll} = useIndexWheel({
+    listRef: flatList,
+    items: listData,
+    keywords,
+    buildIndex,
+    getItemLayout: gridMode ? gridItemLayout : getItemLayout,
+    numColumns,
+  });
+
+  const onScrollEvent = useCallback(
+    event => {
+      if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
+        const curPos = event.nativeEvent.contentOffset.y;
+        onIndexScroll(event);
+        // Updated in place: scrolling must not render the screen again
+        setScrollPos(pos => {
+          pos.splice(newsMode, 1, curPos);
+          return pos;
+        });
+      }
+    },
+    [newsMode, onIndexScroll],
+  );
+
   return (
     <View style={CommonStyles.screenStyle}>
       <View style={CommonStyles.toolbarStyle}>
@@ -457,53 +473,58 @@ function NewsScreen({route, navigation}) {
           onRetry={newsMode === 0 ? fetchUserNewsData : fetchNewsData}
         />
         {isConnected ? (
-          <FlatList
-            key={listKey}
-            numColumns={numColumns}
-            ref={flatList}
-            initialNumToRender={6}
-            maxToRenderPerBatch={10}
-            windowSize={10}
-            {...getListTuning(gridDetails)}
-            ItemSeparatorComponent={
-              gridMode ? undefined : Helpers.renderSeparator
-            }
-            data={listData}
-            {...coverPrefetch}
-            keyExtractor={keyExtractor}
-            renderItem={gridMode ? renderGridAlbum : renderAlbum}
-            extraData={toggleElement}
-            refreshControl={
-              <RefreshControl
-                colors={[bdovorlightred, bdovored]}
-                tintColor={bdovored}
-                refreshing={loading[newsMode]}
-                onRefresh={() => {
-                  fetchUserNewsData();
-                  fetchNewsData();
-                }}
-              />
-            }
-            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
-            onScroll={onScrollEvent}
-            ListHeaderComponent={
-              <View
-                style={[
-                  CommonStyles.listSearchHeaderStyle,
-                  {height: ListSearchHeaderHeight},
-                ]}>
-                <SearchField
-                  placeholder="Rechercher dans les albums..."
-                  onChangeText={onSearchChanged}
-                  onClear={() => {
-                    onSearchChanged('');
-                    scrollToTop();
+          <View style={{flex: 1}}>
+            <FlatList
+              key={listKey}
+              numColumns={numColumns}
+              ref={flatList}
+              initialNumToRender={6}
+              maxToRenderPerBatch={10}
+              windowSize={10}
+              {...getListTuning(gridDetails)}
+              ItemSeparatorComponent={
+                gridMode ? undefined : Helpers.renderSeparator
+              }
+              data={listData}
+              {...coverPrefetch}
+              keyExtractor={keyExtractor}
+              renderItem={gridMode ? renderGridAlbum : renderAlbum}
+              extraData={toggleElement}
+              refreshControl={
+                <RefreshControl
+                  colors={[bdovorlightred, bdovored]}
+                  tintColor={bdovored}
+                  refreshing={loading[newsMode]}
+                  onRefresh={() => {
+                    fetchUserNewsData();
+                    fetchNewsData();
                   }}
-                  value={keywords}
                 />
-              </View>
-            }
-          />
+              }
+              getItemLayout={gridMode ? gridItemLayout : getItemLayout}
+              // The handle of the index shows the position in the list
+              showsVerticalScrollIndicator={!indexWheel}
+              onScroll={onScrollEvent}
+              ListHeaderComponent={
+                <View
+                  style={[
+                    CommonStyles.listSearchHeaderStyle,
+                    {height: ListSearchHeaderHeight},
+                  ]}>
+                  <SearchField
+                    placeholder="Rechercher dans les albums..."
+                    onChangeText={onSearchChanged}
+                    onClear={() => {
+                      onSearchChanged('');
+                      scrollToTop();
+                    }}
+                    value={keywords}
+                  />
+                </View>
+              }
+            />
+            {indexWheel}
+          </View>
         ) : (
           <OfflineMessage
             title="Actualité indisponible hors connexion"

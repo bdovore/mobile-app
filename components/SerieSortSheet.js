@@ -30,6 +30,12 @@ import React from 'react';
 
 import {OptionSheet, ReverseOrderCard} from './MenuSheet';
 import {AlbumSortModes} from '../api/AlbumSort';
+import {
+  buildDateIndex,
+  buildListIndex,
+  getIndexLetter,
+} from '../api/AlphabetIndex';
+import * as Helpers from '../api/Helpers';
 
 // Orders of the series (natural one, then reversed one)
 const alphabeticalOrders = [
@@ -80,8 +86,41 @@ export const SerieSortModes = {
       {label: "Les plus incomplètes d'abord", icon: 'sort-numeric-ascending'},
       {label: "Les moins incomplètes d'abord", icon: 'sort-numeric-descending'},
     ],
+    // Index of the list by number
+    byCount: true,
   },
 };
+
+// Index of a list of series sorted with this mode, as getAlbumIndex. 'values' are
+// the ones of the sort criterion (null when sorted by title).
+export function getSerieIndex(series, mode, values) {
+  const sortMode = SerieSortModes[mode];
+  // A serie deleted from the local database has no label
+  const valueOf = serie =>
+    !Helpers.isValid(serie)
+      ? null
+      : values
+      ? values.get(parseInt(serie.ID_SERIE, 10))
+      : Helpers.titleSortKey(serie.NOM_SERIE);
+  if (!sortMode || (!values && String(mode) !== '0')) {
+    return null;
+  }
+  if (sortMode.byDate) {
+    return buildDateIndex(series, valueOf);
+  }
+  if (sortMode.byCount) {
+    return {
+      positions: buildListIndex(series, serie =>
+        valueOf(serie) > 0 ? String(valueOf(serie)) : '',
+      ),
+      name: "Index des nombres d'albums manquants",
+    };
+  }
+  return {
+    positions: buildListIndex(series, serie => getIndexLetter(valueOf(serie))),
+    name: 'Index alphabétique',
+  };
+}
 
 // Sort menu of a serie list: the given sort modes (keys of SerieSortModes),
 // and the reversed order switch. The menu stays open when a mode is chosen, to

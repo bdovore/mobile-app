@@ -44,12 +44,14 @@ import {OfflineBanner} from '../components/OfflineBanner';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useIndexWheel} from '../hooks/useIndexWheel';
 import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {useListSort} from '../hooks/useListSort';
 import {
+  getAlbumIndex,
   getAlbumSortInfo,
   showsAlbumSortValue,
   sortAlbums,
@@ -219,6 +221,20 @@ function WishlistScreen({route, navigation}) {
     [],
   );
 
+  // Index of the long lists, according to their sort
+  const buildIndex = useCallback(
+    items => getAlbumIndex(items, albumSort.sortMode, albumSort.reversed),
+    [albumSort.sortMode, albumSort.reversed],
+  );
+  const {indexWheel, onScroll} = useIndexWheel({
+    listRef: flatList,
+    items: listData,
+    keywords,
+    buildIndex,
+    getItemLayout: gridMode ? gridItemLayout : getItemLayout,
+    numColumns,
+  });
+
   return (
     <View style={CommonStyles.screenStyle}>
       <OfflineBanner navigation={navigation} />
@@ -277,41 +293,47 @@ function WishlistScreen({route, navigation}) {
           <View style={{flex: 1}} />
         </View>
       ) : (
-        <FlatList
-          key={listKey}
-          numColumns={numColumns}
-          onLayout={onLayout}
-          ref={flatList}
-          style={{flex: 1, marginHorizontal: 1}}
-          maxToRenderPerBatch={10}
-          windowSize={10}
-          {...getListTuning(gridDetails)}
-          data={listData}
-          {...coverPrefetch}
-          keyExtractor={keyExtractor}
-          renderItem={gridMode ? renderGridItem : renderItem}
-          ItemSeparatorComponent={
-            gridMode ? undefined : Helpers.renderSeparator
-          }
-          getItemLayout={gridMode ? gridItemLayout : getItemLayout}
-          ListHeaderComponent={
-            <View
-              style={[
-                CommonStyles.listSearchHeaderStyle,
-                {height: ListSearchHeaderHeight},
-              ]}>
-              <SearchField
-                placeholder="Rechercher dans les albums..."
-                onChangeText={onSearchChanged}
-                onClear={() => {
-                  onSearchChanged('');
-                  scrollToTop();
-                }}
-                value={keywords}
-              />
-            </View>
-          }
-        />
+        <View style={{flex: 1}}>
+          <FlatList
+            key={listKey}
+            numColumns={numColumns}
+            onLayout={onLayout}
+            ref={flatList}
+            style={{flex: 1, marginHorizontal: 1}}
+            maxToRenderPerBatch={10}
+            windowSize={10}
+            {...getListTuning(gridDetails)}
+            data={listData}
+            {...coverPrefetch}
+            keyExtractor={keyExtractor}
+            renderItem={gridMode ? renderGridItem : renderItem}
+            ItemSeparatorComponent={
+              gridMode ? undefined : Helpers.renderSeparator
+            }
+            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
+            // The handle of the index shows the position in the list
+            showsVerticalScrollIndicator={!indexWheel}
+            onScroll={onScroll}
+            ListHeaderComponent={
+              <View
+                style={[
+                  CommonStyles.listSearchHeaderStyle,
+                  {height: ListSearchHeaderHeight},
+                ]}>
+                <SearchField
+                  placeholder="Rechercher dans les albums..."
+                  onChangeText={onSearchChanged}
+                  onClear={() => {
+                    onSearchChanged('');
+                    scrollToTop();
+                  }}
+                  value={keywords}
+                />
+              </View>
+            }
+          />
+          {indexWheel}
+        </View>
       )}
       <AlbumSortSheet modes={wishSortModes} sort={albumSort} />
       <OptionSheet

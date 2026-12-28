@@ -519,6 +519,77 @@ it('shares the grid mode with ToComplete for missing albums and incomplete serie
   }
 });
 
+it('has an index wheel on the long lists of ToComplete', () => {
+  global.isConnected = true;
+  let toComplete;
+  const wheelScroll = jest.fn();
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+      {
+        createNodeMock: ({type}) =>
+          type === 'AlphabetIndexWheel' ? {onScroll: wheelScroll} : null,
+      },
+    );
+  });
+  const wheel = () => toComplete.root.findAllByType('AlphabetIndexWheel')[0];
+  const list = () => toComplete.root.findByType(FlatList);
+  const scroll = () =>
+    act(() => list().props.onScroll({nativeEvent: {contentOffset: {y: 90}}}));
+  const items = Array.from({length: 40}, (_, i) => ({
+    ID_SERIE: i + 1,
+    ID_TOME: i + 1,
+    ID_EDITION: 1,
+    NOM_SERIE: 'ABCD'[Math.floor(i / 10)] + i,
+    TITRE_TOME: 'Album ' + i,
+    DTE_PARUTION: `${2023 + Math.floor(i / 10)}-05-01`,
+  }));
+  const answer = (fetch, result) =>
+    act(() => {
+      fetch.mock.calls.slice(-1)[0][1]({
+        items: result,
+        error: '',
+        totalItems: result.length,
+        done: true,
+      });
+    });
+  try {
+    act(() => list().props.refreshControl.props.onRefresh());
+    answer(APIManager.fetchSeriesManquants, items);
+    answer(APIManager.fetchAlbumsManquants, items);
+
+    // Series, by title
+    expect(wheel().props.letters).toEqual(['A', 'B', 'C', 'D']);
+    expect(list().props.showsVerticalScrollIndicator).toBe(false);
+    scroll();
+    expect(wheelScroll).toHaveBeenCalledTimes(1);
+
+    // Series, by number of missing albums (mocked values: 3 to 0)
+    const Helpers = require('../api/Helpers');
+    Helpers.getSerieSortValues.mockImplementationOnce(
+      () => new Map(items.map((item, i) => [i + 1, Math.floor(i / 10)])),
+    );
+    act(() =>
+      toComplete.root
+        .findAllByType('OptionSheet')
+        .find(sheet => sheet.props.title === 'Trier les séries')
+        .props.onSelect('5'),
+    );
+    expect(wheel().props.letters).toEqual(['3', '2', '1']);
+
+    // Albums, by publication date (mocked sort: reversed list)
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
+    expect(wheel().props.letters).toEqual(['2026', '2025', '2024', '2023']);
+    scroll();
+    expect(wheelScroll).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
 it('keeps all 2192 missing albums across pages and remounts when switching from series', () => {
   global.isConnected = true;
   let toComplete;
