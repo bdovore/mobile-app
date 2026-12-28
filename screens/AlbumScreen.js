@@ -131,6 +131,7 @@ function AlbumScreen({route, navigation}) {
   const [showUserComment, setShowUserComment] = useState(false);
   const [similAlbums, setSimilAlbums] = useState([]);
   const [showMore, setShowMore] = useState(false);
+  const [, setIsExcluded] = useState(false);
   const [isBorrowed, setIsBorrowed] = useState(false);
   const [showBorrowerInfos, setShowBorrowerInfos] = useState(false);
   // Saving state of the attributes typed (borrower, email, price, memo)
@@ -213,7 +214,10 @@ function AlbumScreen({route, navigation}) {
     if (album.IS_EXCLU == undefined && global.isConnected) {
       APIManager.fetchIsAlbumExcluded(album, result => {
         if (!result.error) {
-          CollectionManager.setAlbumExcludedFlag(album, result.items != 0);
+          const isExcluded = result.items != 0;
+          CollectionManager.setAlbumExcludedFlag(album, isExcluded);
+          // Renders the marker again: it reads the flag
+          setIsExcluded(isExcluded);
         }
       });
     }

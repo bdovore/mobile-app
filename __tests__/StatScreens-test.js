@@ -329,4 +329,26 @@ describe('offline', () => {
       expect(APIManager[request]).toHaveBeenCalled();
     },
   );
+
+  it('shows the purchases, computed from the albums of the device', () => {
+    global.isConnected = false;
+    const today = new Date();
+    const date = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+    CollectionManager.getAlbums.mockReturnValue([
+      {DATE_ACHAT: date, cote: '12.5'},
+    ]);
+    const tree = render(CollectionStatScreen);
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        '1 achat · 0 cadeau — 12,50\u00a0€',
+        'Autres statistiques indisponibles hors connexion',
+      ]),
+    );
+    expect(texts(tree)).not.toContain('LOADING');
+    CollectionManager.getAlbums.mockReturnValue([]);
+  });
 });

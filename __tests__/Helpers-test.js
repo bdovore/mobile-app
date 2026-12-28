@@ -517,3 +517,22 @@ describe('connection needed to change the collection', () => {
     alert.mockRestore();
   });
 });
+
+it('accepts the albums and the series without title', () => {
+  const albums = [
+    {TITRE_TOME: null, NOM_SERIE: 'Été'},
+    {TITRE_TOME: 'Été', NOM_SERIE: null},
+    {TITRE_TOME: null, NOM_SERIE: null},
+  ];
+  expect(Helpers.filterAlbumsWithSearchKeywords(albums, 'ete')).toEqual(
+    albums.slice(0, 2),
+  );
+  expect(
+    Helpers.filterSeriesWithSearchKeywords([{NOM_SERIE: null}], 'ete'),
+  ).toEqual([]);
+  expect(Helpers.getAlbumName({TITRE_TOME: null})).toBe('');
+  expect(Helpers.getAlbumName({TITRE_TOME: null, NUM_TOME: 2})).toBe('T2');
+  expect(Helpers.getAlbumName({TITRE_TOME: 'X, Tome 2', NUM_TOME: 2})).toBe(
+    'T2 - X',
+  );
+});

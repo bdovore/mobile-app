@@ -300,6 +300,54 @@ describe('failed search', () => {
   });
 });
 
+describe('search', () => {
+  const album = {ID_TOME: 1, TITRE_TOME: 'Album', NOM_SERIE: 'Série'};
+  let answer;
+  beforeEach(async () => {
+    global.isConnected = true;
+    jest.spyOn(Helpers, 'showToast').mockImplementation(() => {});
+    APIManager.fetchAlbum.mockImplementation(callback => {
+      answer = result => act(async () => callback(result));
+    });
+    await scanConfirmed([ean]);
+  });
+  afterEach(() => {
+    Helpers.showToast.mockRestore();
+    APIManager.fetchAlbum.mockReset();
+  });
+
+  it('opens the album instead of the scanner', async () => {
+    await answer({error: '', items: [album]});
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.push).toHaveBeenCalledWith('Album', {item: album});
+  });
+
+  const answers = [
+    ['found', {error: '', items: [album]}],
+    ['failed', {error: 'Erreur', items: []}],
+  ];
+  it.each(answers)(
+    'does not change the screen shown if the scanner was closed (%s)',
+    async (_, result) => {
+      await act(async () => tree.unmount());
+      await answer(result);
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(navigation.push).not.toHaveBeenCalled();
+      expect(Helpers.showToast).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not open the album if another tab is shown', async () => {
+    mockIsFocused = false;
+    await act(async () =>
+      tree.update(<BarcodeScanner navigation={navigation} />),
+    );
+    await answer({error: '', items: [album]});
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+});
+
 // ── Adding mode ──
 
 describe('adding mode', () => {

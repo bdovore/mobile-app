@@ -340,29 +340,42 @@ function CollectionStatScreen({route, navigation}) {
     </CollapsableSection>
   );
 
+  // Computed from the albums stored on the device: also shown offline
+  const albums = CollectionManager.getAlbums();
+  const renderPurchases = () => (
+    <CollapsableSection
+      sectionName="Mes achats"
+      icon="cart-outline"
+      noAnimation={true}>
+      <PurchaseChart albums={albums} theme={theme} />
+    </CollapsableSection>
+  );
+
+  const renderOffline = title => (
+    <OfflineMessage
+      title={title}
+      navigation={navigation}
+      onRetry={() => SettingsManager.getConnectionStatus()}
+    />
+  );
+
   return (
     <View style={CommonStyles.screenStyle}>
-      {!isConnected ? (
-        <OfflineMessage
-          title="Statistiques indisponibles hors connexion"
-          navigation={navigation}
-          onRetry={() => SettingsManager.getConnectionStatus()}
-        />
+      {!isConnected && albums.length === 0 ? (
+        renderOffline('Statistiques indisponibles hors connexion')
+      ) : !isConnected ? (
+        <ScrollView
+          style={[CommonStyles.screenStyle, {margin: 0}]}
+          contentContainerStyle={{flexGrow: 1}}>
+          {renderPurchases()}
+          {renderOffline('Autres statistiques indisponibles hors connexion')}
+        </ScrollView>
       ) : (
         <ScrollView
           style={[CommonStyles.screenStyle, {margin: 0}]}
           contentContainerStyle={{paddingBottom: 16}}>
           <ErrorMessage text={errortext} onRetry={fetchData} />
-          {/* Computed from the albums stored on the device */}
-          <CollapsableSection
-            sectionName="Mes achats"
-            icon="cart-outline"
-            noAnimation={true}>
-            <PurchaseChart
-              albums={CollectionManager.getAlbums()}
-              theme={theme}
-            />
-          </CollapsableSection>
+          {renderPurchases()}
           {renderSection('Genres préférés', 'tag-outline', dataGenre, data => (
             <ColumnChart
               items={ranking(data)}

@@ -5,6 +5,7 @@
 jest.mock('../api/APIManager', () => ({
   fetchAlbum: jest.fn(),
   NETWORK_ERROR: 'Connexion au serveur impossible.',
+  TIMEOUT_ERROR: 'Le serveur ne répond pas.',
 }));
 jest.mock('../api/CollectionManager', () => ({
   isAlbumInCollection: jest.fn(() => false),
@@ -206,6 +207,36 @@ it('keeps a code whose album could not be added', async () => {
   expect(results).toEqual([]);
   expect(PendingScans.getPendingScans()).toHaveLength(1);
   expect(Helpers.showToast).not.toHaveBeenCalled();
+});
+
+it('processes the codes after the one refused by the server', async () => {
+  PendingScans.addPendingScan('9782413093169', 'collection');
+  PendingScans.addPendingScan('9782808212571', 'wishlist');
+  PendingScans.addPendingScan('9782226474674', 'wishlist');
+  // The search fails for the first one, the add for the second one
+  APIManager.fetchAlbum.mockImplementationOnce(callback =>
+    callback({error: 'Réponse du serveur invalide.', items: []}),
+  );
+  CollectionManager.addAlbumToWishlist.mockImplementationOnce(
+    (album, callback) => callback({error: 'Erreur serveur'}),
+  );
+  const results = await PendingScans.processPendingScans();
+  expect(results.map(r => r.scan.ean)).toEqual(['9782226474674']);
+  expect(PendingScans.getPendingScans().map(s => s.ean)).toEqual([
+    '9782413093169',
+    '9782808212571',
+  ]);
+});
+
+it('stops when the server does not answer', async () => {
+  PendingScans.addPendingScan('9782413093169', 'collection');
+  PendingScans.addPendingScan('9782808212571', 'wishlist');
+  APIManager.fetchAlbum.mockImplementation(callback =>
+    callback({error: APIManager.TIMEOUT_ERROR, items: []}),
+  );
+  await PendingScans.processPendingScans();
+  expect(APIManager.fetchAlbum).toHaveBeenCalledTimes(1);
+  expect(PendingScans.getPendingScans()).toHaveLength(2);
 });
 
 it('processes the codes once the connection is back', async () => {

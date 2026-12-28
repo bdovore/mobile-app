@@ -26,16 +26,16 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -43,61 +43,139 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import {LoadingImage} from '../components/LoadingImage';
+import {useLatestCallback} from '../hooks/useLatestCallback';
 
-const screen = Dimensions.get('window');
 const MAX_SCALE = 4;
+// Zoom of a double tap
+const DOUBLE_TAP_SCALE = 2.5;
+const ZOOM_DURATION = 200;
 
 function ImageScreen({route, navigation}) {
   const insets = useSafeAreaInsets();
-  const scaleValue = useRef(new Animated.Value(1)).current;
-  const scaleRef = useRef(1);
-  const lastScale = useRef(1);
-  const translateX = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
-  const lastTranslate = useRef({x: 0, y: 0});
-  const [panEnabled, setPanEnabled] = useState(false);
+  const window = useWindowDimensions();
+  // Size of the view, also after a rotation, and real size of the image
+  const [size, setSize] = useState({
+    width: window.width,
+    height: window.height,
+  });
+  const imageSize = useRef(null);
+  const [zoomed, setZoomed] = useState(false);
 
-  const resetPan = () => {
-    lastTranslate.current = {x: 0, y: 0};
-    translateX.setValue(0);
-    translateY.setValue(0);
+  // Zoom, and offset of the center of the image from the one of the screen
+  const view = useRef({scale: 1, x: 0, y: 0});
+  const [scale] = useState(() => new Animated.Value(1));
+  const [translateX] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(0));
+
+  // The image can be moved until its edges reach the ones of the screen
+  const limitTo = (offset, imageLength, length) => {
+    const max = Math.max(0, (imageLength - length) / 2);
+    return Math.max(-max, Math.min(offset, max));
   };
 
-  const clampScale = value => Math.max(1, Math.min(value, MAX_SCALE));
+  const show = (newScale, x, y, animated = false) => {
+    const next = Math.max(1, Math.min(newScale, MAX_SCALE));
+    // Size of the image shown without zoom ('contain')
+    const image = imageSize.current ?? size;
+    const ratio = Math.min(
+      size.width / image.width,
+      size.height / image.height,
+    );
+    view.current = {
+      scale: next,
+      x: limitTo(x, image.width * ratio * next, size.width),
+      y: limitTo(y, image.height * ratio * next, size.height),
+    };
+    const values = [
+      [scale, view.current.scale],
+      [translateX, view.current.x],
+      [translateY, view.current.y],
+    ];
+    if (animated) {
+      Animated.parallel(
+        values.map(([value, toValue]) =>
+          Animated.timing(value, {
+            toValue,
+            duration: ZOOM_DURATION,
+            useNativeDriver: false,
+          }),
+        ),
+      ).start();
+    } else {
+      values.forEach(([value, toValue]) => value.setValue(toValue));
+    }
+    setZoomed(next > 1);
+  };
+
+  // Kept in the screen after a rotation
+  const showAgain = useLatestCallback(() => {
+    const {scale: current, x, y} = view.current;
+    show(current, x, y);
+  });
+  useEffect(() => {
+    showAgain();
+  }, [size, showAgain]);
 
   const pinchGesture = Gesture.Pinch()
+    .withTestId('image-pinch')
     .runOnJS(true)
-    .onUpdate(event => {
-      const nextScale = clampScale(lastScale.current * event.scale);
-      scaleRef.current = nextScale;
-      scaleValue.setValue(nextScale);
-    })
-    .onFinalize(() => {
-      lastScale.current = scaleRef.current;
-      const allowPan = lastScale.current > 1;
-      setPanEnabled(allowPan);
-      if (!allowPan) {
-        resetPan();
+    .onChange(event => {
+      const {scale: current, x, y} = view.current;
+      const next = Math.max(
+        1,
+        Math.min(current * event.scaleChange, MAX_SCALE),
+      );
+      // The point at the center of the screen stays there
+      show(next, (x * next) / current, (y * next) / current);
+    });
+
+  // Only once zoomed: the gesture closing the screen (iOS) works otherwise
+  const panGesture = Gesture.Pan()
+    .withTestId('image-pan')
+    .runOnJS(true)
+    .enabled(zoomed)
+    .onChange(event => {
+      const {scale: current, x, y} = view.current;
+      show(current, x + event.changeX, y + event.changeY);
+    });
+
+  // Zooms in on the point touched, or shows the whole image again
+  const doubleTapGesture = Gesture.Tap()
+    .withTestId('image-double-tap')
+    .runOnJS(true)
+    .numberOfTaps(2)
+    .onEnd((event, success) => {
+      if (!success) {
+        return;
+      }
+      if (view.current.scale > 1) {
+        show(1, 0, 0, true);
+      } else {
+        show(
+          DOUBLE_TAP_SCALE,
+          (size.width / 2 - event.x) * (DOUBLE_TAP_SCALE - 1),
+          (size.height / 2 - event.y) * (DOUBLE_TAP_SCALE - 1),
+          true,
+        );
       }
     });
 
-  const panGesture = Gesture.Pan()
-    .runOnJS(true)
-    .enabled(panEnabled)
-    .onUpdate(event => {
-      const nextX = lastTranslate.current.x + event.translationX;
-      const nextY = lastTranslate.current.y + event.translationY;
-      translateX.setValue(nextX);
-      translateY.setValue(nextY);
-    })
-    .onFinalize(event => {
-      lastTranslate.current = {
-        x: lastTranslate.current.x + (event?.translationX ?? 0),
-        y: lastTranslate.current.y + (event?.translationY ?? 0),
-      };
-    });
+  const composedGesture = Gesture.Simultaneous(
+    pinchGesture,
+    panGesture,
+    doubleTapGesture,
+  );
 
-  const composedGesture = Gesture.Simultaneous(pinchGesture, panGesture);
+  const onLayout = event => {
+    const {width, height} = event.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setSize(current =>
+        current.width === width && current.height === height
+          ? current
+          : {width, height},
+      );
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -110,17 +188,27 @@ function ImageScreen({route, navigation}) {
         <Icon name="Ionicons/close" size={28} color="white" />
       </TouchableOpacity>
       <GestureDetector gesture={composedGesture}>
-        <Animated.View style={styles.flex}>
+        <Animated.View
+          testID="image-area"
+          style={styles.flex}
+          onLayout={onLayout}>
           <Animated.View
+            testID="image-zoomed"
             style={[
               styles.flex,
               {
-                transform: [{scale: scaleValue}, {translateX}, {translateY}],
+                // Moved after the zoom, to follow the finger
+                transform: [{translateX}, {translateY}, {scale}],
               },
             ]}>
             <LoadingImage
               source={{uri: route.params.source}}
-              style={styles.image}
+              style={size}
+              onLoad={event => {
+                const {width, height} = event.nativeEvent.source ?? {};
+                imageSize.current =
+                  width > 0 && height > 0 ? {width, height} : null;
+              }}
               resizeMode="contain"
               placeholder={<ActivityIndicator size="small" color="white" />}
             />
@@ -146,14 +234,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  image: {
-    width: screen.width,
-    height: screen.height,
-  },
   closeButton: {
     position: 'absolute',
     zIndex: 2,
     padding: 8,
+    // Seen over a light image too
+    borderRadius: 22,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   copyright: {
     color: 'gray',

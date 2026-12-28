@@ -1531,14 +1531,18 @@ class CCollectionManager {
     return Object.keys(albsTomes).length;
   };
 
+  // Same roles as the albums of an author given by the server
   getNbOfUserAlbumsByAuthor(id_author) {
     const id = parseInt(id_author, 10);
     return this.find(
       'Albums',
       album =>
-        album.ID_COLOR === id ||
         album.ID_SCENAR === id ||
-        album.ID_DESSIN === id,
+        album.ID_SCENAR_ALT === id ||
+        album.ID_DESSIN === id ||
+        album.ID_DESSIN_ALT === id ||
+        album.ID_COLOR === id ||
+        album.ID_COLOR_ALT === id,
     ).length;
   }
 
