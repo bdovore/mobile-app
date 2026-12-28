@@ -155,12 +155,18 @@ const addAlbumTo = (album, target) =>
       : CollectionManager.addAlbumToCollection(album, resolve),
   );
 
-// Search and add the album of a code. Returns its status, or null if it must
-// be tried again later (no connection, server error).
+// The next codes would fail too: the server cannot be reached
+const isServerUnreachable = error =>
+  !global.isConnected ||
+  error === APIManager.NETWORK_ERROR ||
+  error === APIManager.TIMEOUT_ERROR;
+
+// Search and add the album of a code. Returns its status, or {error} if it
+// must be tried again later (no connection, server error).
 async function processScan(scan) {
   const result = await fetchAlbumOfCode(scan.ean);
   if (result.error) {
-    return null;
+    return {error: result.error};
   }
   const album = result.items?.[0];
   if (!album) {
@@ -179,7 +185,9 @@ async function processScan(scan) {
   const wasWished =
     scan.target === 'collection' && CollectionManager.isAlbumInWishlist(album);
   const added = await addAlbumTo(album, scan.target);
-  return added?.error ? null : {status: 'added', album, wasWished};
+  return added?.error
+    ? {error: added.error}
+    : {status: 'added', album, wasWished};
 }
 
 const albumsText = (count, list) =>
@@ -249,11 +257,14 @@ export function processPendingScans() {
         result = await processScan(scan);
       } catch (error) {
         console.debug(error);
-        result = null;
+        result = {error};
       }
-      if (!result) {
-        // The next ones would fail too
-        break;
+      if (result.error) {
+        // Kept for later. A code refused must not block the next ones.
+        if (isServerUnreachable(result.error)) {
+          break;
+        }
+        continue;
       }
       pendingScans = pendingScans.filter(other => other.id !== scan.id);
       save();
