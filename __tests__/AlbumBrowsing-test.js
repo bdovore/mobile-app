@@ -2,7 +2,7 @@
  * a swipe (to the left for the next one) or with the buttons under the cover.
  */
 import React, {useState} from 'react';
-import {Animated, Text, TextInput} from 'react-native';
+import {Animated, Dimensions, Text, TextInput} from 'react-native';
 import {State} from 'react-native-gesture-handler';
 import {
   fireGestureHandler,
@@ -74,13 +74,23 @@ const wait = async (time = 1000) => {
     });
   }
 };
-const texts = () =>
-  tree.root
-    .findAllByType(Text)
-    .map(node => [].concat(node.props.children).join(''));
+// In the sheet shown, not in the ones prepared beside
+const sheet = () =>
+  tree.root.findAllByProps({testID: 'pager-page'})[0] ?? tree.root;
+const textsOf = node =>
+  node.findAllByType(Text).map(text => [].concat(text.props.children).join(''));
+const texts = () => textsOf(sheet());
 const shown = () => texts().filter(text => /^Album \d$/.test(text));
+const prepared = () =>
+  tree.root
+    .findAll(
+      node =>
+        node.props.testID === 'pager-neighbour' &&
+        typeof node.type === 'string',
+    )
+    .map(node => textsOf(node).find(text => /^Album \d$/.test(text)));
 const button = label =>
-  tree.root.find(
+  sheet().find(
     node => node.props.accessibilityLabel === label && node.props.onPress,
   );
 const swipe = async (translationX, velocityX = 0) => {
@@ -94,12 +104,11 @@ const swipe = async (translationX, velocityX = 0) => {
   });
   await wait();
 };
-const offset = () => {
-  const [style] = [
-    tree.root.findAllByProps({testID: 'pager-page'})[0].props.style,
-  ];
-  return style[1].transform[0].translateX.__getValue();
-};
+// Distance between a sheet (the one shown by default) and the screen
+const offset = (testID = 'pager-page') =>
+  tree.root
+    .findAllByProps({testID})[0]
+    .props.style[1].transform[0].translateX.__getValue();
 
 // The native animations do not move anything here
 const {timing} = Animated;
@@ -167,15 +176,67 @@ it('stays on the first and the last albums', async () => {
   expect(button('Album suivant').props.disabled).toBe(true);
 });
 
-it('changes the album with the buttons, once at a time', async () => {
+it('prepares the sheets around the one shown, without asking for their data', async () => {
+  await open(albums[1], albums);
+  expect(prepared()).toEqual([]);
+  await wait();
+  expect(prepared()).toEqual(['Album 1', 'Album 3']);
+  expect(APIManager.fetchSimilAlbums.mock.calls.map(c => c[0])).toEqual([2]);
+  // The next sheet is already there: it is not created again when shown
+  const {fetchAlbumEditions, isAlbumInCollection} = CollectionManager;
+  isAlbumInCollection.mockClear();
+  await swipe(-400);
+  expect(shown()).toEqual(['Album 3']);
+  expect(prepared()).toEqual(['Album 2']);
+  expect(
+    isAlbumInCollection.mock.calls.filter(c => c[0].ID_TOME === 3),
+  ).toHaveLength(0);
+  // Back to an album already loaded: nothing more is asked
+  await swipe(400);
+  expect(fetchAlbumEditions).toHaveBeenCalledTimes(2);
+});
+
+it('moves the next sheet beside the current one during the swipe', async () => {
+  await open(albums[0], albums);
+  await wait();
+  const {width} = Dimensions.get('window');
+  expect(offset('pager-neighbour')).toBe(width);
+  const moves = [];
+  const setValue = jest
+    .spyOn(Animated.Value.prototype, 'setValue')
+    .mockImplementation(function (value) {
+      setValue.mockRestore();
+      this.setValue(value);
+      moves.push([offset(), offset('pager-neighbour')]);
+    });
+  await swipe(-100, 0);
+  expect(moves).toEqual([[-100, width - 100]]);
+});
+
+it('changes the album with the buttons, even pressed quickly', async () => {
   await open(albums[0], albums);
   expect(button('Album précédent').props.disabled).toBe(true);
   await act(async () => {
     button('Album suivant').props.onPress();
     button('Album suivant').props.onPress();
+    // There is no more album
+    button('Album suivant').props.onPress();
   });
   await wait();
+  expect(shown()).toEqual(['Album 3']);
+  expect(offset()).toBe(0);
+});
+
+it('stays on the album shown when the screen is rotated', async () => {
+  await open(albums[0], albums);
+  await swipe(-400);
+  await act(async () =>
+    tree.root
+      .findAllByProps({testID: 'pager'})[0]
+      .props.onLayout({nativeEvent: {layout: {width: 1000}}}),
+  );
   expect(shown()).toEqual(['Album 2']);
+  expect(offset()).toBe(0);
 });
 
 it('shows the edition owned of the album reached', async () => {

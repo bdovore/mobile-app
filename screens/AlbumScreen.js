@@ -115,7 +115,7 @@ function DetailTile({icon, caption, children, theme, accent = false}) {
 
 // Time an album reached from another one must be shown before its data is
 // asked to the server: nothing is sent for the albums only passed by
-export const BROWSE_FETCH_DELAY = 400;
+export const BROWSE_FETCH_DELAY = 300;
 
 // Position among the albums gone through, with the buttons to change
 function PagerBar({position, count, onChange, theme}) {
@@ -152,35 +152,45 @@ function PagerBar({position, count, onChange, theme}) {
 // previous and next ones are reached with a swipe or the buttons: the album
 // is changed in the same screen, so that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
-  const {item, siblings = []} = route.params;
+  const {item, siblings = [], dontShowSerieScreen} = route.params;
+  // The album opened, in the edition chosen
+  const [opened] = useState(item);
   const index = siblings.findIndex(album => album.ID_TOME == item.ID_TOME);
-  const [browsed, setBrowsed] = useState(false);
   if (index < 0 || siblings.length < 2) {
-    return <AlbumSheet route={route} navigation={navigation} />;
+    return (
+      <AlbumSheet
+        item={item}
+        dontShowSerieScreen={dontShowSerieScreen}
+        navigation={navigation}
+      />
+    );
   }
+  const isOpened = page => siblings[page].ID_TOME == opened.ID_TOME;
+  // The edition owned, if any
+  const albumOf = page =>
+    isOpened(page)
+      ? opened
+      : Helpers.toDict(
+          CollectionManager.getFirstAlbumEditionOfSerieInCollection(
+            siblings[page],
+          ),
+        );
   return (
     <SwipePager
-      pageKey={String(item.ID_TOME)}
-      hasPrevious={index > 0}
-      hasNext={index < siblings.length - 1}
-      onChange={direction => {
-        setBrowsed(true);
-        navigation.setParams({
-          item: Helpers.toDict(
-            CollectionManager.getFirstAlbumEditionOfSerieInCollection(
-              siblings[index + direction],
-            ),
-          ),
-        });
-      }}>
-      {change => (
+      index={index}
+      count={siblings.length}
+      pageKey={page => String(siblings[page].ID_TOME)}
+      onChange={page => navigation.setParams({item: albumOf(page)})}
+      renderPage={(page, change) => (
         <AlbumSheet
-          route={route}
+          item={albumOf(page)}
+          dontShowSerieScreen={dontShowSerieScreen}
           navigation={navigation}
-          fetchDelay={browsed ? BROWSE_FETCH_DELAY : 0}
+          active={page === index}
+          fetchDelay={isOpened(page) ? 0 : BROWSE_FETCH_DELAY}
           renderPager={theme => (
             <PagerBar
-              position={index + 1}
+              position={page + 1}
               count={siblings.length}
               onChange={change}
               theme={theme}
@@ -188,12 +198,22 @@ function AlbumScreen({route, navigation}) {
           )}
         />
       )}
-    </SwipePager>
+    />
   );
 }
 
-function AlbumSheet({route, navigation, fetchDelay = 0, renderPager}) {
-  const [album, setAlbum] = useState(route.params.item);
+// 'item' is only the first album shown: another edition can be chosen.
+// 'active' is false for a sheet prepared beside the one shown: it asks nothing
+// to the server.
+function AlbumSheet({
+  item: initialAlbum,
+  dontShowSerieScreen,
+  navigation,
+  active = true,
+  fetchDelay = 0,
+  renderPager,
+}) {
+  const [album, setAlbum] = useState(initialAlbum);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
   const [borrower, setBorrower] = useState('');
   const [borrowerEmail, setBorrowerEmail] = useState('');
@@ -201,7 +221,6 @@ function AlbumSheet({route, navigation, fetchDelay = 0, renderPager}) {
   const [comments, setComments] = useState([]);
   const [purchaseDate, setPurchaseDate] = useState('');
   const [price, setPrice] = useState('');
-  const [dontShowSerieScreen] = useState(route.params.dontShowSerieScreen);
   const [editionIndex, setEditionIndex] = useState(0);
   const [editionsLoaded, setEditionsLoaded] = useState(false);
   const [isAlbumInCollection, setIsAlbumInCollection] = useState(false);
@@ -240,13 +259,19 @@ function AlbumSheet({route, navigation, fetchDelay = 0, renderPager}) {
 
   useEffect(() => {
     loadAlbum();
+  }, [album, loadAlbum]);
+
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
     if (!fetchDelay) {
       fetchAlbumData();
       return;
     }
     const timer = setTimeout(fetchAlbumData, fetchDelay);
     return () => clearTimeout(timer);
-  }, [album, loadAlbum, fetchAlbumData, fetchDelay]);
+  }, [album, active, fetchAlbumData, fetchDelay]);
 
   // Saves the fields typed in and not saved yet. The keyboard may be closed
   // (Android back key) without leaving the field: onEndEditing is not called
@@ -266,16 +291,19 @@ function AlbumSheet({route, navigation, fetchDelay = 0, renderPager}) {
   });
 
   useEffect(() => {
+    if (!active) {
+      return;
+    }
     const subscription = Keyboard.addListener(
       'keyboardDidHide',
       saveEditedFields,
     );
     return () => {
       subscription.remove();
-      // Leaving the screen with the keyboard open
+      // Leaving the screen, or the album, with the keyboard open
       saveEditedFields();
     };
-  }, [saveEditedFields]);
+  }, [active, saveEditedFields]);
 
   const getAlbumEditions = () => {
     if (!editionsLoaded && global.isConnected) {

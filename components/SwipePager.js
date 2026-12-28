@@ -25,9 +25,16 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-import React, {useLayoutEffect, useRef, useState} from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Animated,
+  Easing,
   Keyboard,
   Platform,
   StyleSheet,
@@ -43,82 +50,99 @@ const ActivationDistance = 20;
 const MaxVerticalMove = 12;
 // Part of the width, or speed (points per second), changing the page
 const SwipeRatio = 0.25;
-const SwipeVelocity = 600;
+const SwipeVelocity = 400;
 // Left edge of the screen, from which iOS goes back to the previous screen
 const BackEdgeWidth = 50;
-const SlideDuration = 180;
+const SlideDuration = 220;
+// The pages around the one shown are created once it is still, not to slow
+// down its opening nor the slide
+export const PreloadDelay = 300;
+
+// Each page is moved by itself: inside a single view moved out of the screen,
+// the page shown would not exist for the screen readers of Android
+function Page({position, left, active, children}) {
+  const translateX = useMemo(
+    () => Animated.add(position, left),
+    [position, left],
+  );
+  return (
+    <Animated.View
+      testID={active ? 'pager-page' : 'pager-neighbour'}
+      style={[StyleSheet.absoluteFill, {transform: [{translateX}]}]}
+      pointerEvents={active ? 'auto' : 'none'}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+      {children}
+    </Animated.View>
+  );
+}
 
 // Shows one page of a sequence, and changes it with an horizontal swipe: to
-// the left for the next one. 'children' is a function giving the page from
-// the function changing it (-1: previous, 1: next), for its buttons.
-// - pageKey: key of the page shown, its content is created again when it changes
-// - hasPrevious, hasNext: at the ends, the page resists then comes back
-// - onChange(-1 or 1): must change the page shown
-export function SwipePager({
-  pageKey,
-  hasPrevious,
-  hasNext,
-  onChange,
-  children,
-}) {
-  const {width} = useWindowDimensions();
-  const [offset] = useState(() => new Animated.Value(0));
-  // Side from which the next page enters, once the current one has left
-  const entering = useRef(0);
-  // A page is leaving or entering: the other changes are ignored
-  const changing = useRef(false);
+// the left for the next one. The pages are side by side, and slide together:
+// the previous and next ones are already there when the finger moves.
+// - index, count: page shown, and number of pages
+// - onChange(index): must change the page shown
+// - renderPage(index, change): content of a page; change(-1 or 1) goes to the
+//   previous or next page, for its buttons
+// - pageKey(index): key of a page
+export function SwipePager({index, count, onChange, pageKey, renderPage}) {
+  const window = useWindowDimensions();
+  const [width, setWidth] = useState(window.width);
+  const [position] = useState(() => new Animated.Value(-index * width));
+  // Page shown, or to which the pages are sliding
+  const target = useRef(index);
+  // Page whose neighbours are created
+  const [center, setCenter] = useState(null);
 
-  const slideTo = (toValue, callback) =>
-    Animated.timing(offset, {
-      toValue,
+  useEffect(() => {
+    const timer = setTimeout(() => setCenter(index), PreloadDelay);
+    return () => clearTimeout(timer);
+  }, [index]);
+
+  // Changed from elsewhere, or screen rotated: without any slide
+  const lastWidth = useRef(width);
+  useLayoutEffect(() => {
+    if (target.current !== index || lastWidth.current !== width) {
+      target.current = index;
+      lastWidth.current = width;
+      position.setValue(-index * width);
+    }
+  }, [index, width, position]);
+
+  const slide = () =>
+    Animated.timing(position, {
+      toValue: -target.current * width,
       duration: SlideDuration,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start(callback);
+    }).start();
 
-  const canChange = direction => (direction > 0 ? hasNext : hasPrevious);
+  const canChange = direction =>
+    target.current + direction >= 0 && target.current + direction < count;
 
   const change = direction => {
-    if (changing.current) {
-      return;
+    if (canChange(direction)) {
+      Keyboard.dismiss();
+      target.current += direction;
+      // Before the render of the new page, which must not delay the slide
+      slide();
+      onChange(target.current);
+    } else {
+      slide();
     }
-    if (!canChange(direction)) {
-      slideTo(0);
-      return;
-    }
-    changing.current = true;
-    entering.current = direction;
-    Keyboard.dismiss();
-    slideTo(-direction * width, () => onChange(direction));
   };
-
-  // Before the new page is drawn: it enters from the other side
-  useLayoutEffect(() => {
-    if (entering.current) {
-      offset.setValue(entering.current * width);
-      entering.current = 0;
-      slideTo(0, () => {
-        changing.current = false;
-      });
-    }
-    // Only when the page changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageKey]);
 
   const gesture = Gesture.Pan()
     .withTestId('pager-pan')
     .runOnJS(true)
     .activeOffsetX([-ActivationDistance, ActivationDistance])
     .failOffsetY([-MaxVerticalMove, MaxVerticalMove])
+    .onStart(() => setCenter(target.current))
     .onUpdate(({translationX}) => {
-      if (!changing.current) {
-        const resistance = canChange(translationX < 0 ? 1 : -1) ? 1 : 0.2;
-        offset.setValue(translationX * resistance);
-      }
+      const resistance = canChange(translationX < 0 ? 1 : -1) ? 1 : 0.2;
+      position.setValue(-target.current * width + translationX * resistance);
     })
     .onEnd(({translationX, velocityX}, success) => {
-      if (changing.current) {
-        return;
-      }
       const direction = translationX < 0 ? 1 : -1;
       // Not if the finger finally went back
       const velocity = -direction * velocityX;
@@ -129,22 +153,41 @@ export function SwipePager({
       if (success && swiped) {
         change(direction);
       } else {
-        slideTo(0);
+        slide();
       }
     });
   if (Platform.OS === 'ios') {
     gesture.hitSlop({left: -BackEdgeWidth});
   }
 
+  // The page shown, and the ones around once they are needed
+  const pages = [index];
+  if (center !== null) {
+    pages.push(center - 1, center, center + 1);
+  }
+  const shownPages = [...new Set(pages)]
+    .filter(page => page >= 0 && page < count)
+    .sort((a, b) => a - b);
+
   return (
     <GestureDetector gesture={gesture}>
-      <View style={styles.container}>
-        <Animated.View
-          key={pageKey}
-          testID="pager-page"
-          style={[styles.page, {transform: [{translateX: offset}]}]}>
-          {children(change)}
-        </Animated.View>
+      <View
+        style={styles.container}
+        testID="pager"
+        onLayout={({nativeEvent}) => {
+          if (nativeEvent.layout.width > 0) {
+            setWidth(nativeEvent.layout.width);
+          }
+        }}>
+        {shownPages.map(page => (
+          <Page
+            key={pageKey(page)}
+            position={position}
+            left={page * width}
+            active={page === index}>
+            {renderPage(page, change)}
+          </Page>
+        ))}
       </View>
     </GestureDetector>
   );
@@ -152,5 +195,4 @@ export function SwipePager({
 
 const styles = StyleSheet.create({
   container: {flex: 1, overflow: 'hidden'},
-  page: {flex: 1},
 });
