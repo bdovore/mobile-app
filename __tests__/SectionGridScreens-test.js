@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import renderer, {act} from 'react-test-renderer';
 import {
   Alert,
@@ -7,6 +7,12 @@ import {
   Text,
   TouchableOpacity,
 } from 'react-native';
+import {State} from 'react-native-gesture-handler';
+import {
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
+import {openSerie, takeLastItem} from '../components/BrowsedLists';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
 import SettingsManager from '../api/SettingsManager';
@@ -39,7 +45,7 @@ jest.mock('../components/AlbumGridItem', () => ({
 jest.mock('../components/AlbumItem', () => ({AlbumItem: 'AlbumItem'}));
 jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 jest.mock('../components/CollapsableSection', () => ({
-  CollapsableSection: ({children}) => children,
+  CollapsableSection: ({right, children}) => [right, children],
 }));
 jest.mock('../components/LoadingIndicator', () => ({
   LoadingIndicator: 'LoadingIndicator',
@@ -772,5 +778,132 @@ describe('AuteurScreen', () => {
       expect(tree.root.findByType('OptionSheet').props.isVisible).toBe(true);
       expect(header.props.icon).toBe('sort-clock-ascending');
     });
+  });
+});
+
+describe('Changement de série depuis sa fiche', () => {
+  const series = [1, 2, 3].map(id => ({
+    ID_SERIE: id,
+    NOM_SERIE: 'Série ' + id,
+    NB_TOME: 4,
+    NB_ALBUM: 4,
+  }));
+  let getSiblings;
+  let params;
+  let browsing;
+
+  // Keeps the params of the screen, as the navigation does
+  function Screen({initial}) {
+    const [current, setCurrent] = useState(initial);
+    params = current;
+    browsing.setParams = changes =>
+      setCurrent(previous => ({...previous, ...changes}));
+    return <SerieScreen route={{params: current}} navigation={browsing} />;
+  }
+  const open = (item, siblings = series) => {
+    getSiblings = () => siblings;
+    openSerie(browsing, item, getSiblings);
+    act(() => {
+      tree = renderer.create(
+        <Screen initial={browsing.push.mock.calls[0][1]} />,
+      );
+    });
+  };
+  const wait = time => {
+    for (let left = time; left > 0; left -= 20) {
+      act(() => jest.advanceTimersByTime(20));
+    }
+  };
+  const page = () => tree.root.findAllByProps({testID: 'pager-page'})[0];
+  const press = label =>
+    act(() =>
+      page()
+        .find(
+          node => node.props.accessibilityLabel === label && node.props.onPress,
+        )
+        .props.onPress(),
+    );
+  const fetchedSeries = () =>
+    APIManager.fetchSerieAlbums.mock.calls.map(([id]) => id);
+
+  beforeEach(() => {
+    jest.useFakeTimers({doNotFake: ['queueMicrotask']});
+    browsing = {...navigation, push: jest.fn()};
+    APIManager.fetchSerieAlbums.mockImplementation(() => {});
+  });
+  afterEach(() => {
+    act(() => tree.unmount());
+    tree = null;
+    jest.useRealTimers();
+  });
+
+  it('shows the next serie with a swipe to the left', () => {
+    open(series[0]);
+    act(() =>
+      fireGestureHandler(getByGestureTestId('pager-pan'), [
+        {state: State.BEGAN, translationX: 0},
+        {state: State.ACTIVE, translationX: 0},
+        {translationX: -400},
+        {state: State.END, translationX: -400, velocityX: 0},
+      ]),
+    );
+    wait(1000);
+    // Also changes the title of the screen
+    expect(params.item).toEqual(series[1]);
+    expect(fetchedSeries()).toEqual([1, 2]);
+    expect(takeLastItem(getSiblings)).toEqual({item: series[1], type: 'serie'});
+  });
+
+  it('asks nothing for the series beside, nor the ones only passed by', () => {
+    open(series[0]);
+    wait(1000);
+    expect(fetchedSeries()).toEqual([1]);
+    press('Série suivante');
+    wait(100);
+    press('Série suivante');
+    wait(1000);
+    expect(params.item).toEqual(series[2]);
+    expect(fetchedSeries()).toEqual([1, 3]);
+  });
+
+  it('keeps a serie already loaded when the user goes back to it', () => {
+    open(series[0]);
+    wait(1000);
+    press('Série suivante');
+    wait(1000);
+    press('Série précédente');
+    wait(1000);
+    expect(fetchedSeries()).toEqual([1, 2]);
+    expect(takeLastItem(getSiblings)).toBeNull();
+  });
+
+  it('asks the details missing in the list', () => {
+    const [first] = series;
+    const partial = {ID_SERIE: 2, NOM_SERIE: 'Série 2'};
+    APIManager.fetchSerie.mockImplementation((id, callback) =>
+      callback({items: [{...partial, NB_TOME: 7, NB_ALBUM: 9}], error: ''}),
+    );
+    open(first, [first, partial]);
+    press('Série suivante');
+    wait(1000);
+    expect(APIManager.fetchSerie).toHaveBeenCalledTimes(1);
+    const texts = page()
+      .findAllByType(Text)
+      .map(text => [].concat(text.props.children).join(''));
+    expect(texts.some(text => text.endsWith(' / 9'))).toBe(true);
+  });
+
+  it('goes through the list from a serie fetched to be opened', () => {
+    const partial = {ID_SERIE: 2, NOM_SERIE: 'Série 2'};
+    APIManager.fetchSerie.mockImplementation((id, callback) =>
+      callback({items: [series[1]], error: ''}),
+    );
+    openSerie(browsing, partial, () => [series[0], partial]);
+    expect(browsing.push).toHaveBeenCalledWith('Serie', {
+      item: series[1],
+      listId: expect.any(Number),
+      listIndex: 1,
+    });
+    open(series[0]);
   });
 });

@@ -1640,3 +1640,18 @@ it('shows the last missing album reached from the album sheets', async () => {
     act(() => toComplete.unmount());
   }
 });
+
+it('gives the series shown to their sheet', () => {
+  const series = Array.from({length: 9}, (_, i) => ({
+    ID_SERIE: i + 1,
+    NOM_SERIE: 'Série ' + i,
+  }));
+  CollectionManager.getSeries.mockImplementation(() => series);
+  act(() => focus());
+  const shown = data();
+  expect(shown).toHaveLength(9);
+  const {getSiblings} = screen.root
+    .findByType(FlatList)
+    .props.renderItem({item: shown[0], index: 0}).props;
+  expect(getSiblings()).toBe(shown);
+});

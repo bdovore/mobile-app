@@ -51,7 +51,12 @@ import {
 } from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
+import {useReturnToItem} from '../hooks/useReturnToItem';
+import {
+  getBrowsedItems,
+  isSerieIncomplete,
+  setLastItem,
+} from '../components/BrowsedLists';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {OfflineBanner} from '../components/OfflineBanner';
 import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
@@ -61,6 +66,8 @@ import {Icon} from '../components/Icon';
 import {getMenuTheme} from '../styles/MenuTheme';
 import {LoadingIndicator} from '../components/LoadingIndicator';
 import {MenuCard, MenuRow, OptionSheet} from '../components/MenuSheet';
+import {PagerBar} from '../components/PagerBar';
+import {BROWSE_FETCH_DELAY, SwipePager} from '../components/SwipePager';
 import {SerieMarkers} from '../components/SerieMarkers';
 import {
   SectionHeader,
@@ -129,13 +136,59 @@ const getItemLayout = makeSectionListItemLayout({
   sectionHeaderHeight: SectionHeaderHeight,
 });
 
+// Sheet of a serie. Opened from a list (see openSerie), the previous and next
+// series are reached with a swipe or the buttons, as the albums are (see
+// AlbumScreen): the back button leaves the sheet.
 function SerieScreen({route, navigation}) {
+  const {item, listId, listIndex} = route.params;
+  const series = getBrowsedItems(listId);
+  // The serie opened: its details may have been asked to the server
+  const [opened] = useState({item, listIndex});
+  if (!series[listIndex]) {
+    return <SerieSheet item={item} navigation={navigation} />;
+  }
+  const getItem = index =>
+    index === opened.listIndex ? opened.item : Helpers.toDict(series[index]);
+  return (
+    <SwipePager
+      index={listIndex}
+      count={series.length}
+      pageKey={index => String(series[index].ID_SERIE)}
+      onChange={index => {
+        navigation.setParams({item: getItem(index), listIndex: index});
+        // The list stays where it is when the serie opened is shown again
+        setLastItem(listId, index === opened.listIndex ? null : series[index]);
+      }}
+      renderPage={(index, change) => (
+        <SerieSheet
+          item={getItem(index)}
+          navigation={navigation}
+          active={index === listIndex}
+          fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
+          pager={
+            <PagerBar
+              type="serie"
+              onHeader={true}
+              position={index + 1}
+              count={series.length}
+              onChange={change}
+            />
+          }
+        />
+      )}
+    />
+  );
+}
+
+// 'active' is false for a sheet prepared beside the one shown: it asks nothing
+// to the server.
+function SerieSheet({item, navigation, active = true, fetchDelay = 0, pager}) {
   const {gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning} =
     useAlbumPresentation();
 
   const [errortext, setErrortext] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [serie] = useState(route.params.item);
+  const [loading, setLoading] = useState(!active || fetchDelay > 0);
+  const [serie, setSerie] = useState(item);
   const [serieAlbums, setSerieAlbums] = useState([]);
   const [showAllAuthors, setShowAllAuthors] = useState(false);
   const [showExcludedAlbums, setShowExcludedAlbums] = useState(
@@ -173,12 +226,37 @@ function SerieScreen({route, navigation}) {
     }
   };
 
-  // Stable, calls the current fetch (the effect below is created once per serie)
-  const refreshLatest = useLatestCallback(() => refreshDataIfNeeded(true));
+  // Reached from a list that does not give all the fields (see openSerie)
+  const fetchDetails = () => {
+    if (global.isConnected && isSerieIncomplete(serie)) {
+      APIManager.fetchSerie(serie.ID_SERIE, result => {
+        const details = result?.items?.[0];
+        if (!result?.error && details) {
+          setSerie({...serie, ...details});
+        }
+      });
+    }
+  };
+
+  // Fetched once, when the serie is shown
+  const fetched = useRef(false);
+  const fetchLatest = useLatestCallback(() => {
+    fetched.current = true;
+    fetchDetails();
+    refreshDataIfNeeded(true);
+  });
 
   useEffect(() => {
-    refreshLatest();
-  }, [serie, refreshLatest]);
+    if (!active || fetched.current) {
+      return;
+    }
+    if (!fetchDelay) {
+      fetchLatest();
+      return;
+    }
+    const timer = setTimeout(fetchLatest, fetchDelay);
+    return () => clearTimeout(timer);
+  }, [active, fetchDelay, fetchLatest]);
 
   useEffect(() => {
     // Make sure data is refreshed when login/token changed
@@ -423,7 +501,7 @@ function SerieScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
-  const onScrollToIndexFailed = useReturnToAlbum(
+  const onScrollToIndexFailed = useReturnToItem(
     navigation,
     sectionListRef,
     getShownAlbums,
@@ -554,6 +632,7 @@ function SerieScreen({route, navigation}) {
         isCollapsed={false}
         style={{marginTop: 0}}
         onCollapse={toggle}
+        right={pager}
         noAnimation={true}>
         <View style={styles.infoRow}>
           <TouchableOpacity onPress={onShowSerieImage} style={styles.cover}>
@@ -607,7 +686,7 @@ function SerieScreen({route, navigation}) {
                   ]}>
                   {nbOfUserAlbums +
                     ' / ' +
-                    Math.max(serie.NB_TOME, serie.NB_ALBUM)}
+                    Math.max(serie.NB_TOME ?? 0, serie.NB_ALBUM ?? 0)}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -660,6 +739,8 @@ function SerieScreen({route, navigation}) {
                 ) : null}
               </View>
               <SerieMarkers
+                // Keeps the serie it is created with
+                key={isSerieIncomplete(serie) ? 'incomplete' : 'complete'}
                 item={serie}
                 reduceMode={true}
                 showExclude={true}

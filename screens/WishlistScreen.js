@@ -44,7 +44,7 @@ import {OfflineBanner} from '../components/OfflineBanner';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumItemHeight, CommonStyles} from '../styles/CommonStyles';
 import {Icon} from '../components/Icon';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
@@ -157,7 +157,7 @@ function WishlistScreen({route, navigation}) {
 
   // Albums shown, in their order: the album sheet goes from one to the other
   const getShownAlbums = useLatestCallback(() => listData);
-  useReturnToAlbum(navigation, flatList, getShownAlbums, {numColumns});
+  useReturnToItem(navigation, flatList, getShownAlbums, {numColumns});
 
   const renderItem = useCallback(
     ({item, index}) =>

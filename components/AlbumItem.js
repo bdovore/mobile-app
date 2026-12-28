@@ -42,8 +42,8 @@ import {
   getAlbumEditionDate,
   getAlbumNote,
   getAlbumStatusFlags,
-  openAlbum,
 } from './AlbumInfo';
+import {openAlbum} from './BrowsedLists';
 import * as Helpers from '../api/Helpers';
 
 export function AlbumItem({

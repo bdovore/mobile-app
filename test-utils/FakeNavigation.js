@@ -1,6 +1,6 @@
 import {act} from 'react-test-renderer';
-import {openAlbum, setLastAlbum} from '../components/AlbumInfo';
-import {ReturnDelay} from '../hooks/useReturnToAlbum';
+import {openAlbum, setLastItem} from '../components/BrowsedLists';
+import {ReturnDelay} from '../hooks/useReturnToItem';
 
 // Focus listeners of a screen, all called by focus() as the navigation does
 export function makeFocusEvents() {
@@ -20,7 +20,7 @@ export function makeFocusEvents() {
 export async function comeBackFromAlbum(getSiblings, from, to, focus) {
   const push = jest.fn();
   openAlbum({push}, from, false, getSiblings);
-  setLastAlbum(push.mock.calls[0][1].listId, to);
+  setLastItem(push.mock.calls[0][1].listId, to);
   await act(async () => {
     focus();
     await new Promise(resolve => setTimeout(resolve, ReturnDelay + 20));

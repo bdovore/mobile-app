@@ -27,7 +27,7 @@
  */
 
 import {useCallback, useEffect, useRef} from 'react';
-import {findAlbum, takeLastAlbum} from '../components/AlbumInfo';
+import {findItem, takeLastItem} from '../components/BrowsedLists';
 import {useLatestCallback} from './useLatestCallback';
 
 // The screens refresh their list when they get the focus
@@ -36,8 +36,8 @@ export const ReturnDelay = 50;
 const RetryDelay = 100;
 const MaxRetries = 10;
 
-// Location of the index-th album of a SectionList, whose sections hold albums or
-// rows of albums (see chunkSections)
+// Location of the index-th item of a SectionList, whose sections hold items or
+// rows of items (see chunkSections)
 export function getSectionLocation(sections, index) {
   let left = index;
   for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
@@ -52,11 +52,12 @@ export function getSectionLocation(sections, index) {
   return null;
 }
 
-// Back from an album sheet where the user went to other albums: the list shows
-// the last one. 'getSiblings' is the function given to openAlbum, 'sections' the
-// ones of a SectionList, 'numColumns' the columns of a FlatList.
+// Back from the sheet of an album or a serie where the user went to other ones:
+// the list shows the last one. 'getSiblings' is the function given to openAlbum
+// or openSerie, 'sections' the ones of a SectionList, 'numColumns' the columns of
+// a FlatList.
 // Returns the onScrollToIndexFailed of the lists without getItemLayout.
-export function useReturnToAlbum(
+export function useReturnToItem(
   navigation,
   listRef,
   getSiblings,
@@ -69,7 +70,9 @@ export function useReturnToAlbum(
   const scrollToTarget = useLatestCallback(() => {
     const list = listRef.current;
     const index =
-      list && target.current ? findAlbum(getSiblings(), target.current) : -1;
+      list && target.current
+        ? findItem(getSiblings(), target.current.item, target.current.type)
+        : -1;
     if (index < 0) {
       return;
     }
@@ -88,7 +91,7 @@ export function useReturnToAlbum(
     const cancel = () => clearTimeout(timer.current);
     const removeFocus = navigation.addListener('focus', () => {
       cancel();
-      target.current = takeLastAlbum(getSiblings);
+      target.current = takeLastItem(getSiblings);
       retries.current = 0;
       if (target.current) {
         timer.current = setTimeout(scrollToTarget, ReturnDelay);

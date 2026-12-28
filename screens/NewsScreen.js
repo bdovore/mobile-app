@@ -44,7 +44,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {OfflineMessage} from '../components/OfflineMessage';
 import SettingsManager from '../api/SettingsManager';
 import {AlbumItem} from '../components/AlbumItem';
@@ -367,7 +367,7 @@ function NewsScreen({route, navigation}) {
 
   // Albums shown, in their order: the album sheet goes from one to the other
   const getShownAlbums = useLatestCallback(() => listData);
-  useReturnToAlbum(navigation, flatList, getShownAlbums, {numColumns});
+  useReturnToItem(navigation, flatList, getShownAlbums, {numColumns});
 
   const renderAlbum = useCallback(
     ({item, index}) =>

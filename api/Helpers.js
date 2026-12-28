@@ -702,10 +702,16 @@ export function noteToString(rate) {
 // Open the screen of the first item fetched from the server, or tell that it
 // is unavailable (e.g. a serie deleted meanwhile): the screens cannot be
 // opened without their item.
-export function openFetchedItem(navigation, screen, result, param = 'item') {
+export function openFetchedItem(
+  navigation,
+  screen,
+  result,
+  param = 'item',
+  otherParams = {},
+) {
   const item = result?.items?.[0];
   if (!result?.error && item) {
-    navigation.push(screen, {[param]: item});
+    navigation.push(screen, {[param]: item, ...otherParams});
     return true;
   }
   showToast(true, 'Cette fiche est indisponible.', result?.error || '');

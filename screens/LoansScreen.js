@@ -45,12 +45,12 @@ import {
   loanReminderMailUrl,
   loansSummary,
 } from '../api/Loans';
-import {openAlbum} from '../components/AlbumInfo';
+import {openAlbum} from '../components/BrowsedLists';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
 import {SectionHeader, SectionHeaderButton} from '../components/SectionHeader';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {CommonStyles} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
 
@@ -100,7 +100,7 @@ function LoansScreen({navigation}) {
     sections.flatMap(group => group.data),
   );
   const sectionListRef = useRef();
-  const onScrollToIndexFailed = useReturnToAlbum(
+  const onScrollToIndexFailed = useReturnToItem(
     navigation,
     sectionListRef,
     getShownAlbums,

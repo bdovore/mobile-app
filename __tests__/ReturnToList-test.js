@@ -4,13 +4,13 @@
 import React, {useCallback, useRef} from 'react';
 import renderer, {act} from 'react-test-renderer';
 
-import {openAlbum, setLastAlbum} from '../components/AlbumInfo';
+import {openAlbum, openSerie, setLastItem} from '../components/BrowsedLists';
 import {chunkSections} from '../hooks/useAlbumPresentation';
 import {
   getSectionLocation,
   ReturnDelay,
-  useReturnToAlbum,
-} from '../hooks/useReturnToAlbum';
+  useReturnToItem,
+} from '../hooks/useReturnToItem';
 
 const albums = Array.from({length: 20}, (_, i) => ({
   ID_TOME: i + 1,
@@ -35,7 +35,7 @@ const navigation = {
 function List({shown, options}) {
   const ref = useRef(list);
   getSiblings = useCallback(() => shown, [shown]);
-  onFailed = useReturnToAlbum(navigation, ref, getSiblings, options);
+  onFailed = useReturnToItem(navigation, ref, getSiblings, options);
   return null;
 }
 const render = (options, shown = albums) =>
@@ -45,7 +45,7 @@ const render = (options, shown = albums) =>
 // Opens the first album, then reaches the given one from its sheet
 const browseTo = album => {
   openAlbum(navigation, albums[0], false, getSiblings);
-  setLastAlbum(navigation.push.mock.calls.at(-1)[1].listId, album);
+  setLastItem(navigation.push.mock.calls.at(-1)[1].listId, album);
 };
 const comeBack = () => {
   focus();
@@ -145,4 +145,14 @@ it('goes nearer and tries again when the row is not laid out yet', () => {
   expect(list.scrollTo).toHaveBeenCalledWith({y: 500, animated: false});
   jest.advanceTimersByTime(10000);
   expect(list.scrollToLocation).toHaveBeenCalledTimes(11);
+});
+
+it('shows the last serie reached', () => {
+  // They have none of the ids of an album
+  const series = [3, 4, 5].map(id => ({ID_SERIE: id, NB_TOME: 1, NB_ALBUM: 1}));
+  render({}, series);
+  openSerie(navigation, series[0], getSiblings);
+  setLastItem(navigation.push.mock.calls.at(-1)[1].listId, series[2]);
+  comeBack();
+  expect(list.scrollToIndex.mock.calls).toEqual([[{index: 2, ...position}]]);
 });

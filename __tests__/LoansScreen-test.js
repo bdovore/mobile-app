@@ -48,8 +48,8 @@ jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 
 const CollectionManager = require('../api/CollectionManager');
 const Helpers = require('../api/Helpers');
-const {getBrowsedAlbums, setLastAlbum} = require('../components/AlbumInfo');
-const {ReturnDelay} = require('../hooks/useReturnToAlbum');
+const {getBrowsedItems, setLastItem} = require('../components/BrowsedLists');
+const {ReturnDelay} = require('../hooks/useReturnToItem');
 const LoansScreen = require('../screens/LoansScreen').default;
 
 const album = (id, serie, tome, borrower, email = '') => ({
@@ -156,7 +156,7 @@ it('opens an album', () => {
   });
   // The other albums lent are reached from the sheet, in the order shown
   const [, {listId, listIndex}] = navigation.push.mock.calls[0];
-  const albums = getBrowsedAlbums(listId);
+  const albums = getBrowsedItems(listId);
   expect(albums).toHaveLength(loans().length);
   expect(albums[listIndex].ID_TOME).toBe(4);
 });
@@ -171,9 +171,9 @@ it('shows the last album reached from the album sheets', async () => {
     .mockImplementation(() => {});
   act(() => row.props.onPress());
   const [, {listId}] = navigation.push.mock.calls[0];
-  const albums = getBrowsedAlbums(listId);
+  const albums = getBrowsedItems(listId);
   const sections = screen.root.findByType(SectionList).props.sections;
-  setLastAlbum(listId, albums.at(-1));
+  setLastItem(listId, albums.at(-1));
   await act(async () => {
     focus();
     await new Promise(resolve => setTimeout(resolve, ReturnDelay + 20));

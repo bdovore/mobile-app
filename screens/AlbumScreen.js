@@ -46,10 +46,10 @@ import DateTimePicker, {
 
 import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
 import {
-  getBrowsedAlbums,
+  getBrowsedItems,
   openAlbum,
-  setLastAlbum,
-} from '../components/AlbumInfo';
+  setLastItem,
+} from '../components/BrowsedLists';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
@@ -60,7 +60,8 @@ import {
 } from '../components/CopyDetailsToggle';
 import {PriceField, PriceFieldMessages} from '../components/PriceField';
 import {AttributeInput} from '../components/AttributeInput';
-import {SwipePager} from '../components/SwipePager';
+import {PagerBar} from '../components/PagerBar';
+import {BROWSE_FETCH_DELAY, SwipePager} from '../components/SwipePager';
 import {SaveStatusIcon} from '../components/SaveStatusIcon';
 import {CommonStyles} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
@@ -118,47 +119,12 @@ function DetailTile({icon, caption, children, theme, accent = false}) {
   );
 }
 
-// Time an album reached from another one must be shown before its data is
-// asked to the server: nothing is sent for the albums only passed by
-export const BROWSE_FETCH_DELAY = 300;
-
-// Position among the albums gone through, with the buttons to change
-function PagerBar({position, count, onChange, theme}) {
-  const button = (direction, icon, label, disabled) => (
-    <TouchableOpacity
-      onPress={() => onChange(direction)}
-      disabled={disabled}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{disabled}}
-      style={[
-        styles.pagerButton,
-        {backgroundColor: theme.chip},
-        disabled && styles.pagerDisabled,
-      ]}>
-      <Icon name={icon} size={22} color={theme.text} />
-    </TouchableOpacity>
-  );
-  return (
-    <View style={styles.pagerBar}>
-      {button(-1, 'chevron-left', 'Album précédent', position === 1)}
-      <Text
-        accessibilityLabel={`Album ${position} sur ${count}`}
-        style={[styles.pagerText, {color: theme.text}]}>
-        {position} / {count}
-      </Text>
-      {button(1, 'chevron-right', 'Album suivant', position === count)}
-    </View>
-  );
-}
-
 // Sheet of an album. Opened from a list (see openAlbum), the previous and next
 // albums are reached with a swipe or the buttons: the album is changed in the
 // same screen, so that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
   const {item, listId, listIndex, dontShowSerieScreen} = route.params;
-  const albums = getBrowsedAlbums(listId);
+  const albums = getBrowsedItems(listId);
   // The album opened, in the edition chosen
   const [opened] = useState({item, listIndex});
   if (!albums[listIndex]) {
@@ -191,7 +157,7 @@ function AlbumScreen({route, navigation}) {
       onChange={index => {
         navigation.setParams({item: getItem(index), listIndex: index});
         // The list stays where it is when the album opened is shown again
-        setLastAlbum(listId, index === opened.listIndex ? null : albums[index]);
+        setLastItem(listId, index === opened.listIndex ? null : albums[index]);
       }}
       renderPage={(index, change) => (
         <AlbumSheet
@@ -200,14 +166,14 @@ function AlbumScreen({route, navigation}) {
           navigation={navigation}
           active={index === listIndex}
           fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
-          renderPager={theme => (
+          pager={
             <PagerBar
+              type="album"
               position={index + 1}
               count={albums.length}
               onChange={change}
-              theme={theme}
             />
-          )}
+          }
         />
       )}
     />
@@ -223,7 +189,7 @@ function AlbumSheet({
   navigation,
   active = true,
   fetchDelay = 0,
-  renderPager,
+  pager,
 }) {
   const [album, setAlbum] = useState(getItem);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
@@ -846,7 +812,7 @@ function AlbumSheet({
               style={CommonStyles.fullAlbumImageStyle}
             />
           </TouchableOpacity>
-          {renderPager?.(theme)}
+          {pager}
           <Text style={[styles.heroTitle, {color: theme.text}]}>{tome}</Text>
 
           {/* Rating, comments and own rating on a single line */}
@@ -1317,26 +1283,6 @@ function AlbumSheet({
 }
 
 const styles = StyleSheet.create({
-  pagerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  pagerButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pagerDisabled: {opacity: 0.35},
-  pagerText: {
-    minWidth: 72,
-    marginHorizontal: 8,
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   hero: {
     alignItems: 'center',
     paddingTop: 16,

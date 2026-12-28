@@ -57,6 +57,9 @@ const SlideDuration = 220;
 // The pages around the one shown are created once it is still, not to slow
 // down its opening nor the slide
 export const PreloadDelay = 300;
+// Time a page reached from another one must be shown before its data is asked
+// to the server: nothing is sent for the pages only passed by
+export const BROWSE_FETCH_DELAY = 300;
 
 // Each page is moved by itself: inside a single view moved out of the screen,
 // the page shown would not exist for the screen readers of Android

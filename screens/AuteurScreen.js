@@ -48,7 +48,7 @@ import {
 } from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {AlbumSortModes, sortAlbums} from '../api/AlbumSort';
 import {useListSort} from '../hooks/useListSort';
@@ -326,7 +326,7 @@ function AuteurScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
-  const onScrollToIndexFailed = useReturnToAlbum(
+  const onScrollToIndexFailed = useReturnToItem(
     navigation,
     sectionListRef,
     getShownAlbums,

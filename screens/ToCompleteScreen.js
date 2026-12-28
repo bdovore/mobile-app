@@ -47,7 +47,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
-import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
+import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumItem} from '../components/AlbumItem';
 import {
   bdovored,
@@ -505,9 +505,9 @@ function ToCompleteScreen({route, navigation}) {
     [serieSortMode, serieSortValues],
   );
 
-  // Albums shown, in their order: the album sheet goes from one to the other
-  const getShownAlbums = useLatestCallback(() => listData);
-  useReturnToAlbum(navigation, flatList, getShownAlbums, {numColumns});
+  // Albums or series shown, in their order: their sheets go from one to the other
+  const getShownItems = useLatestCallback(() => listData);
+  useReturnToItem(navigation, flatList, getShownItems, {numColumns});
 
   const renderItem = useCallback(
     ({item, index}) => {
@@ -516,6 +516,7 @@ function ToCompleteScreen({route, navigation}) {
           case 0:
             return (
               <SerieItem
+                getSiblings={getShownItems}
                 navigation={navigation}
                 item={Helpers.toDict(item)}
                 index={index}
@@ -528,7 +529,7 @@ function ToCompleteScreen({route, navigation}) {
             return gridMode ? (
               <AlbumGridItem
                 navigation={navigation}
-                getSiblings={getShownAlbums}
+                getSiblings={getShownItems}
                 item={Helpers.toDict(item)}
                 width={itemWidth}
                 showExclude={true}
@@ -537,7 +538,7 @@ function ToCompleteScreen({route, navigation}) {
             ) : (
               <AlbumItem
                 navigation={navigation}
-                getSiblings={getShownAlbums}
+                getSiblings={getShownItems}
                 item={Helpers.toDict(item)}
                 index={index}
                 showExclude={true}
@@ -549,7 +550,7 @@ function ToCompleteScreen({route, navigation}) {
       return null;
     },
     [
-      getShownAlbums,
+      getShownItems,
       collectionType,
       gridMode,
       itemWidth,

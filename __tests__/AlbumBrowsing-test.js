@@ -13,11 +13,12 @@ import renderer, {act} from 'react-test-renderer';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
 import {
-  getBrowsedAlbums,
+  getBrowsedItems,
   openAlbum,
-  takeLastAlbum,
-} from '../components/AlbumInfo';
-import AlbumScreen, {BROWSE_FETCH_DELAY} from '../screens/AlbumScreen';
+  takeLastItem,
+} from '../components/BrowsedLists';
+import {BROWSE_FETCH_DELAY} from '../components/SwipePager';
+import AlbumScreen from '../screens/AlbumScreen';
 import {rebuildSheet} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
 
@@ -295,7 +296,7 @@ it('only gives plain values to the navigation, whatever the list', () => {
     listId: expect.any(Number),
     listIndex: 4000,
   });
-  expect(getBrowsedAlbums(params.listId)).toHaveLength(5000);
+  expect(getBrowsedItems(params.listId)).toHaveLength(5000);
 });
 
 it('forgets the oldest lists', () => {
@@ -303,8 +304,8 @@ it('forgets the oldest lists', () => {
     openAlbum(navigation, albums[0], false, () => albums);
   }
   const ids = navigation.push.mock.calls.map(call => call[1].listId);
-  expect(getBrowsedAlbums(ids[0])).toEqual([]);
-  expect(getBrowsedAlbums(ids[1])).toHaveLength(3);
+  expect(getBrowsedItems(ids[0])).toEqual([]);
+  expect(getBrowsedItems(ids[1])).toHaveLength(3);
 });
 
 it('asks nothing to the server for the albums only passed by', async () => {
@@ -364,18 +365,18 @@ it.each([
 
 it('tells the list the last album reached, once', async () => {
   await open(albums[0], albums);
-  expect(takeLastAlbum(getSiblings)).toBeNull();
+  expect(takeLastItem(getSiblings)).toBeNull();
   await swipe(-400);
   await swipe(-400);
-  expect(takeLastAlbum(getSiblings)).toEqual(albums[2]);
-  expect(takeLastAlbum(getSiblings)).toBeNull();
+  expect(takeLastItem(getSiblings)).toEqual({item: albums[2], type: 'album'});
+  expect(takeLastItem(getSiblings)).toBeNull();
 });
 
 it('lets the list where it is when the user comes back to the album opened', async () => {
   await open(albums[0], albums);
   await swipe(-400);
   await swipe(400);
-  expect(takeLastAlbum(getSiblings)).toBeNull();
+  expect(takeLastItem(getSiblings)).toBeNull();
 });
 
 it.each([true, false])(
