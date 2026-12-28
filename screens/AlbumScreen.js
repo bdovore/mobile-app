@@ -45,7 +45,11 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 
 import {AchatSponsorIcon} from '../components/AchatSponsorIcon';
-import {getBrowsedAlbums, openAlbum} from '../components/AlbumInfo';
+import {
+  getBrowsedAlbums,
+  openAlbum,
+  setLastAlbum,
+} from '../components/AlbumInfo';
 import {AlbumMarkers} from '../components/AlbumMarkers';
 import {OptionSheet} from '../components/MenuSheet';
 import {CollapsableSection} from '../components/CollapsableSection';
@@ -184,9 +188,11 @@ function AlbumScreen({route, navigation}) {
       index={listIndex}
       count={albums.length}
       pageKey={index => String(Helpers.getAlbumUID(albums[index]))}
-      onChange={index =>
-        navigation.setParams({item: getItem(index), listIndex: index})
-      }
+      onChange={index => {
+        navigation.setParams({item: getItem(index), listIndex: index});
+        // The list stays where it is when the album opened is shown again
+        setLastAlbum(listId, index === opened.listIndex ? null : albums[index]);
+      }}
       renderPage={(index, change) => (
         <AlbumSheet
           getItem={() => getItem(index)}
@@ -235,6 +241,7 @@ function AlbumSheet({
   const [showEditionsChooser, setShowEditionsChooser] = useState(false);
   const [showUserComment, setShowUserComment] = useState(false);
   const [similAlbums, setSimilAlbums] = useState([]);
+  const theme = getMenuTheme();
   const [showMore, setShowMore] = useState(false);
   const [, setIsExcluded] = useState(false);
   const [isBorrowed, setIsBorrowed] = useState(false);
@@ -565,20 +572,26 @@ function AlbumSheet({
     ({item, index}) => (
       <TouchableOpacity
         key={index}
-        onPress={() => openAlbum(navigation, item, false, similAlbums)}
+        onPress={() => openAlbum(navigation, item, false, () => similAlbums)}
         title={item.TITRE_TOME}>
         <View style={{flexDirection: 'column', width: 110}}>
           <CoverImage item={item} category={1} />
           <Text
             numberOfLines={1}
             textBreakStrategy="balanced"
-            style={{width: 110, fontSize: 12, paddingLeft: 4, paddingRight: 4}}>
+            style={{
+              width: 110,
+              fontSize: 12,
+              paddingLeft: 4,
+              paddingRight: 4,
+              color: theme.text,
+            }}>
             {item.TITRE_TOME}
           </Text>
         </View>
       </TouchableOpacity>
     ),
-    [navigation, similAlbums],
+    [navigation, similAlbums, theme.text],
   );
 
   const renderAuthorRows = () => {
@@ -747,7 +760,6 @@ function AlbumSheet({
   const onSubmitNewEdition = () =>
     openContribution({type: 'edition', id_tome: album.ID_TOME});
 
-  const theme = getMenuTheme();
   // The blurred cover background needs the cover to be downloadable
   const canShowCoverBackground =
     global.isConnected &&

@@ -7,6 +7,7 @@ import {Text} from 'react-native';
 import CollectionScreen from '../screens/CollectionScreen';
 import CollectionManager from '../api/CollectionManager';
 import * as AuthManager from '../api/AuthManager';
+import {makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('../api/CollectionManager', () => ({
   CollectionGenres: {0: ['Tout', '', ' albums', ' séries']},
@@ -51,7 +52,8 @@ jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 it('synchronise la collection affichée quand elle a été modifiée sur le site', async () => {
-  let focus;
+  const events = makeFocusEvents();
+  const {focus} = events;
   global.isConnected = true;
   global.autoSync = true;
   global.forceOffline = false;
@@ -61,10 +63,7 @@ it('synchronise la collection affichée quand elle a été modifiée sur le site
   global.serverTimestamp = '2026-12-17 18:55:57';
   CollectionManager.isCollectionEmpty.mockReturnValue(false);
   const navigation = {
-    addListener: jest.fn((name, callback) => {
-      focus = callback;
-      return () => {};
-    }),
+    addListener: events.addListener,
     setOptions: jest.fn(),
   };
   let tree;

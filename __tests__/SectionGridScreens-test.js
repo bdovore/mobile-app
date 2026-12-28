@@ -17,6 +17,7 @@ import {
   albumGridDetailCount,
   getGridItemHeight,
 } from '../components/GridLayout';
+import {comeBackFromAlbum, makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -88,8 +89,9 @@ const makeAlbums = (count, serieId = 1) =>
 
 const {width, height, fontScale} = Dimensions.get('window');
 const columns = () => getGridColumns(width, 'medium');
+let events;
 const navigation = {
-  addListener: () => () => {},
+  addListener: (...args) => events.addListener(...args),
   setOptions: jest.fn(),
   push: jest.fn(),
 };
@@ -115,6 +117,7 @@ const setGridMode = enabled => {
 };
 
 beforeEach(() => {
+  events = makeFocusEvents();
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.isConnected = true;
   global.albumGridMode = false;
@@ -139,6 +142,27 @@ const expectGridTuning = nbDetails => {
     height,
   );
   expect(list().props).toMatchObject(tuning);
+};
+
+// Back from the album sheets, the list shows the last one reached
+const expectReturnToAlbum = async events => {
+  const [card] = tree.root.findAll(
+    node => typeof node.props.getSiblings === 'function',
+  );
+  const {getSiblings} = card.props;
+  const shown = getSiblings();
+  const scroll = jest
+    .spyOn(SectionList.prototype, 'scrollToLocation')
+    .mockImplementation(() => {});
+  await comeBackFromAlbum(getSiblings, shown[0], shown.at(-1), events.focus);
+  expect(scroll).toHaveBeenCalledWith({
+    sectionIndex: sections().length - 1,
+    itemIndex: sections().at(-1).data.length - 1,
+    viewPosition: 0.5,
+    animated: false,
+  });
+  scroll.mockRestore();
+  expect(list().props.onScrollToIndexFailed).toEqual(expect.any(Function));
 };
 
 const ERROR = 'Erreur de connexion au serveur.';
@@ -227,6 +251,16 @@ describe('SerieScreen', () => {
         101, 103, 104, 105, 106, 107,
       ]);
       CollectionManager.isAlbumExcluded.mockImplementation(() => false);
+      setGridMode(false);
+    },
+  );
+
+  it.each([false, true])(
+    'shows the last album reached from the sheets (grid: %s)',
+    async grid => {
+      setGridMode(grid);
+      renderSerie();
+      await expectReturnToAlbum(events);
       setGridMode(false);
     },
   );
@@ -543,6 +577,16 @@ describe('AuteurScreen', () => {
     setGridMode(false);
   });
 
+  it.each([false, true])(
+    'shows the last album reached from the sheets (grid: %s)',
+    async grid => {
+      setGridMode(grid);
+      renderAuthor();
+      await expectReturnToAlbum(events);
+      setGridMode(false);
+    },
+  );
+
   it('loads the author again from the error message', () => {
     renderAuthor({items: [], totalItems: 0, error: ERROR});
     expect(shownTexts()).toContain(ERROR);
@@ -619,14 +663,8 @@ describe('AuteurScreen', () => {
   });
 
   it('refreshes the loaded albums when the screen gets the focus again', () => {
-    let onFocus;
-    const focusNavigation = {
-      ...navigation,
-      addListener: (event, callback) => {
-        onFocus = callback;
-        return () => {};
-      },
-    };
+    const {addListener, focus: onFocus} = makeFocusEvents();
+    const focusNavigation = {...navigation, addListener};
     APIManager.fetchAlbum.mockImplementation(callback =>
       callback({items: albums, totalItems: albums.length, error: ''}),
     );

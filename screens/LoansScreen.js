@@ -26,7 +26,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Linking,
   Pressable,
@@ -49,6 +49,8 @@ import {openAlbum} from '../components/AlbumInfo';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
 import {SectionHeader, SectionHeaderButton} from '../components/SectionHeader';
+import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
 import {CommonStyles} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
 
@@ -92,6 +94,17 @@ function LoansScreen({navigation}) {
   const sections = useMemo(
     () => groups.map(group => ({...group, data: group.albums})),
     [groups],
+  );
+  // Albums shown, in their order: the album sheet goes from one to the other
+  const getShownAlbums = useLatestCallback(() =>
+    sections.flatMap(group => group.data),
+  );
+  const sectionListRef = useRef();
+  const onScrollToIndexFailed = useReturnToAlbum(
+    navigation,
+    sectionListRef,
+    getShownAlbums,
+    {sections},
   );
   const summary = useMemo(
     () =>
@@ -193,14 +206,7 @@ function LoansScreen({navigation}) {
     const isReturned = returned.has(Helpers.getAlbumUID(item));
     return (
       <Pressable
-        onPress={() =>
-          openAlbum(
-            navigation,
-            item,
-            false,
-            sections.flatMap(group => group.data),
-          )
-        }
+        onPress={() => openAlbum(navigation, item, false, getShownAlbums)}
         android_ripple={{color: theme.pressed}}
         style={[styles.row, {borderBottomColor: theme.separator}]}>
         <View style={[styles.album, isReturned && styles.returned]}>
@@ -266,7 +272,9 @@ function LoansScreen({navigation}) {
         </View>
       ) : (
         <SectionList
+          ref={sectionListRef}
           sections={sections}
+          onScrollToIndexFailed={onScrollToIndexFailed}
           keyExtractor={item => String(Helpers.getAlbumUID(item))}
           renderSectionHeader={renderSectionHeader}
           renderItem={renderItem}

@@ -12,9 +12,14 @@ import renderer, {act} from 'react-test-renderer';
 
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
-import {getBrowsedAlbums, openAlbum} from '../components/AlbumInfo';
+import {
+  getBrowsedAlbums,
+  openAlbum,
+  takeLastAlbum,
+} from '../components/AlbumInfo';
 import AlbumScreen, {BROWSE_FETCH_DELAY} from '../screens/AlbumScreen';
 import {rebuildSheet} from '../styles/CommonStyles';
+import {getMenuTheme} from '../styles/MenuTheme';
 
 jest.mock('../components/AlbumMarkers', () => ({AlbumMarkers: 'AlbumMarkers'}));
 jest.mock('../components/AchatSponsorIcon', () => ({
@@ -52,6 +57,7 @@ const albums = [1, 2, 3].map(id => ({
 
 let tree;
 let navigation;
+let getSiblings;
 // Keeps the params of the screen, as the navigation does
 function Screen({params: initialParams}) {
   const [params, setParams] = useState(initialParams);
@@ -61,7 +67,8 @@ function Screen({params: initialParams}) {
 
 const open = (item, siblings, fromSerie = true) =>
   act(async () => {
-    openAlbum(navigation, item, fromSerie, siblings);
+    getSiblings = () => siblings;
+    openAlbum(navigation, item, fromSerie, getSiblings);
     tree = renderer.create(
       <Screen params={navigation.push.mock.calls[0][1]} />,
     );
@@ -280,7 +287,7 @@ it('only gives plain values to the navigation, whatever the list', () => {
     ...albums[0],
     ID_TOME: i + 1,
   }));
-  openAlbum(navigation, list[4000], false, list);
+  openAlbum(navigation, list[4000], false, () => list);
   const [, params] = navigation.push.mock.calls[0];
   expect(params).toEqual({
     item: list[4000],
@@ -293,7 +300,7 @@ it('only gives plain values to the navigation, whatever the list', () => {
 
 it('forgets the oldest lists', () => {
   for (let i = 0; i < 21; i++) {
-    openAlbum(navigation, albums[0], false, albums);
+    openAlbum(navigation, albums[0], false, () => albums);
   }
   const ids = navigation.push.mock.calls.map(call => call[1].listId);
   expect(getBrowsedAlbums(ids[0])).toEqual([]);
@@ -354,3 +361,40 @@ it.each([
     tree.root.findAllByProps({accessibilityLabel: 'Album suivant'}),
   ).toHaveLength(0);
 });
+
+it('tells the list the last album reached, once', async () => {
+  await open(albums[0], albums);
+  expect(takeLastAlbum(getSiblings)).toBeNull();
+  await swipe(-400);
+  await swipe(-400);
+  expect(takeLastAlbum(getSiblings)).toEqual(albums[2]);
+  expect(takeLastAlbum(getSiblings)).toBeNull();
+});
+
+it('lets the list where it is when the user comes back to the album opened', async () => {
+  await open(albums[0], albums);
+  await swipe(-400);
+  await swipe(400);
+  expect(takeLastAlbum(getSiblings)).toBeNull();
+});
+
+it.each([true, false])(
+  'writes the titles of the similar albums in the colour of the theme (dark: %s)',
+  async dark => {
+    global.isDarkMode = dark;
+    APIManager.fetchSimilAlbums.mockImplementation((id, callback) =>
+      callback({
+        items: [{ID_TOME: 9, ID_EDITION: 90, TITRE_TOME: 'Voisin'}],
+        error: '',
+      }),
+    );
+    await open(albums[0], albums);
+    await wait();
+    const title = sheet()
+      .findAllByType(Text)
+      .find(text => text.props.children === 'Voisin');
+    expect(title.props.style.color).toBe(getMenuTheme().text);
+    APIManager.fetchSimilAlbums.mockReset();
+    delete global.isDarkMode;
+  },
+);

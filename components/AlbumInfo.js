@@ -70,25 +70,48 @@ export function getAlbumNote(item) {
 const MaxBrowsedLists = 20;
 const browsedLists = new Map();
 let lastListId = 0;
+// Dernier album atteint depuis la fiche, pour chaque liste affichée : elle s'y
+// place au retour (voir useReturnToAlbum)
+const lastAlbums = new WeakMap();
 
 export function getBrowsedAlbums(listId) {
-  return browsedLists.get(listId) ?? [];
+  return browsedLists.get(listId)?.albums ?? [];
+}
+
+// Album atteint en passant d'une fiche à l'autre, null pour celui de départ
+export function setLastAlbum(listId, album) {
+  const list = browsedLists.get(listId);
+  if (list) {
+    lastAlbums.set(list.getSiblings, album && Helpers.toDict(album));
+  }
+}
+
+// Donne une seule fois le dernier album atteint depuis cette liste
+export function takeLastAlbum(getSiblings) {
+  const album = lastAlbums.get(getSiblings);
+  lastAlbums.delete(getSiblings);
+  return album ?? null;
 }
 
 // Position de l'album dans la liste : la même édition, sinon le même album (une
 // série montre une seule édition de chacun, et la fiche celle possédée)
-function findAlbum(albums, item) {
+export function findAlbum(albums, item) {
   const uid = Helpers.getAlbumUID(item);
-  const index = albums.findIndex(album => Helpers.getAlbumUID(album) === uid);
+  const index = albums.findIndex(
+    album => Helpers.isValid(album) && Helpers.getAlbumUID(album) === uid,
+  );
   return index >= 0
     ? index
-    : albums.findIndex(album => album.ID_TOME == item.ID_TOME);
+    : albums.findIndex(
+        album => Helpers.isValid(album) && album.ID_TOME == item.ID_TOME,
+      );
 }
 
-// Ouvre la fiche de l'album. 'siblings' : albums de la liste affichée, dans leur
-// ordre, entre lesquels passer d'une fiche à l'autre.
-export function openAlbum(navigation, item, dontShowSerieScreen, siblings) {
+// Ouvre la fiche de l'album. 'getSiblings' : fonction donnant les albums de la
+// liste affichée, dans leur ordre, entre lesquels passer d'une fiche à l'autre.
+export function openAlbum(navigation, item, dontShowSerieScreen, getSiblings) {
   const params = {item: Helpers.toDict(item), dontShowSerieScreen};
+  const siblings = getSiblings?.();
   if (siblings?.length > 1) {
     // Un album peut être affiché plusieurs fois (ex : séries d'un auteur)
     const albums = [
@@ -100,7 +123,7 @@ export function openAlbum(navigation, item, dontShowSerieScreen, siblings) {
     ];
     const index = findAlbum(albums, item);
     if (index >= 0 && albums.length > 1) {
-      browsedLists.set(++lastListId, albums);
+      browsedLists.set(++lastListId, {albums, getSiblings});
       browsedLists.delete(lastListId - MaxBrowsedLists);
       params.listId = lastListId;
       params.listIndex = index;

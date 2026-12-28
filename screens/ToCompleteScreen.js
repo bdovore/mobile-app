@@ -47,6 +47,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
 import {AlbumItem} from '../components/AlbumItem';
 import {
   bdovored,
@@ -506,6 +507,7 @@ function ToCompleteScreen({route, navigation}) {
 
   // Albums shown, in their order: the album sheet goes from one to the other
   const getShownAlbums = useLatestCallback(() => listData);
+  useReturnToAlbum(navigation, flatList, getShownAlbums, {numColumns});
 
   const renderItem = useCallback(
     ({item, index}) => {

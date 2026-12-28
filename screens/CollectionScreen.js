@@ -42,6 +42,7 @@ import {ProgressBar} from '../components/ProgressBar';
 import {useAlbumPresentation} from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {
   albumGridDetailCount,
@@ -555,6 +556,7 @@ function CollectionScreen({route, navigation}) {
 
   // Albums shown, in their order: the album sheet goes from one to the other
   const getShownAlbums = useLatestCallback(() => listData);
+  useReturnToAlbum(navigation, flatList, getShownAlbums, {numColumns});
 
   const renderItem = useCallback(
     ({item, index}) => {

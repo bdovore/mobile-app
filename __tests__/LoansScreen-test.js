@@ -28,7 +28,8 @@
 
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Linking, Share, Text} from 'react-native';
+import {Linking, SectionList, Share, Text} from 'react-native';
+import {makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('../api/CollectionManager', () => ({
   getLentAlbums: jest.fn(() => []),
@@ -47,7 +48,8 @@ jest.mock('../components/CoverImage', () => ({CoverImage: 'CoverImage'}));
 
 const CollectionManager = require('../api/CollectionManager');
 const Helpers = require('../api/Helpers');
-const {getBrowsedAlbums} = require('../components/AlbumInfo');
+const {getBrowsedAlbums, setLastAlbum} = require('../components/AlbumInfo');
+const {ReturnDelay} = require('../hooks/useReturnToAlbum');
 const LoansScreen = require('../screens/LoansScreen').default;
 
 const album = (id, serie, tome, borrower, email = '') => ({
@@ -63,16 +65,15 @@ const album = (id, serie, tome, borrower, email = '') => ({
 
 let screen;
 let navigation;
-let focus;
+let events;
+const focus = () => events.focus();
 
 const render = albums => {
   CollectionManager.getLentAlbums.mockReturnValue(albums);
+  events = makeFocusEvents();
   navigation = {
     push: jest.fn(),
-    addListener: jest.fn((event, listener) => {
-      focus = listener;
-      return () => {};
-    }),
+    addListener: events.addListener,
   };
   act(() => {
     screen = renderer.create(<LoansScreen navigation={navigation} />);
@@ -158,6 +159,32 @@ it('opens an album', () => {
   const albums = getBrowsedAlbums(listId);
   expect(albums).toHaveLength(loans().length);
   expect(albums[listIndex].ID_TOME).toBe(4);
+});
+
+it('shows the last album reached from the album sheets', async () => {
+  render(loans());
+  const [row] = screen.root.findAll(
+    node => node.props.onPress && node.props.android_ripple,
+  );
+  const scroll = jest
+    .spyOn(SectionList.prototype, 'scrollToLocation')
+    .mockImplementation(() => {});
+  act(() => row.props.onPress());
+  const [, {listId}] = navigation.push.mock.calls[0];
+  const albums = getBrowsedAlbums(listId);
+  const sections = screen.root.findByType(SectionList).props.sections;
+  setLastAlbum(listId, albums.at(-1));
+  await act(async () => {
+    focus();
+    await new Promise(resolve => setTimeout(resolve, ReturnDelay + 20));
+  });
+  expect(scroll).toHaveBeenCalledWith({
+    sectionIndex: sections.length - 1,
+    itemIndex: sections.at(-1).data.length - 1,
+    viewPosition: 0.5,
+    animated: false,
+  });
+  scroll.mockRestore();
 });
 
 it('marks an album as returned, and cancels it', () => {

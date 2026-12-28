@@ -3,6 +3,7 @@ import renderer, {act} from 'react-test-renderer';
 import {Text} from 'react-native';
 import CollectionScreen from '../screens/CollectionScreen';
 import CollectionManager from '../api/CollectionManager';
+import {makeFocusEvents} from '../test-utils/FakeNavigation';
 
 jest.mock('../api/CollectionManager', () => ({
   CollectionGenres: {0: ['Tout', '', ' albums', ' séries']},
@@ -38,7 +39,8 @@ jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 it('arrête le chargement et montre le refus de session même avec une collection vide', async () => {
-  let focus;
+  const events = makeFocusEvents();
+  const {focus} = events;
   let completion;
   global.isConnected = true;
   global.autoSync = true;
@@ -51,10 +53,7 @@ it('arrête le chargement et montre le refus de session même avec une collectio
     },
   );
   const navigation = {
-    addListener: jest.fn((name, callback) => {
-      focus = callback;
-      return () => {};
-    }),
+    addListener: events.addListener,
     setOptions: jest.fn(),
   };
   let tree;

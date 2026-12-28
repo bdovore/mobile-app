@@ -105,7 +105,7 @@ export function AlbumGridItem({
     ) : null;
 
   const onPress = () =>
-    openAlbum(navigation, item, dontShowSerieScreen, getSiblings?.());
+    openAlbum(navigation, item, dontShowSerieScreen, getSiblings);
 
   const openSheet = () => {
     setSheetMounted(true);

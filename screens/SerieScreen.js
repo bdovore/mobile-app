@@ -51,6 +51,7 @@ import {
 } from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useReturnToAlbum} from '../hooks/useReturnToAlbum';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {OfflineBanner} from '../components/OfflineBanner';
 import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
@@ -422,6 +423,12 @@ function SerieScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
+  const onScrollToIndexFailed = useReturnToAlbum(
+    navigation,
+    sectionListRef,
+    getShownAlbums,
+    {sections},
+  );
 
   const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(
     serie.ID_SERIE,
@@ -686,6 +693,7 @@ function SerieScreen({route, navigation}) {
           windowSize={10}
           {...getListTuning(albumGridDetailCount(false))}
           sections={sections}
+          onScrollToIndexFailed={onScrollToIndexFailed}
           {...coverPrefetch}
           keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
           renderItem={gridMode ? renderGridAlbum : renderAlbum}

@@ -61,7 +61,7 @@ export function AlbumItem({
   refreshCallback,
 }) {
   const onPressAlbum = () =>
-    openAlbum(navigation, item, dontShowSerieScreen, getSiblings?.());
+    openAlbum(navigation, item, dontShowSerieScreen, getSiblings);
 
   const theme = getMenuTheme();
   const {note, isUserNote} = getAlbumNote(item);
