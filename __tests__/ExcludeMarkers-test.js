@@ -9,6 +9,8 @@ import {GridMarkerButton} from '../components/GridMarkers';
 import {MarkerButton} from '../components/MarkerButton';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
+import Toast from 'react-native-toast-message';
+import {AppToast, UndoDelay, useUndone} from '../components/UndoToast';
 import CollectionManager from '../api/CollectionManager';
 
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
@@ -26,6 +28,8 @@ jest.mock('../styles/CommonStyles', () => ({
 jest.mock('../api/APIManager', () => ({
   excludeAlbum: jest.fn(),
   excludeSerie: jest.fn(),
+  includeAlbum: jest.fn(),
+  includeSerie: jest.fn(),
 }));
 jest.mock('../api/Helpers', () => ({
   toDict: item => item,
@@ -33,6 +37,7 @@ jest.mock('../api/Helpers', () => ({
   checkConnectionToEdit: () => true,
   getNowDateString: () => '2026-01-01',
   convertDate: d => d,
+  isValid: () => true,
   showToast: jest.fn(),
 }));
 jest.mock('../api/CollectionManager', () => ({
@@ -126,4 +131,171 @@ it('stops the serie "Ignorer" button and keeps the serie unchanged when the serv
     expect.any(String),
     'Erreur réseau',
   );
+});
+
+describe('undo of "Ignorer"', () => {
+  const succeeds = (item, callback) => callback({error: ''});
+  const excluded = new Set();
+  const album = {ID_TOME: 7, ID_EDITION: 1, TITRE_TOME: 'La Marque'};
+  let refresh;
+  let undone;
+
+  // A list told of what is undone, and the messages of the app
+  const Screen = ({children}) => {
+    useUndone(undone);
+    return (
+      <>
+        {children}
+        <AppToast />
+      </>
+    );
+  };
+  const albumMarkers = () => (
+    <AlbumMarkers
+      item={album}
+      gridMode
+      showExclude
+      availableWidth={500}
+      refreshCallback={refresh}
+    />
+  );
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    excluded.clear();
+    refresh = jest.fn();
+    undone = jest.fn();
+    for (const name of [
+      'excludeAlbum',
+      'includeAlbum',
+      'excludeSerie',
+      'includeSerie',
+    ]) {
+      APIManager[name].mockImplementation(succeeds);
+    }
+    CollectionManager.isAlbumExcluded.mockImplementation(a =>
+      excluded.has(a.ID_TOME),
+    );
+    CollectionManager.setAlbumExcludedFlag.mockImplementation((a, value) =>
+      value ? excluded.add(a.ID_TOME) : excluded.delete(a.ID_TOME),
+    );
+  });
+  afterEach(() => {
+    act(() => {
+      Toast.hide();
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+    CollectionManager.isAlbumExcluded.mockImplementation(() => false);
+    CollectionManager.setAlbumExcludedFlag.mockImplementation(() => {});
+  });
+
+  const marker = tree =>
+    tree.root
+      .findAllByType(GridMarkerButton)
+      .find(b => b.props.label === 'Ignorer');
+  const pressMarker = tree =>
+    act(async () => {
+      await marker(tree).props.onPress();
+    });
+  const undoButton = tree =>
+    tree.root
+      .findAll(
+        node =>
+          node.props.accessibilityLabel === 'Annuler' && node.props.onPress,
+      )
+      .at(0);
+  const pressUndo = button => act(() => button.props.onPress());
+  const texts = tree =>
+    tree.root
+      .findAllByType('Text')
+      .map(text => text.props.children)
+      .flat();
+
+  it('includes the album again', async () => {
+    const tree = render(<Screen>{albumMarkers()}</Screen>);
+    await pressMarker(tree);
+    expect(excluded.has(7)).toBe(true);
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(['Album ignoré', 'La Marque', 'Annuler']),
+    );
+    expect(undone).not.toHaveBeenCalled();
+
+    pressUndo(undoButton(tree));
+    expect(APIManager.includeAlbum).toHaveBeenCalledTimes(1);
+    expect(APIManager.includeAlbum.mock.calls[0][0]).toBe(album);
+    expect(excluded.has(7)).toBe(false);
+    expect(marker(tree).props.checked).toBe(false);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(undone).toHaveBeenCalledTimes(1);
+  });
+
+  it('still includes the album once its row is gone', async () => {
+    const tree = render(<Screen>{albumMarkers()}</Screen>);
+    await pressMarker(tree);
+    act(() => tree.update(<Screen />));
+    pressUndo(undoButton(tree));
+    expect(excluded.has(7)).toBe(false);
+    expect(undone).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing if the marker was changed meanwhile', async () => {
+    const tree = render(<Screen>{albumMarkers()}</Screen>);
+    await pressMarker(tree);
+    const button = undoButton(tree);
+    await pressMarker(tree); // not ignored any more
+    expect(APIManager.includeAlbum).toHaveBeenCalledTimes(1);
+    pressUndo(button);
+    expect(APIManager.includeAlbum).toHaveBeenCalledTimes(1);
+    expect(undone).not.toHaveBeenCalled();
+  });
+
+  it('keeps the album ignored when the server refuses to undo', async () => {
+    const tree = render(<Screen>{albumMarkers()}</Screen>);
+    await pressMarker(tree);
+    serverFails(APIManager.includeAlbum);
+    pressUndo(undoButton(tree));
+    expect(excluded.has(7)).toBe(true);
+    expect(undone).not.toHaveBeenCalled();
+    expect(Helpers.showToast).toHaveBeenCalledWith(
+      true,
+      expect.any(String),
+      'Erreur réseau',
+    );
+  });
+
+  it('is not proposed when the server refuses to ignore the album', async () => {
+    serverFails(APIManager.excludeAlbum);
+    const show = jest.spyOn(Toast, 'show');
+    const tree = render(<Screen>{albumMarkers()}</Screen>);
+    await pressMarker(tree);
+    expect(show).not.toHaveBeenCalled();
+    show.mockRestore();
+  });
+
+  it('includes the serie again, and leaves a few seconds to do it', async () => {
+    const show = jest.spyOn(Toast, 'show');
+    const serie = {ID_SERIE: 3, NOM_SERIE: 'Sambre', IS_EXCLU: 0};
+    const tree = render(
+      <Screen>
+        <SerieMarkers
+          item={serie}
+          gridMode
+          showExclude
+          refreshCallback={refresh}
+        />
+      </Screen>,
+    );
+    await pressMarker(tree);
+    expect(serie.IS_EXCLU).toBe(1);
+    expect(show.mock.calls[0][0]).toMatchObject({
+      text1: 'Série ignorée',
+      text2: 'Sambre',
+      visibilityTime: UndoDelay,
+    });
+    pressUndo(undoButton(tree));
+    expect(serie.IS_EXCLU).toBe(0);
+    expect(undone).toHaveBeenCalledTimes(1);
+    show.mockRestore();
+  });
 });

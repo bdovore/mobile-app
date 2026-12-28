@@ -28,7 +28,7 @@
 
 import React from 'react';
 import {Image, Linking, Platform, StyleSheet, Text, View} from 'react-native';
-import Toast from 'react-native-toast-message';
+import {AppToast} from '../components/UndoToast';
 
 import {Icon} from '../components/Icon';
 import {MenuCard, MenuRow, MenuSheet} from '../components/MenuSheet';
@@ -102,7 +102,7 @@ function AboutPanel({isVisible, visibleSetter}) {
         />
       </MenuCard>
 
-      <Toast />
+      <AppToast />
     </MenuSheet>
   );
 }

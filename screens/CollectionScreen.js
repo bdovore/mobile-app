@@ -78,6 +78,7 @@ import {SegmentedControl} from '../components/SegmentedControl';
 import {OfflineBanner} from '../components/OfflineBanner';
 import {Icon} from '../components/Icon';
 import {SerieItem} from '../components/SerieItem';
+import {useUndone} from '../components/UndoToast';
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
 import * as Helpers from '../api/Helpers';
@@ -276,6 +277,8 @@ function CollectionScreen({route, navigation}) {
     });
     return willFocusSubscription;
   }, [navigation, refreshLatest, applyFiltersLatest, toggle]);
+
+  useUndone(toggle);
 
   useEffect(() => {
     navigation.setOptions({

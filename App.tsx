@@ -31,7 +31,7 @@ import 'react-native-gesture-handler';
 import React from 'react';
 import {useColorScheme} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
-import Toast from 'react-native-toast-message';
+import {AppToast} from './components/UndoToast';
 import {KeyboardProvider} from 'react-native-keyboard-controller';
 
 import {DefaultTheme, DarkTheme} from '@react-navigation/native';
@@ -59,7 +59,7 @@ const App = () => {
           navigationBarColor={theme.colors.card}>
           <NavigationContainer theme={theme}>
             <MainTab />
-            <Toast />
+            <AppToast />
           </NavigationContainer>
         </BetweenSystemBars>
       </KeyboardProvider>

@@ -59,7 +59,7 @@ import {
   subscribeToPendingScans,
 } from '../api/PendingScans';
 import {useConnectivity} from '../hooks/useConnectivity';
-import Toast from 'react-native-toast-message';
+import {AppToast} from '../components/UndoToast';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
 const options = {
@@ -988,7 +988,7 @@ function BarcodeScanner({route, navigation}) {
         </View>
       )}
 
-      <Toast />
+      <AppToast />
     </View>
   );
 }

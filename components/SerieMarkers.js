@@ -31,6 +31,7 @@ import {Alert, View} from 'react-native';
 
 import {GridColors, GridMarkerButton, GridMarkerPill} from './GridMarkers';
 import {MarkerButton} from './MarkerButton';
+import {hideUndoToast, notifyUndone, showUndoToast} from './UndoToast';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -137,12 +138,11 @@ export function SerieMarkers({
     );
   };
 
-  const onExcludeIt = async () => {
+  const setExcluded = (exclude, onDone) => {
     if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
-    const exclude = !(serie.IS_EXCLU == 1);
     setProcessingBit('excluding', true);
     const callback = result => {
       // The button stops spinning whatever the result, and the serie is only
@@ -161,12 +161,34 @@ export function SerieMarkers({
       });
       CollectionManager.setSerieExcludeFlag(serie, exclude);
       refreshCallback();
+      onDone();
     };
     if (exclude) {
       APIManager.excludeSerie(serie, callback);
     } else {
       APIManager.includeSerie(serie, callback);
     }
+  };
+
+  const onExcludeIt = async () => {
+    if (serie.IS_EXCLU == 1) {
+      setExcluded(false, hideUndoToast);
+      return;
+    }
+    setExcluded(true, () =>
+      showUndoToast({
+        icon: 'cancel',
+        title: 'Série ignorée',
+        subtitle: serie.NOM_SERIE,
+        onUndo: () => {
+          // Unless its marker was changed meanwhile, or the serie was removed
+          // from the local database
+          if (Helpers.isValid(serie) && serie.IS_EXCLU == 1) {
+            setExcluded(false, notifyUndone);
+          }
+        },
+      }),
+    );
   };
 
   const nbOfUserAlbums = CollectionManager.getNbOfUserAlbumsInSerie(

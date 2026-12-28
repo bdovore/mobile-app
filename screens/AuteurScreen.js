@@ -60,6 +60,7 @@ import {ExpandableText} from '../components/ExpandableText';
 import {Icon} from '../components/Icon';
 import {getMenuTheme} from '../styles/MenuTheme';
 import {LoadingIndicator} from '../components/LoadingIndicator';
+import {useUndone} from '../components/UndoToast';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -136,6 +137,8 @@ function AuteurScreen({route, navigation}) {
     const willFocusSubscription = navigation.addListener('focus', toggle);
     return willFocusSubscription;
   }, [navigation, refreshLatest, toggle]);
+
+  useUndone(toggle);
 
   useEffect(() => {
     const timer = setTimeout(scrollToTopLatest, 0);
