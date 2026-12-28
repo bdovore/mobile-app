@@ -272,9 +272,52 @@ export function AlbumMarkers({
     }
   };
 
+  // The list of the missing albums may have been received without this one: it is
+  // fetched again the next time it is shown
+  const onIncluded = () => {
+    global.collectionManquantsUpdated = false;
+    hideUndoToast();
+  };
+
+  // The server cannot bring back a single album of an ignored serie
+  const includeSerie = () => {
+    if (!Helpers.checkConnectionToEdit()) {
+      return;
+    }
+    setProcessingBit('excluded', true);
+    const serie = {ID_SERIE: album.ID_SERIE};
+    APIManager.includeSerie(serie, result => {
+      setProcessingBit('excluded', false);
+      if (result.error) {
+        Helpers.showToast(
+          true,
+          'Impossible de modifier la série.',
+          result.error,
+        );
+        return;
+      }
+      CollectionManager.setSerieExcludeFlag(serie, false);
+      refreshCallback();
+      onIncluded();
+      notifyUndone();
+    });
+  };
+
   const onExcludeIt = async () => {
+    if (CollectionManager.isExcludedBySerie(album)) {
+      Alert.alert(
+        album.NOM_SERIE ?? album.TITRE_TOME,
+        'Toute la série est ignorée. Ne plus ignorer la série ?',
+        [
+          {text: 'Ne plus ignorer', onPress: includeSerie},
+          {text: 'Annuler', onPress: () => {}, style: 'cancel'},
+        ],
+        {cancelable: true},
+      );
+      return;
+    }
     if (CollectionManager.isAlbumExcluded(album)) {
-      setExcluded(false, hideUndoToast);
+      setExcluded(false, onIncluded);
       return;
     }
     setExcluded(true, () =>

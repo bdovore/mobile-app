@@ -102,6 +102,10 @@ jest.mock('../api/CollectionManager', () => ({
   numberOfSeries: () => 2,
   isCollectionEmpty: () => false,
   isAlbumExcluded: () => false,
+  isSerieExcluded: jest.fn(serie => serie.IS_EXCLU == 1),
+  setSerieExcludeFlag: jest.fn((serie, value) => {
+    serie.IS_EXCLU = value ? 1 : 0;
+  }),
   isSerieComplete: item => item === 1,
   getWishes: jest.fn(() => []),
   numberOfWishAlbums: () => 2,
@@ -560,6 +564,61 @@ it('shows the album again in ToComplete once "Ignorer" is undone elsewhere', () 
     expect(shown().sort()).toEqual([1, 2]);
   } finally {
     CollectionManager.isAlbumExcluded = () => false;
+    act(() => toComplete.unmount());
+  }
+});
+
+it('shows in ToComplete the series that are not ignored any more on the website', () => {
+  global.isConnected = true;
+  let toComplete;
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: () => () => {}, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const list = () => toComplete.root.findByType(FlatList);
+  try {
+    act(() => list().props.refreshControl.props.onRefresh());
+    const onSeries = APIManager.fetchSeriesManquants.mock.calls.slice(-1)[0][1];
+    // The flag of the local collection is out of date
+    const items = [{ID_SERIE: 1, IS_EXCLU: 1}, {ID_SERIE: 2}];
+    act(() => {
+      onSeries({items, error: '', done: true});
+    });
+    expect(list().props.data.map(serie => serie.ID_SERIE)).toEqual([1, 2]);
+    expect(CollectionManager.setSerieExcludeFlag.mock.calls).toEqual([
+      [items[0], false],
+    ]);
+    // Ignored from its row: hidden when the list is refreshed
+    items[1].IS_EXCLU = 1;
+    act(() => notifyUndone());
+    expect(list().props.data.map(serie => serie.ID_SERIE)).toEqual([1]);
+
+    // Its albums are hidden too, even the wished ones
+    act(() => {
+      APIManager.fetchAlbumsManquants.mock.calls.slice(-1)[0][1]({
+        items: [
+          {ID_TOME: 1, ID_EDITION: 1, ID_SERIE: 1},
+          {ID_TOME: 2, ID_EDITION: 1, ID_SERIE: 2},
+        ],
+        error: '',
+        done: true,
+      });
+    });
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
+    expect(list().props.data).toHaveLength(2);
+    CollectionManager.isSerieExcluded.mockImplementation(
+      serie => serie.ID_SERIE === 2,
+    );
+    act(() => notifyUndone());
+    expect(list().props.data.map(item => item.ID_TOME)).toEqual([1]);
+  } finally {
+    CollectionManager.isSerieExcluded.mockImplementation(
+      serie => serie.IS_EXCLU == 1,
+    );
     act(() => toComplete.unmount());
   }
 });

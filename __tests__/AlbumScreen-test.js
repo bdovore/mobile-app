@@ -37,7 +37,7 @@ jest.mock('../panels/UserCommentPanel', () => 'UserCommentPanel');
 jest.mock('../api/APIManager', () => ({
   fetchSimilAlbums: jest.fn(),
   fetchAlbumComments: jest.fn(),
-  fetchIsAlbumExcluded: jest.fn(),
+  fetchExcludeStatusOfSerieAlbums: jest.fn(),
   getAlbumCoverURL: () => 'cover',
   fetchSerie: jest.fn(),
 }));
@@ -52,7 +52,8 @@ jest.mock('../api/CollectionManager', () => ({
   setAlbumPrice: jest.fn(),
   setAlbumComment: jest.fn(),
   setAlbumPurchaseDate: jest.fn(),
-  setAlbumExcludedFlag: jest.fn(),
+  applySerieExclusions: jest.fn(),
+  isAlbumExcluded: jest.fn(() => false),
   getSerieInCollection: jest.fn(),
   getUserRating: jest.fn(() => 0),
 }));
@@ -538,15 +539,17 @@ it('shows the readers reviews with the same icon as in the menu', () => {
 });
 
 it('shows that the album is excluded once the server tells it', () => {
-  const {fetchIsAlbumExcluded} = require('../api/APIManager');
-  const [, onFetched] = fetchIsAlbumExcluded.mock.calls[0];
+  const {fetchExcludeStatusOfSerieAlbums} = require('../api/APIManager');
+  const [, onFetched] = fetchExcludeStatusOfSerieAlbums.mock.calls[0];
   // The marker reads the flag while it is rendered: a new element is needed
   const marker = () => tree.root.findByType('AlbumMarkers').props;
   const before = marker();
-  act(() => onFetched({error: '', items: '1'}));
-  expect(CollectionManager.setAlbumExcludedFlag).toHaveBeenCalledWith(
-    album,
-    true,
+  CollectionManager.isAlbumExcluded.mockReturnValueOnce(true);
+  act(() => onFetched({error: '', items: ['0']}));
+  expect(CollectionManager.applySerieExclusions).toHaveBeenCalledWith(
+    {ID_SERIE: album.ID_SERIE},
+    [album],
+    ['0'],
   );
   expect(marker()).not.toBe(before);
 });

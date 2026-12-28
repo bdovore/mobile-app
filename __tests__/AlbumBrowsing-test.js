@@ -34,7 +34,7 @@ jest.mock('../panels/UserCommentPanel', () => 'UserCommentPanel');
 jest.mock('../api/APIManager', () => ({
   fetchSimilAlbums: jest.fn(),
   fetchAlbumComments: jest.fn(),
-  fetchIsAlbumExcluded: jest.fn(),
+  fetchExcludeStatusOfSerieAlbums: jest.fn(),
   getAlbumCoverURL: () => 'cover',
 }));
 jest.mock('../api/CollectionManager', () => ({
@@ -320,7 +320,7 @@ it('asks nothing to the server for the albums only passed by', async () => {
   await wait();
   expect(shown()).toEqual(['Album 3']);
   expect(APIManager.fetchSimilAlbums.mock.calls.map(c => c[0])).toEqual([1, 3]);
-  expect(APIManager.fetchIsAlbumExcluded).toHaveBeenCalledTimes(2);
+  expect(APIManager.fetchExcludeStatusOfSerieAlbums).toHaveBeenCalledTimes(2);
 });
 
 it('saves the memo being typed before changing the album', async () => {

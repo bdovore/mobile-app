@@ -1077,6 +1077,71 @@ describe('changes made by the app during a synchronization', () => {
   });
 });
 
+describe('ignored series', () => {
+  const owned = album(1, 10, 100);
+  const wished = album(2, 20, 100);
+  const missing = album(3, 30, 100);
+  const other = album(4, 40, 200);
+  const all = [owned, wished, missing];
+  const ignored = () =>
+    [...all, other]
+      .filter(a => CollectionManager.isAlbumExcluded(a))
+      .map(a => a.ID_TOME);
+
+  beforeEach(() => {
+    global.excludeAlbums = {};
+    addLocal('Series', [serie(100), serie(200)]);
+    addLocal('Albums', [owned]);
+    addLocal('Wishes', [wished]);
+  });
+
+  it('marks the missing albums of a serie ignored as a whole', () => {
+    const shown = serie(100);
+    // The server gives 0 for the whole serie, and does not list its albums
+    CollectionManager.applySerieExclusions(shown, all, ['0']);
+    expect(CollectionManager.isSerieExcluded(serie(100))).toBe(true);
+    expect(global.db.objectForPrimaryKey('Series', 100).IS_EXCLU).toBe(1);
+    expect(ignored()).toEqual([3]);
+    expect(CollectionManager.isExcludedBySerie(missing)).toBe(true);
+
+    // Not ignored any more, on the website
+    CollectionManager.applySerieExclusions(shown, all, []);
+    expect(CollectionManager.isSerieExcluded(serie(100))).toBe(false);
+    expect(ignored()).toEqual([]);
+  });
+
+  it('only marks the albums ignored one by one', () => {
+    CollectionManager.applySerieExclusions(serie(100), all, ['3']);
+    expect(CollectionManager.isSerieExcluded(serie(100))).toBe(false);
+    expect(ignored()).toEqual([3]);
+    expect(CollectionManager.isExcludedBySerie(missing)).toBe(false);
+  });
+
+  it('forgets the albums ignored one by one with the serie, as the server', () => {
+    CollectionManager.setAlbumExcludedFlag(missing, true);
+    CollectionManager.setAlbumExcludedFlag(other, true);
+    CollectionManager.setSerieExcludeFlag(serie(100), true);
+    expect(ignored()).toEqual([3, 4]);
+    CollectionManager.setSerieExcludeFlag(serie(100), false);
+    expect(ignored()).toEqual([4]);
+  });
+
+  it('knows an ignored serie that is not in the collection', () => {
+    const unknown = album(5, 50, 300);
+    CollectionManager.applySerieExclusions(serie(300), [unknown], ['0']);
+    expect(CollectionManager.isAlbumExcluded(unknown)).toBe(true);
+    CollectionManager.setSerieExcludeFlag({ID_SERIE: 300}, false);
+    // Even for an object that kept the old flag
+    expect(CollectionManager.isSerieExcluded(serie(300, {IS_EXCLU: 1}))).toBe(
+      false,
+    );
+    expect(CollectionManager.isAlbumExcluded(unknown)).toBe(false);
+    CollectionManager.setSerieExcludeFlag({ID_SERIE: 300}, true);
+    CollectionManager.clearDatabase(); // other account
+    expect(CollectionManager.isAlbumExcluded(unknown)).toBe(false);
+  });
+});
+
 it('forgets the excluded albums of the previous account', () => {
   global.excludeAlbums = {[uid(album(3, 30))]: true};
   CollectionManager.clearDatabase();

@@ -156,9 +156,6 @@ export function SerieMarkers({
         );
         return;
       }
-      global.db.write(() => {
-        serie.IS_EXCLU = exclude ? 1 : 0;
-      });
       CollectionManager.setSerieExcludeFlag(serie, exclude);
       refreshCallback();
       onDone();
@@ -170,9 +167,16 @@ export function SerieMarkers({
     }
   };
 
+  // The list of the missing albums may have been received without this serie: it is
+  // fetched again the next time it is shown
+  const onIncluded = () => {
+    global.collectionManquantsUpdated = false;
+    hideUndoToast();
+  };
+
   const onExcludeIt = async () => {
-    if (serie.IS_EXCLU == 1) {
-      setExcluded(false, hideUndoToast);
+    if (CollectionManager.isSerieExcluded(serie)) {
+      setExcluded(false, onIncluded);
       return;
     }
     setExcluded(true, () =>
@@ -183,7 +187,10 @@ export function SerieMarkers({
         onUndo: () => {
           // Unless its marker was changed meanwhile, or the serie was removed
           // from the local database
-          if (Helpers.isValid(serie) && serie.IS_EXCLU == 1) {
+          if (
+            Helpers.isValid(serie) &&
+            CollectionManager.isSerieExcluded(serie)
+          ) {
             setExcluded(false, notifyUndone);
           }
         },
@@ -195,7 +202,7 @@ export function SerieMarkers({
     serie.ID_SERIE,
   );
   const isSerieComplete = CollectionManager.isSerieComplete(serie.ID_SERIE);
-  const isSerieExcluded = serie.IS_EXCLU == 1;
+  const isSerieExcluded = CollectionManager.isSerieExcluded(serie);
   const albumsToWish = CollectionManager.getSerieAlbumsToWish(serieAlbums);
 
   if (gridMode) {
