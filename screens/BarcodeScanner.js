@@ -127,6 +127,14 @@ function BarcodeScanner({route, navigation}) {
   const [lastEan, setLastEan] = useState('');
   const isFocused = useIsFocused();
   const isScanning = useRef(false);
+  // The scanner is shown, whatever the render calling it: false once left
+  const isShown = useRef(false);
+  useEffect(() => {
+    isShown.current = isFocused;
+    return () => {
+      isShown.current = false;
+    };
+  }, [isFocused]);
   // Recent codes read and not yet confirmed (see confirmRead)
   const recentReads = useRef([]);
   const [loading, setLoading] = useState(false);
@@ -488,6 +496,11 @@ function BarcodeScanner({route, navigation}) {
 
     APIManager.fetchAlbum(result => {
       setLoading(false);
+      if (!isShown.current) {
+        // The scanner was left meanwhile: the screen now shown must neither
+        // be closed nor covered by the album
+        return;
+      }
       if (result.error == '' && result.items.length > 0) {
         navigation.goBack();
         navigation.push('Album', {item: result.items[0]});
