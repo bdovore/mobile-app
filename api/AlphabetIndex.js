@@ -82,6 +82,59 @@ export function getYearLabel(date) {
   return match && match[1] !== '0000' ? match[1] : '';
 }
 
+// Label of a date in the index of the lists covering a few months: 'MM/YY'
+// ('' if the month is unknown)
+export function getMonthLabel(date) {
+  const year = getYearLabel(date);
+  const month = year ? date.substring(5, 7) : '';
+  return month >= '01' && month <= '12' ? month + '/' + year.substring(2) : '';
+}
+
+// Label of a date in the index of the lists covering a few days: 'DD/MM' (''
+// if the day is unknown)
+export function getDayLabel(date) {
+  const day = getMonthLabel(date) ? date.substring(8, 10) : '';
+  return day >= '01' && day <= '31' ? day + '/' + date.substring(5, 7) : '';
+}
+
+// Below this number of years (or months), a list is indexed by month (or day)
+const MinDateLabels = 3;
+
+// Position of the first item of each year of a list sorted by date, or of each
+// month, or day, when the list only covers a short period (e.g. the news).
+// 'dateOf' gives the date of an item.
+export function buildDateIndex(items, dateOf) {
+  const build = (labelOf, name) => ({
+    positions: buildListIndex(items, item => labelOf(dateOf(item))),
+    name,
+  });
+  const years = build(getYearLabel, 'Index des années');
+  if (years.positions.size >= MinDateLabels) {
+    return years;
+  }
+  const months = build(getMonthLabel, 'Index des mois');
+  if (months.positions.size >= MinDateLabels) {
+    return months;
+  }
+  const days = build(getDayLabel, 'Index des jours');
+  // The most precise one, unless the months or days are unknown
+  return [days, months, years].reduce((best, index) =>
+    index.positions.size > best.positions.size ? index : best,
+  );
+}
+
+// Position of the first item of each ten of a list sorted by rank ('10' for the
+// ten first ranks, then '20'...), from the last rank if reversed
+export function buildRankIndex(items, reversed = false) {
+  const count = items?.length ?? 0;
+  let position = 0;
+  return buildListIndex(items, () => {
+    const rank = reversed ? count - position : position + 1;
+    position++;
+    return String(Math.ceil(rank / 10) * 10);
+  });
+}
+
 // Label of a rating (out of 10, displayed out of 5) in the index of the lists
 // sorted by rating: its number of whole stars ('' if not rated)
 export function getRatingLabel(rating) {

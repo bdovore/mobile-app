@@ -28,9 +28,12 @@
 
 import {
   buildAlphabetIndex,
+  buildDateIndex,
   buildListIndex,
+  buildRankIndex,
   getIndexLetter,
   getLetterAt,
+  getMonthLabel,
   getRatingLabel,
   getYearLabel,
 } from '../api/AlphabetIndex';
@@ -132,4 +135,84 @@ describe('index of the lists sorted by date or rating', () => {
     expect(getLetterAt(positions, 3)).toBe('2024');
     expect(buildListIndex(null, getYearLabel).size).toBe(0);
   });
+});
+
+describe('index of the lists of a few months', () => {
+  it.each([
+    ['2026-10-01', '10/26'],
+    ['2027-01-15 08:00:00', '01/27'],
+    ['2026-00-00', ''], // unknown month
+    ['0000-00-00', ''],
+    [null, ''],
+  ])('the month of %p is %p', (date, label) => {
+    expect(getMonthLabel(date)).toBe(label);
+  });
+
+  const labels = index => [...index.positions.entries()];
+
+  it('indexes the months when there are only one or two years', () => {
+    const dates = ['2027-02-01', '2026-12-31', '2026-12-01', '2026-02-01'];
+    const index = buildDateIndex(dates, date => date);
+    // The same month of two years has two labels
+    expect(labels(index)).toEqual([
+      ['02/27', 0],
+      ['12/26', 1],
+      ['02/26', 3],
+    ]);
+    expect(index.name).toBe('Index des mois');
+  });
+
+  it('indexes the days when there are only one or two months', () => {
+    const dates = ['2027-02-01', '2027-01-20', '2027-01-20', '2027-01-06'];
+    const index = buildDateIndex(dates, date => date);
+    expect(labels(index)).toEqual([
+      ['01/02', 0],
+      ['20/01', 1],
+      ['06/01', 3],
+    ]);
+    expect(index.name).toBe('Index des jours');
+  });
+
+  it('keeps the months or the years when the days are unknown', () => {
+    const months = ['2027-02-00', '2027-01-00'];
+    expect(labels(buildDateIndex(months, date => date))).toEqual([
+      ['02/27', 0],
+      ['01/27', 1],
+    ]);
+    const years = ['2027-00-00', '2026-00-00'];
+    expect(labels(buildDateIndex(years, date => date))).toEqual([
+      ['2027', 0],
+      ['2026', 1],
+    ]);
+  });
+
+  it('indexes the years from three years', () => {
+    const dates = ['2026-12-01', '2025-12-31', '2025-02-01', '2019-02-01'];
+    const index = buildDateIndex(dates, date => date);
+    expect(labels(index)).toEqual([
+      ['2026', 0],
+      ['2025', 1],
+      ['2019', 3],
+    ]);
+    expect(index.name).toBe('Index des années');
+  });
+
+  it('has no label without any date', () => {
+    expect(buildDateIndex([null, ''], date => date).positions.size).toBe(0);
+  });
+});
+
+it('indexes the ranks by ten, in both directions', () => {
+  const items = new Array(25).fill({});
+  expect([...buildRankIndex(items).entries()]).toEqual([
+    ['10', 0],
+    ['20', 10],
+    ['30', 20],
+  ]);
+  expect([...buildRankIndex(items, true).entries()]).toEqual([
+    ['30', 0],
+    ['20', 5],
+    ['10', 15],
+  ]);
+  expect(buildRankIndex(null).size).toBe(0);
 });

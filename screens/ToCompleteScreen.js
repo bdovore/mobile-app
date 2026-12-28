@@ -47,6 +47,7 @@ import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useRetryLater} from '../hooks/useRetryLater';
 import {useLatestCallback} from '../hooks/useLatestCallback';
+import {useIndexWheel} from '../hooks/useIndexWheel';
 import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumItem} from '../components/AlbumItem';
 import {
@@ -58,11 +59,16 @@ import {
 
 import {SerieItem} from '../components/SerieItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
-import {SerieSortModes, SerieSortSheet} from '../components/SerieSortSheet';
+import {
+  getSerieIndex,
+  SerieSortModes,
+  SerieSortSheet,
+} from '../components/SerieSortSheet';
 import {useListSort} from '../hooks/useListSort';
 import {useSavedListState} from '../hooks/useSavedListState';
 import {OptionSheet} from '../components/MenuSheet';
 import {
+  getAlbumIndex,
   getAlbumSortInfo,
   showsAlbumSortValue,
   sortAlbums,
@@ -441,16 +447,6 @@ function ToCompleteScreen({route, navigation}) {
     Helpers.safeScrollToOffset(flatList, {offset, animated: false});
   };
 
-  const onScrollEvent = event => {
-    if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
-      const curPos = event.nativeEvent.contentOffset.y;
-      setScrollPos(pos => {
-        pos.splice(collectionType, 1, curPos);
-        return pos;
-      });
-    }
-  };
-
   // Series and albums kept by the chosen filters
   const shownSeries = useMemo(
     () =>
@@ -606,6 +602,40 @@ function ToCompleteScreen({route, navigation}) {
     [],
   );
 
+  // Index of the long lists, according to their sort
+  const buildIndex = useCallback(
+    items =>
+      collectionType === 0
+        ? getSerieIndex(items, serieSortMode, serieSortValues)
+        : getAlbumIndex(items, albumSort.sortMode, albumSort.reversed),
+    [
+      collectionType,
+      serieSortMode,
+      serieSortValues,
+      albumSort.sortMode,
+      albumSort.reversed,
+    ],
+  );
+  const {indexWheel, onScroll: onIndexScroll} = useIndexWheel({
+    listRef: flatList,
+    items: listData,
+    keywords,
+    buildIndex,
+    getItemLayout: gridMode ? gridItemLayout : getItemLayout,
+    numColumns,
+  });
+
+  const onScrollEvent = event => {
+    if (event && event.nativeEvent && event.nativeEvent.contentOffset) {
+      const curPos = event.nativeEvent.contentOffset.y;
+      onIndexScroll(event);
+      setScrollPos(pos => {
+        pos.splice(collectionType, 1, curPos);
+        return pos;
+      });
+    }
+  };
+
   return (
     <View style={CommonStyles.screenStyle} onLayout={onLayout}>
       <View style={CommonStyles.toolbarStyle}>
@@ -683,56 +713,61 @@ function ToCompleteScreen({route, navigation}) {
             <View style={{flex: 1}} />
           </View>
         ) : (
-          <FlatList
-            key={`${collectionType}-${listKey}`}
-            numColumns={numColumns}
-            ref={flatList}
-            initialNumToRender={6}
-            maxToRenderPerBatch={10}
-            windowSize={10}
-            {...getListTuning(gridDetails)}
-            data={listData}
-            {...coverPrefetch}
-            keyExtractor={keyExtractor}
-            renderItem={renderItem}
-            ItemSeparatorComponent={
-              gridMode ? undefined : Helpers.renderSeparator
-            }
-            getItemLayout={gridMode ? gridItemLayout : getItemLayout}
-            refreshControl={
-              <RefreshControl
-                colors={[
-                  bdovorlightred,
-                  global.isDarkMode ? bdovorlightred : bdovored,
-                ]}
-                tintColor={global.isDarkMode ? bdovorlightred : bdovored}
-                refreshing={loading}
-                onRefresh={fetchData}
-              />
-            }
-            onScroll={onScrollEvent}
-            ListHeaderComponent={
-              <View
-                style={[
-                  CommonStyles.listSearchHeaderStyle,
-                  {height: ListSearchHeaderHeight},
-                ]}>
-                <SearchField
-                  placeholder={
-                    collectionType === 0
-                      ? 'Rechercher dans les séries incomplètes...'
-                      : 'Rechercher dans les albums manquants...'
-                  }
-                  onChangeText={onSearchChanged}
-                  onClear={() => {
-                    onSearchChanged('');
-                    scrollToTop();
-                  }}
-                  value={keywords}
+          <View style={{flex: 1}}>
+            <FlatList
+              key={`${collectionType}-${listKey}`}
+              numColumns={numColumns}
+              ref={flatList}
+              initialNumToRender={6}
+              maxToRenderPerBatch={10}
+              windowSize={10}
+              {...getListTuning(gridDetails)}
+              data={listData}
+              {...coverPrefetch}
+              keyExtractor={keyExtractor}
+              renderItem={renderItem}
+              ItemSeparatorComponent={
+                gridMode ? undefined : Helpers.renderSeparator
+              }
+              getItemLayout={gridMode ? gridItemLayout : getItemLayout}
+              refreshControl={
+                <RefreshControl
+                  colors={[
+                    bdovorlightred,
+                    global.isDarkMode ? bdovorlightred : bdovored,
+                  ]}
+                  tintColor={global.isDarkMode ? bdovorlightred : bdovored}
+                  refreshing={loading}
+                  onRefresh={fetchData}
                 />
-              </View>
-            }
-          />
+              }
+              // The handle of the index shows the position in the list
+              showsVerticalScrollIndicator={!indexWheel}
+              onScroll={onScrollEvent}
+              ListHeaderComponent={
+                <View
+                  style={[
+                    CommonStyles.listSearchHeaderStyle,
+                    {height: ListSearchHeaderHeight},
+                  ]}>
+                  <SearchField
+                    placeholder={
+                      collectionType === 0
+                        ? 'Rechercher dans les séries incomplètes...'
+                        : 'Rechercher dans les albums manquants...'
+                    }
+                    onChangeText={onSearchChanged}
+                    onClear={() => {
+                      onSearchChanged('');
+                      scrollToTop();
+                    }}
+                    value={keywords}
+                  />
+                </View>
+              }
+            />
+            {indexWheel}
+          </View>
         )
       ) : (
         <OfflineMessage

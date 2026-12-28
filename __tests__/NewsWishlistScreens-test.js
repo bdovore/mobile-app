@@ -8,6 +8,7 @@ import {FlatList, RefreshControl, Share, Text} from 'react-native';
 import NewsScreen from '../screens/NewsScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {IconButton} from '../components/IconButton';
+import {SearchField} from '../components/SearchField';
 import {OptionSheet} from '../components/MenuSheet';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
 import {SegmentedControl} from '../components/SegmentedControl';
@@ -39,6 +40,11 @@ jest.mock('../components/AlbumGridItem', () => ({
   AlbumGridItem: 'AlbumGridItem',
 }));
 jest.mock('../components/Icon', () => ({Icon: 'Icon'}));
+jest.mock('../components/AlphabetIndexWheel', () => ({
+  AlphabetIndexWheel: 'AlphabetIndexWheel',
+}));
+// The wheel is told of the scrolls of the list through its ref
+const wheelScroll = jest.fn();
 jest.mock('../api/APIManager', () => ({
   onConnected: jest.fn((navigation, callback) => callback()),
   fetchUserNews: jest.fn(() => Promise.resolve()),
@@ -88,7 +94,10 @@ afterEach(() => {
 
 const render = element => {
   act(() => {
-    tree = renderer.create(element);
+    tree = renderer.create(element, {
+      createNodeMock: ({type}) =>
+        type === 'AlphabetIndexWheel' ? {onScroll: wheelScroll} : null,
+    });
   });
 };
 const displayed = () =>
@@ -523,6 +532,127 @@ describe('Wishlist', () => {
         '/guest/wishlist?user=',
       );
     });
+  });
+});
+
+describe('index wheel of the long lists', () => {
+  const indexWheel = () => tree.root.findAllByType('AlphabetIndexWheel')[0];
+  const list = () => tree.root.findByType(FlatList);
+  // 'count' albums, 10 a month from December 2026, titles from A to Z
+  const longList = (count = 60) =>
+    Array.from({length: count}, (_, i) => {
+      const month = String(12 - Math.floor(i / 10)).padStart(2, '0');
+      return album(i + 1, {
+        TITRE_TOME: String.fromCharCode(65 + (i % 26)) + i,
+        ORIGINE: 'BD',
+        DTE_PARUTION: `2026-${month}-01`,
+        DATE_AJOUT: `${2026 - Math.floor(i / 20)}-01-01 10:00:00`,
+      });
+    });
+  const months = ['12/26', '11/26', '10/26', '09/26', '08/26', '07/26'];
+  const renderWishlist = albums => {
+    CollectionManager.getWishes.mockReturnValue(albums);
+    render(
+      <WishlistScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={navigation}
+      />,
+    );
+  };
+  const expectFollowsScroll = () => {
+    wheelScroll.mockClear();
+    act(() =>
+      list().props.onScroll({
+        nativeEvent: {
+          contentOffset: {y: 340},
+          contentSize: {height: 6040},
+          layoutMeasurement: {height: 600},
+        },
+      }),
+    );
+    expect(wheelScroll.mock.calls).toEqual([
+      [{offset: 340, contentHeight: 6040, viewHeight: 600}],
+    ]);
+  };
+  const expectSelectScrollsTo = (label, position) => {
+    const scroll = jest
+      .spyOn(FlatList.prototype, 'scrollToOffset')
+      .mockImplementation(() => {});
+    act(() => indexWheel().props.onSelect(label));
+    const {getItemLayout, numColumns} = list().props;
+    expect(scroll.mock.calls).toEqual([
+      [
+        {
+          offset: getItemLayout(null, Math.floor(position / numColumns)).offset,
+          animated: false,
+        },
+      ],
+    ]);
+    scroll.mockRestore();
+  };
+
+  it.each([false, true])('goes through the wishlist (grid: %p)', gridMode => {
+    global.albumGridMode = gridMode;
+    renderWishlist(longList());
+    expect(indexWheel().props.letters).toEqual(['2026', '2025', '2024']);
+    expect(indexWheel().props.accessibilityLabel).toBe('Index des années');
+    expectSelectScrollsTo('2025', 20);
+    expectFollowsScroll();
+    // It replaces the scroll indicator
+    expect(list().props.showsVerticalScrollIndicator).toBe(false);
+
+    selectSort('titre');
+    expect(indexWheel().props.letters).toHaveLength(26);
+    expect(indexWheel().props.accessibilityLabel).toBe('Index alphabétique');
+    // Not while searching
+    act(() => tree.root.findByType(SearchField).props.onChangeText('A'));
+    expect(indexWheel()).toBeUndefined();
+    expect(list().props.showsVerticalScrollIndicator).toBe(true);
+  });
+
+  it('is not shown on a short wishlist', () => {
+    renderWishlist(longList(19));
+    selectSort('titre');
+    expect(indexWheel()).toBeUndefined();
+  });
+
+  it('goes through each tab of the news', () => {
+    global.token = 'token-wheel';
+    render(
+      <NewsScreen
+        route={{params: {collectionGenre: 1}}}
+        navigation={navigation}
+      />,
+    );
+    act(() => onFocus());
+    const result = {items: longList(), error: ''};
+    act(() => {
+      APIManager.fetchUserNews.mock.calls.slice(-1)[0][1](result);
+      APIManager.fetchNews.mock.calls.forEach(call => call[2](result));
+    });
+    const showTab = tab =>
+      act(() => tree.root.findByType(SegmentedControl).props.onPress(tab));
+
+    expect(indexWheel().props.letters).toEqual(months);
+    expect(indexWheel().props.accessibilityLabel).toBe('Index des mois');
+    expectSelectScrollsTo('10/26', 20);
+    expectFollowsScroll();
+
+    // Trends: ranks
+    showTab(1);
+    expect(indexWheel().props.letters).toEqual([
+      '10',
+      '20',
+      '30',
+      '40',
+      '50',
+      '60',
+    ]);
+    expect(indexWheel().props.accessibilityLabel).toBe('Index du classement');
+    expectSelectScrollsTo('30', 20);
+
+    showTab(2);
+    expect(indexWheel().props.letters).toEqual(months);
   });
 });
 
