@@ -67,6 +67,7 @@ import {
 import {useListSort} from '../hooks/useListSort';
 import {useSavedListState} from '../hooks/useSavedListState';
 import {OptionSheet} from '../components/MenuSheet';
+import {useUndone} from '../components/UndoToast';
 import {
   getAlbumIndex,
   getAlbumSortInfo,
@@ -268,6 +269,7 @@ function ToCompleteScreen({route, navigation}) {
     applyAlbumsFilters();
     applySeriesFilters();
   });
+  useUndone(applyFiltersLatest);
   const refreshLatest = useLatestCallback(() => refreshDataIfNeeded());
   const fetchLatest = useLatestCallback(() => fetchData());
 

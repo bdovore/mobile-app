@@ -56,6 +56,7 @@ import {
   CommonStyles,
 } from '../styles/CommonStyles';
 
+import {useUndone} from '../components/UndoToast';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
@@ -201,6 +202,8 @@ function NewsScreen({route, navigation}) {
       willFocusSubscription();
     };
   }, [navigation, refreshLatest]);
+
+  useUndone(() => setToggleElement(Date.now()));
 
   // Fetch the news as soon as the connection is back
   useEffect(() => {

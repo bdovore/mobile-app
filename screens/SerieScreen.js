@@ -75,6 +75,7 @@ import {
   SectionHeaderHeight,
 } from '../components/SectionHeader';
 import {makeSectionListItemLayout} from '../components/SectionListLayout';
+import {useUndone} from '../components/UndoToast';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
 import {openAuthor} from '../api/OpenScreens';
@@ -205,6 +206,7 @@ function SerieSheet({item, navigation, active = true, fetchDelay = 0, pager}) {
   }, []);
 
   useFocusEffect(toggle);
+  useUndone(toggle);
 
   // After a change on the whole serie (e.g. "Je veux tout"): new album objects
   // make every album marker read again its state from the local collection

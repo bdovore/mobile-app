@@ -5,6 +5,7 @@ import {SearchField} from '../components/SearchField';
 import {SegmentedControl} from '../components/SegmentedControl';
 import CollectionScreen from '../screens/CollectionScreen';
 import NewsScreen from '../screens/NewsScreen';
+import {notifyUndone} from '../components/UndoToast';
 import ToCompleteScreen from '../screens/ToCompleteScreen';
 import WishlistScreen from '../screens/WishlistScreen';
 import {PresentationToggle} from '../components/PresentationToggle';
@@ -515,6 +516,50 @@ it('shares the grid mode with ToComplete for missing albums and incomplete serie
     expect(row.type).toBe('AlbumItem');
     expect(row.props.getSiblings()).toBe(list().props.data);
   } finally {
+    act(() => toComplete.unmount());
+  }
+});
+
+it('shows the album again in ToComplete once "Ignorer" is undone elsewhere', () => {
+  global.isConnected = true;
+  let toComplete;
+  let ignored = [];
+  CollectionManager.isAlbumExcluded = album => ignored.includes(album.ID_TOME);
+  act(() => {
+    toComplete = renderer.create(
+      <ToCompleteScreen
+        route={{params: {collectionGenre: 0}}}
+        navigation={{addListener: events.addListener, setOptions: jest.fn()}}
+      />,
+    );
+  });
+  const shown = () =>
+    toComplete.root.findByType(FlatList).props.data.map(item => item.ID_TOME);
+  const answer = (fetch, items) =>
+    act(() => {
+      fetch.mock.calls.slice(-1)[0][1]({items, error: '', done: true});
+    });
+  try {
+    act(() =>
+      toComplete.root
+        .findByType(FlatList)
+        .props.refreshControl.props.onRefresh(),
+    );
+    answer(APIManager.fetchSeriesManquants, []);
+    answer(APIManager.fetchAlbumsManquants, [
+      {ID_TOME: 1, ID_EDITION: 1},
+      {ID_TOME: 2, ID_EDITION: 1},
+    ]);
+    act(() => toComplete.root.findByType(SegmentedControl).props.onPress(1));
+    // Ignored from its sheet: not in the list any more on return
+    ignored = [1];
+    act(() => focus());
+    expect(shown()).toEqual([2]);
+    ignored = [];
+    act(() => notifyUndone());
+    expect(shown().sort()).toEqual([1, 2]);
+  } finally {
+    CollectionManager.isAlbumExcluded = () => false;
     act(() => toComplete.unmount());
   }
 });

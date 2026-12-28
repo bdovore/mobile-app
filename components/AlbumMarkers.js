@@ -36,6 +36,7 @@ import CollectionManager from '../api/CollectionManager';
 import {useProcessingFlags} from '../hooks/useProcessingFlags';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {MarkerButton} from './MarkerButton';
+import {hideUndoToast, notifyUndone, showUndoToast} from './UndoToast';
 import {
   GridColors,
   GridMarkerButton,
@@ -239,12 +240,11 @@ export function AlbumMarkers({
       'E.O.',
     );
 
-  const onExcludeIt = async () => {
+  const setExcluded = (exclude, onDone) => {
     if (!Helpers.checkConnectionToEdit()) {
       return;
     }
 
-    const exclude = !CollectionManager.isAlbumExcluded(album);
     setProcessingBit('excluded', true);
     const callback = result => {
       // The button stops spinning whatever the result
@@ -263,12 +263,33 @@ export function AlbumMarkers({
       });
       CollectionManager.setAlbumExcludedFlag(album, exclude);
       refreshCallback();
+      onDone();
     };
     if (exclude) {
       APIManager.excludeAlbum(album, callback);
     } else {
       APIManager.includeAlbum(album, callback);
     }
+  };
+
+  const onExcludeIt = async () => {
+    if (CollectionManager.isAlbumExcluded(album)) {
+      setExcluded(false, hideUndoToast);
+      return;
+    }
+    setExcluded(true, () =>
+      showUndoToast({
+        icon: 'cancel',
+        title: 'Album ignoré',
+        subtitle: album.TITRE_TOME,
+        onUndo: () => {
+          // Unless its marker was changed meanwhile
+          if (CollectionManager.isAlbumExcluded(album)) {
+            setExcluded(false, notifyUndone);
+          }
+        },
+      }),
+    );
   };
 
   // 'enabledColor' vaut CommonStyles.markWishIconEnabled pour les marqueurs rouges (Je veux, Ignorer).

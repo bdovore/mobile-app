@@ -69,6 +69,7 @@ export function AlbumGridItem({
   // Bumped to resync the cover markers with changes made in the panel.
   const [markersVersion, setMarkersVersion] = useState(0);
   const sheetChanged = useRef(false);
+  const sheetOpen = useRef(false);
 
   // Les albums à paraître ont leur date en rouge, comme en mode liste
   const {date: editionDate, upcoming: isUpcoming} = getAlbumEditionDate(item);
@@ -108,18 +109,25 @@ export function AlbumGridItem({
     openAlbum(navigation, item, dontShowSerieScreen, getSiblings);
 
   const openSheet = () => {
+    sheetOpen.current = true;
     setSheetMounted(true);
     setSheetVisible(true);
   };
 
   const onSheetChange = () => {
-    sheetChanged.current = true;
     setMarkersVersion(v => v + 1);
+    if (!sheetOpen.current) {
+      // Change undone once the panel is closed
+      refreshCallback?.();
+      return;
+    }
+    sheetChanged.current = true;
   };
 
   // The screen refresh is postponed until the panel is closed, as it may
   // remove this item from the list (e.g. filtered collection).
   const onSheetHidden = () => {
+    sheetOpen.current = false;
     setSheetMounted(false);
     if (sheetChanged.current) {
       sheetChanged.current = false;
