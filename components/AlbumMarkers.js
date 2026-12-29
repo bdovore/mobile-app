@@ -55,6 +55,8 @@ export function AlbumMarkers({
   availableWidth,
   onMorePress,
   refreshCallback = () => {},
+  // Proposes to undo "Ignorer"
+  showUndo = showUndoToast,
 }) {
   const [album, setAlbum] = useState(item);
   const [initAlbum, setInitAlbum] = useState({});
@@ -321,7 +323,7 @@ export function AlbumMarkers({
       return;
     }
     setExcluded(true, () =>
-      showUndoToast({
+      showUndo({
         icon: 'cancel',
         title: 'Album ignoré',
         subtitle: album.TITRE_TOME,
