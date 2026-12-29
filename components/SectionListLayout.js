@@ -59,3 +59,24 @@ export function makeSectionListItemLayout({
     return {length: 0, offset, index};
   };
 }
+
+// Row of the item at a position among all the items of the sections, whose data
+// are items or rows of items (see chunkSections): index of the row in the list
+// (counting the headers and footers, as getItemLayout) and column of the item
+export function getSectionRow(sections, position) {
+  let left = position;
+  let index = 0;
+  for (const {data} of sections) {
+    index++; // header
+    for (const row of data) {
+      const count = Array.isArray(row) ? row.length : 1;
+      if (left < count) {
+        return {index, column: left};
+      }
+      left -= count;
+      index++;
+    }
+    index++; // footer
+  }
+  return null;
+}

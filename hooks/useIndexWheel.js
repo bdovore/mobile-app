@@ -32,13 +32,16 @@ import {getLetterAt} from '../api/AlphabetIndex';
 import * as Helpers from '../api/Helpers';
 import {AlphabetIndexWheel} from '../components/AlphabetIndexWheel';
 import {ListSearchHeaderHeight} from '../components/GridLayout';
+import {SectionHeaderHeight} from '../components/SectionHeader';
+import {getSectionRow} from '../components/SectionListLayout';
 
 // Minimum number of items of a list to display its index: a few screens
 export const MinIndexedItems = 20;
 
 const noPositions = new Map();
 
-// Index wheel of a long FlatList with a search header. 'buildIndex' gives the
+// Index wheel of a long FlatList with a search header, or of a SectionList with
+// sticky headers ('sections', 'items' being all their items). 'buildIndex' gives the
 // index of the items ({positions, name}, see getAlbumIndex and getSerieIndex) or
 // null; it must be stable (useCallback) as the index is built again with it.
 // The index is hidden while 'keywords' filter the list.
@@ -47,7 +50,8 @@ const noPositions = new Map();
 export function useIndexWheel({
   listRef,
   items,
-  keywords,
+  sections = null,
+  keywords = '',
   buildIndex,
   getItemLayout,
   numColumns = 1,
@@ -63,27 +67,55 @@ export function useIndexWheel({
   const positions = index?.positions ?? noPositions;
   const letters = useMemo(() => [...positions.keys()], [positions]);
 
+  // The sticky header of a section covers the top of the list
+  const covered = sections ? SectionHeaderHeight : 0;
+
+  // Offset of the row of the first item of each letter, and the one where the
+  // letter begins: at the next row if this one begins with another letter
+  const {offsets, starts} = useMemo(() => {
+    const result = {offsets: new Map(), starts: new Map()};
+    positions.forEach((position, letter) => {
+      const row = sections
+        ? getSectionRow(sections, position)
+        : {
+            index: Math.floor(position / numColumns),
+            column: position % numColumns,
+          };
+      if (row) {
+        const {offset, length} = getItemLayout(sections, row.index);
+        result.offsets.set(letter, offset);
+        result.starts.set(
+          letter,
+          position === 0
+            ? -Infinity
+            : row.column > 0
+            ? offset + length
+            : offset,
+        );
+      }
+    });
+    return result;
+  }, [getItemLayout, numColumns, positions, sections]);
+
   // Letter of the items at the top of the list for a scroll offset
   const letterAt = useCallback(
-    offset => {
-      const first = getItemLayout(null, 0);
-      const row = Math.max(
-        0,
-        Math.floor((offset - first.offset + 1) / first.length),
-      );
-      return getLetterAt(positions, row * numColumns);
-    },
-    [getItemLayout, positions, numColumns],
+    offset => getLetterAt(starts, offset + covered + 1),
+    [covered, starts],
   );
 
   // Shows the first item of the letter at the top of the list
   const onSelect = letter => {
-    const position = positions.get(letter);
-    if (position !== undefined) {
-      Helpers.safeScrollToOffset(listRef, {
-        offset: getItemLayout(null, Math.floor(position / numColumns)).offset,
-        animated: false,
-      });
+    if (!offsets.has(letter)) {
+      return;
+    }
+    const offset = offsets.get(letter) - covered;
+    if (sections) {
+      // A SectionList has no scrollToOffset
+      listRef.current
+        ?.getScrollResponder()
+        ?.scrollTo({y: offset, animated: false});
+    } else {
+      Helpers.safeScrollToOffset(listRef, {offset, animated: false});
     }
   };
 
@@ -106,7 +138,7 @@ export function useIndexWheel({
           letters={letters}
           letterAt={letterAt}
           onSelect={onSelect}
-          top={ListSearchHeaderHeight}
+          top={sections ? covered : ListSearchHeaderHeight}
         />
       ) : null,
   };

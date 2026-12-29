@@ -15,6 +15,8 @@ import {
 import {openSerie, takeLastItem} from '../components/BrowsedLists';
 import SerieScreen from '../screens/SerieScreen';
 import AuteurScreen from '../screens/AuteurScreen';
+import {AlphabetIndexWheel} from '../components/AlphabetIndexWheel';
+import {SectionHeaderHeight} from '../components/SectionHeader';
 import SettingsManager from '../api/SettingsManager';
 import {notifyUndone} from '../components/UndoToast';
 import CollectionManager from '../api/CollectionManager';
@@ -38,7 +40,12 @@ jest.mock('@react-navigation/native', () => ({useFocusEffect: jest.fn()}));
 jest.mock('../styles/CommonStyles', () => {
   // Any style is an empty object
   const styles = new Proxy({}, {get: () => ({})});
-  return {CommonStyles: styles, AlbumItemHeight: 100, AlbumImageWidth: 90};
+  return {
+    CommonStyles: styles,
+    AlbumImageHeight: 100,
+    AlbumImageWidth: 90,
+    SeparatorHeight: 1,
+  };
 });
 jest.mock('../components/AlbumGridItem', () => ({
   AlbumGridItem: 'AlbumGridItem',
@@ -170,7 +177,10 @@ const expectReturnToAlbum = async events => {
     animated: false,
   });
   scroll.mockRestore();
-  expect(list().props.onScrollToIndexFailed).toEqual(expect.any(Function));
+  // The rows not laid out yet can be reached
+  expect(
+    list().props.getItemLayout ?? list().props.onScrollToIndexFailed,
+  ).toEqual(expect.any(Function));
 };
 
 const ERROR = 'Erreur de connexion au serveur.';
@@ -625,16 +635,18 @@ describe('AuteurScreen', () => {
     expect(shownTexts()).not.toContain(ERROR);
   });
 
-  it('keeps the list mode unchanged', () => {
+  it('displays an album per row in list mode, reached without drawing the others', () => {
     renderAuthor();
-    expect(list().props.disableVirtualization).toBe(true);
+    // Without virtualization, the list only scrolls to the rows already drawn
+    expect(list().props.disableVirtualization).toBeFalsy();
+    expect(list().props.getItemLayout).toEqual(expect.any(Function));
     expect(sections()[0].data).toHaveLength(albums.length);
   });
 
   it('displays albums by date as virtualized rows of cards in grid mode', () => {
     setGridMode(true);
     renderAuthor();
-    expect(list().props.disableVirtualization).toBe(false);
+    expect(list().props.disableVirtualization).toBeFalsy();
     expectGridTuning(albumGridDetailCount(true));
     expect(sections()[0].data.flat()).toHaveLength(albums.length);
     expect(sections()[0].data[0]).toHaveLength(
@@ -643,6 +655,14 @@ describe('AuteurScreen', () => {
     expect(list().props.onViewableItemsChanged).toEqual(expect.any(Function));
     // Also called for the visible section headers
     expect(list().props.keyExtractor(sections()[0], null)).toBe('null');
+  });
+
+  // The offsets add up over the rows: the slightest error shifts the list
+  it('tells the height of the rows, with a separator between them', () => {
+    renderAuthor();
+    const layout = index => list().props.getItemLayout(sections(), index);
+    expect(layout(1)).toMatchObject({length: 100, offset: SectionHeaderHeight});
+    expect(layout(3).offset).toBe(SectionHeaderHeight + 2 * 101);
   });
 
   it('does not merge two series with the same name', () => {
@@ -790,6 +810,122 @@ describe('AuteurScreen', () => {
         'astérix',
       ]);
       expect(ids(sections()[0])).toEqual([101, 102]);
+    });
+
+    describe('index wheel', () => {
+      const wheel = () => tree.root.findAllByType(AlphabetIndexWheel)[0];
+      const scrollTo = jest.fn();
+      let responder;
+      // Offset where the list goes for a letter
+      const select = letter => {
+        scrollTo.mockClear();
+        act(() => wheel().props.onSelect(letter));
+        return scrollTo.mock.calls[0][0].y;
+      };
+      // Layout of a row, at 'row' rows of the header of the section
+      const layoutOf = (section, row) => {
+        const before = sections()
+          .slice(0, section)
+          .reduce((sum, {data}) => sum + data.length + 2, 0);
+        return list().props.getItemLayout(sections(), before + row);
+      };
+
+      beforeEach(() => {
+        responder = jest
+          .spyOn(SectionList.prototype, 'getScrollResponder')
+          .mockReturnValue({scrollTo});
+        albums = [
+          ...makeAlbums(12, 1).map(a => ({...a, NOM_SERIE: 'Spirou'})),
+          ...makeAlbums(7, 2).map(a => ({...a, NOM_SERIE: 'Les Astérix'})),
+          ...makeAlbums(5, 3).map(a => ({...a, NOM_SERIE: 'Sambre'})),
+        ];
+        albums.forEach((album, i) => {
+          album.TITRE_TOME = (i < 10 ? 'A' : 'B') + i;
+          album.DTE_PARUTION = `${2020 - Math.floor(i / 5)}-01-01`;
+        });
+      });
+      afterEach(() => {
+        responder.mockRestore();
+        setGridMode(false);
+      });
+
+      it.each([false, true])(
+        'goes to the first serie of a letter, under its header (grid: %s)',
+        grid => {
+          setGridMode(grid);
+          renderAuthor();
+          selectSort('serie');
+          expect(wheel().props.letters).toEqual(['A', 'S']);
+          expect(select('A')).toBe(0);
+          const offset = select('S');
+          expect(offset).toBeCloseTo(layoutOf(1, 0).offset);
+          expect(wheel().props.letterAt(offset)).toBe('S');
+          expect(wheel().props.letterAt(offset - 40)).toBe('A');
+          expect(wheel().props.letterAt(layoutOf(2, 1).offset)).toBe('S');
+          reverseSort(true);
+          expect(wheel().props.letters).toEqual(['S', 'A']);
+          expect(select('A')).toBeCloseTo(layoutOf(2, 0).offset);
+        },
+      );
+
+      it('goes to the first album of a letter, under the sticky header', () => {
+        renderAuthor();
+        selectSort('titre');
+        expect(wheel().props.letters).toEqual(['A', 'B']);
+        const offset = select('B');
+        expect(offset).toBe(layoutOf(0, 11).offset - SectionHeaderHeight);
+        expect(wheel().props.letterAt(offset)).toBe('B');
+        expect(wheel().props.letterAt(offset - 10)).toBe('A');
+      });
+
+      it('goes to the row of the first album of a letter in the grid', () => {
+        setGridMode(true);
+        renderAuthor();
+        selectSort('titre');
+        const row = Math.floor(10 / columns());
+        const offset = select('B');
+        expect(offset).toBeCloseTo(
+          layoutOf(0, row + 1).offset - SectionHeaderHeight,
+        );
+        // The letter is the one of the first album of the row
+        expect(wheel().props.letterAt(offset)).toBe(
+          10 % columns() === 0 ? 'B' : 'A',
+        );
+        expect(
+          wheel().props.letterAt(
+            layoutOf(0, row + 2).offset - SectionHeaderHeight,
+          ),
+        ).toBe('B');
+      });
+
+      it('shows the years by publication date', () => {
+        renderAuthor();
+        expect(wheel().props.letters).toEqual([
+          '2020',
+          '2019',
+          '2018',
+          '2017',
+          '2016',
+        ]);
+      });
+
+      it('is not shown for a few albums', () => {
+        albums = albums.slice(0, 19);
+        renderAuthor();
+        expect(wheel()).toBeUndefined();
+      });
+    });
+
+    it('makes a new list when the albums are grouped, or not, by series', () => {
+      renderAuthor();
+      const byDate = list().instance;
+      selectSort('titre');
+      expect(list().instance).toBe(byDate);
+      selectSort('serie');
+      const bySeries = list().instance;
+      expect(bySeries).not.toBe(byDate);
+      selectSort('titre');
+      expect(list().instance).not.toBe(bySeries);
     });
 
     it('opens the sort menu from the section header', () => {
