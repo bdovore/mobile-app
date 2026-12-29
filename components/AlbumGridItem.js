@@ -46,8 +46,12 @@ import {
   getAlbumStatusFlags,
 } from './AlbumInfo';
 import {openAlbum} from './BrowsedLists';
+import {AppToast, showUndoToast} from './UndoToast';
 import * as Helpers from '../api/Helpers';
 import CollectionManager from '../api/CollectionManager';
+
+// Time for the panel, and its own messages, to be removed from the screen
+const PanelRemovalDelay = 100;
 
 export function AlbumGridItem({
   navigation,
@@ -70,6 +74,7 @@ export function AlbumGridItem({
   const [markersVersion, setMarkersVersion] = useState(0);
   const sheetChanged = useRef(false);
   const sheetOpen = useRef(false);
+  const undoFromSheet = useRef(null);
 
   // Les albums à paraître ont leur date en rouge, comme en mode liste
   const {date: editionDate, upcoming: isUpcoming} = getAlbumEditionDate(item);
@@ -126,8 +131,16 @@ export function AlbumGridItem({
 
   // The screen refresh is postponed until the panel is closed, as it may
   // remove this item from the list (e.g. filtered collection).
+  // An album ignored in the panel can be brought back with its button, which the
+  // message would cover: it is shown once the panel is closed. This item may
+  // then be removed from the list.
   const onSheetHidden = () => {
     sheetOpen.current = false;
+    const undo = undoFromSheet.current;
+    undoFromSheet.current = null;
+    if (undo && CollectionManager.isAlbumExcluded(item)) {
+      setTimeout(() => showUndoToast(undo), PanelRemovalDelay);
+    }
     setSheetMounted(false);
     if (sheetChanged.current) {
       sheetChanged.current = false;
@@ -260,8 +273,13 @@ export function AlbumGridItem({
                 CollectionManager.getNbOfUserAlbumsInSerie(item.ID_SERIE) > 0
               }
               refreshCallback={onSheetChange}
+              showUndo={undo => {
+                undoFromSheet.current = undo;
+              }}
             />
           </MenuCard>
+          {/* The messages of the app are hidden by the panel */}
+          <AppToast />
         </MenuSheet>
       ) : null}
     </>

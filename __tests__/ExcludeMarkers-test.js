@@ -5,8 +5,9 @@ import React from 'react';
 import {Alert} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {AlbumMarkers} from '../components/AlbumMarkers';
+import {AlbumGridItem} from '../components/AlbumGridItem';
 import {SerieMarkers} from '../components/SerieMarkers';
-import {GridMarkerButton} from '../components/GridMarkers';
+import {GridMarkerButton, GridMoreButton} from '../components/GridMarkers';
 import {MarkerButton} from '../components/MarkerButton';
 import * as APIManager from '../api/APIManager';
 import * as Helpers from '../api/Helpers';
@@ -323,6 +324,77 @@ describe('undo of "Ignorer"', () => {
       setSerieExcludeFlag,
     );
     alert.mockRestore();
+  });
+
+  describe('from the panel of a card', () => {
+    const card = () => (
+      <AlbumGridItem
+        navigation={{push: jest.fn()}}
+        item={album}
+        width={150}
+        showExclude
+        refreshCallback={refresh}
+      />
+    );
+    const openPanel = tree =>
+      act(() => tree.root.findByType(GridMoreButton).props.onPress());
+    const panel = tree => tree.root.findByType('BottomSheet');
+    const pressPanelMarker = tree =>
+      act(async () => {
+        await panel(tree)
+          .findAllByType(MarkerButton)
+          .find(b => b.props.text === 'Ignorer')
+          .props.onPress();
+      });
+    // The list may remove the card once the panel is closed
+    const closePanel = (tree, next = card()) => {
+      act(() => {
+        panel(tree).props.modalProps.onModalHide();
+        tree.update(<Screen>{next}</Screen>);
+      });
+      act(() => jest.advanceTimersByTime(200));
+    };
+
+    it.each([
+      ['still in the list', card],
+      ['removed from the list', () => null],
+    ])('is proposed once the panel is closed (card %s)', async (_, next) => {
+      const tree = render(<Screen>{card()}</Screen>);
+      openPanel(tree);
+      await pressPanelMarker(tree);
+      expect(excluded.has(7)).toBe(true);
+      // The button is under the finger: no message over it
+      expect(undoButton(tree)).toBeUndefined();
+
+      closePanel(tree, next());
+      expect(texts(tree)).toContain('Album ignoré');
+      expect(refresh).toHaveBeenCalledTimes(1);
+      pressUndo(undoButton(tree));
+      expect(excluded.has(7)).toBe(false);
+      expect(undone).toHaveBeenCalledTimes(1);
+      expect(refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('is not proposed if the album was brought back in the panel', async () => {
+      const tree = render(<Screen>{card()}</Screen>);
+      openPanel(tree);
+      await pressPanelMarker(tree);
+      await pressPanelMarker(tree);
+      expect(excluded.has(7)).toBe(false);
+      closePanel(tree);
+      expect(undoButton(tree)).toBeUndefined();
+    });
+
+    it('shows the messages of the app over the panel', () => {
+      const tree = render(<Screen>{card()}</Screen>);
+      openPanel(tree);
+      act(() => Toast.show({type: 'error', text1: 'Connexion nécessaire'}));
+      expect(
+        panel(tree)
+          .findAllByType('Text')
+          .some(text => text.props.children === 'Connexion nécessaire'),
+      ).toBe(true);
+    });
   });
 
   it('includes the serie again, and leaves a few seconds to do it', async () => {
