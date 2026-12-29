@@ -40,21 +40,34 @@ import {ErrorMessage} from '../components/ErrorMessage';
 import {AlbumGridItem} from '../components/AlbumGridItem';
 import {AlbumItem} from '../components/AlbumItem';
 import {GridRow} from '../components/CoverGridItem';
-import {albumGridDetailCount} from '../components/GridLayout';
+import {
+  albumGridDetailCount,
+  getGridItemHeight,
+} from '../components/GridLayout';
 import {
   chunkSections,
   sectionItems,
   useAlbumPresentation,
 } from '../hooks/useAlbumPresentation';
 import {useCoverPrefetch} from '../hooks/useCoverPrefetch';
+import {useIndexWheel} from '../hooks/useIndexWheel';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {useReturnToItem} from '../hooks/useReturnToItem';
 import {AlbumSortSheet} from '../components/AlbumSortSheet';
-import {AlbumSortModes, sortAlbums} from '../api/AlbumSort';
+import {AlbumSortModes, getAlbumIndex, sortAlbums} from '../api/AlbumSort';
 import {useListSort} from '../hooks/useListSort';
 import {CollapsableSection} from '../components/CollapsableSection';
-import {SectionHeader, SectionHeaderButton} from '../components/SectionHeader';
-import {CommonStyles} from '../styles/CommonStyles';
+import {
+  SectionHeader,
+  SectionHeaderButton,
+  SectionHeaderHeight,
+} from '../components/SectionHeader';
+import {makeSectionListItemLayout} from '../components/SectionListLayout';
+import {
+  AlbumImageHeight,
+  CommonStyles,
+  SeparatorHeight,
+} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {ExpandableText} from '../components/ExpandableText';
 import {Icon} from '../components/Icon';
@@ -76,9 +89,22 @@ const AuthorJobs = [
 // the menu. By series, the albums are grouped in a section for each series.
 const auteurSortModes = ['titre', 'serie', 'parution'];
 
+const getListItemLayout = makeSectionListItemLayout({
+  itemHeight: AlbumImageHeight,
+  separatorHeight: SeparatorHeight,
+  sectionHeaderHeight: SectionHeaderHeight,
+});
+
 function AuteurScreen({route, navigation}) {
-  const {gridMode, numColumns, itemWidth, listKey, onLayout, getListTuning} =
-    useAlbumPresentation();
+  const {
+    gridMode,
+    numColumns,
+    itemWidth,
+    fontScale,
+    listKey,
+    onLayout,
+    getListTuning,
+  } = useAlbumPresentation();
 
   const [auteurAlbumsBySeries, setAuteurAlbumsBySeries] = useState([]);
   const albumSort = useListSort('auteur', auteurSortModes, 'parution');
@@ -312,15 +338,12 @@ function AuteurScreen({route, navigation}) {
               ),
             },
           ];
-    return gridMode
-      ? chunkSections(
-          baseSections.map(section => ({
-            ...section,
-            data: section.data.filter(album => Helpers.isValid(album)),
-          })),
-          numColumns,
-        )
-      : baseSections;
+    // Without holes: the rows have the height told by getItemLayout
+    const validSections = baseSections.map(section => ({
+      ...section,
+      data: section.data.filter(album => Helpers.isValid(album)),
+    }));
+    return gridMode ? chunkSections(validSections, numColumns) : validSections;
   }, [sortMode, reversed, auteurAlbumsBySeries, gridMode, numColumns]);
 
   // Albums of all the sections, in display order (rows in grid mode)
@@ -329,12 +352,33 @@ function AuteurScreen({route, navigation}) {
     [sections],
   );
   const coverPrefetch = useCoverPrefetch(sectionAlbums, 1, gridMode);
-  const onScrollToIndexFailed = useReturnToItem(
-    navigation,
-    sectionListRef,
-    getShownAlbums,
-    {sections},
+  useReturnToItem(navigation, sectionListRef, getShownAlbums, {sections});
+
+  const getItemLayout = useMemo(
+    () =>
+      gridMode
+        ? makeSectionListItemLayout({
+            itemHeight: getGridItemHeight(
+              itemWidth,
+              albumGridDetailCount(true),
+              fontScale,
+            ),
+            sectionHeaderHeight: SectionHeaderHeight,
+          })
+        : getListItemLayout,
+    [fontScale, gridMode, itemWidth],
   );
+  const buildIndex = useCallback(
+    albums => getAlbumIndex(albums, sortMode, reversed),
+    [sortMode, reversed],
+  );
+  const {indexWheel, onScroll} = useIndexWheel({
+    listRef: sectionListRef,
+    items: sectionAlbums,
+    sections,
+    buildIndex,
+    getItemLayout,
+  });
 
   const theme = getMenuTheme();
 
@@ -462,58 +506,65 @@ function AuteurScreen({route, navigation}) {
 
       {loading ? <LoadingIndicator /> : null}
       <ErrorMessage text={errortext} onRetry={fetchData} />
-      <SectionList
-        key={listKey}
-        onLayout={onLayout}
-        ref={sectionListRef}
-        style={{flex: 1, marginHorizontal: 1}}
-        maxToRenderPerBatch={10}
-        windowSize={10}
-        // Virtualization is disabled in list mode to avoid an end of list glitch
-        // (see e35338b). Grid rows are much taller, rendering all of them at
-        // once would load every cover of the author.
-        disableVirtualization={!gridMode}
-        {...getListTuning(albumGridDetailCount(true))}
-        sections={sections}
-        onScrollToIndexFailed={onScrollToIndexFailed}
-        {...coverPrefetch}
-        keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
-        renderItem={gridMode ? renderGridAlbum : renderAlbum}
-        renderSectionHeader={({section}) => {
-          // Le bouton de tri est posé sur le bandeau de la première section
-          const sortButton =
-            section === sections[0] ? (
-              <SectionHeaderButton
-                icon="sort"
-                onPress={onChangeAuthorPresentationMode}
-                accessibilityLabel="Tri des albums"
+      <View style={styles.list}>
+        <SectionList
+          // A new list with or without the series: the header of the first section
+          // would otherwise still leave the top at the place of the former second one
+          key={`${listKey}-${bySeries ? 'series' : 'albums'}`}
+          onLayout={onLayout}
+          ref={sectionListRef}
+          style={{flex: 1, marginHorizontal: 1}}
+          maxToRenderPerBatch={10}
+          windowSize={10}
+          // The rows have a known height: the list can go to any of them (index
+          // wheel) without drawing the ones before, up to 2000 for some authors
+          {...getListTuning(albumGridDetailCount(true))}
+          sections={sections}
+          getItemLayout={getItemLayout}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          {...coverPrefetch}
+          keyExtractor={gridMode ? gridKeyExtractor : keyExtractor}
+          renderItem={gridMode ? renderGridAlbum : renderAlbum}
+          renderSectionHeader={({section}) => {
+            // Le bouton de tri est posé sur le bandeau de la première section
+            const sortButton =
+              section === sections[0] ? (
+                <SectionHeaderButton
+                  icon="sort"
+                  onPress={onChangeAuthorPresentationMode}
+                  accessibilityLabel="Tri des albums"
+                />
+              ) : null;
+            return bySeries ? (
+              <SectionHeader
+                title={section.title}
+                icon="book-open-variant"
+                count={sectionItems(section).length}
+                navigable
+                right={sortButton}
+                onPress={() => {
+                  onPressSerie(sectionItems(section)[0].ID_SERIE);
+                }}
               />
-            ) : null;
-          return bySeries ? (
-            <SectionHeader
-              title={section.title}
-              icon="book-open-variant"
-              count={sectionItems(section).length}
-              navigable
-              right={sortButton}
-              onPress={() => {
-                onPressSerie(sectionItems(section)[0].ID_SERIE);
-              }}
-            />
-          ) : (
-            // Hors tri par série, tout le bandeau ouvre aussi le choix du tri
-            <SectionHeader
-              title={section.title}
-              icon={section.icon}
-              right={sortButton}
-              onPress={onChangeAuthorPresentationMode}
-            />
-          );
-        }}
-        stickySectionHeadersEnabled={true}
-        ItemSeparatorComponent={gridMode ? undefined : Helpers.renderSeparator}
-        extraData={toggleElement}
-      />
+            ) : (
+              // Hors tri par série, tout le bandeau ouvre aussi le choix du tri
+              <SectionHeader
+                title={section.title}
+                icon={section.icon}
+                right={sortButton}
+                onPress={onChangeAuthorPresentationMode}
+              />
+            );
+          }}
+          stickySectionHeadersEnabled={true}
+          ItemSeparatorComponent={
+            gridMode ? undefined : Helpers.renderSeparator
+          }
+          extraData={toggleElement}
+        />
+        {indexWheel}
+      </View>
 
       <AlbumSortSheet
         modes={auteurSortModes}
@@ -525,6 +576,9 @@ function AuteurScreen({route, navigation}) {
 }
 
 const styles = StyleSheet.create({
+  list: {
+    flex: 1,
+  },
   infoRow: {
     flexDirection: 'row',
     marginLeft: -10,

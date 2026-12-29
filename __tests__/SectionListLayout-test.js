@@ -1,5 +1,8 @@
 /* Layout of the items of a SectionList, given without measuring them. */
-import {makeSectionListItemLayout} from '../components/SectionListLayout';
+import {
+  getSectionRow,
+  makeSectionListItemLayout,
+} from '../components/SectionListLayout';
 
 const getItemLayout = makeSectionListItemLayout({
   itemHeight: 100,
@@ -49,4 +52,20 @@ it('handles a list without section, and an index after the end', () => {
     offset: 130,
     index: 3,
   });
+});
+
+it('gives the row of an item, in a list or a grid', () => {
+  const list = [{data: ['a', 'b']}, {data: []}, {data: ['c']}];
+  expect([0, 1, 2, 3].map(i => getSectionRow(list, i))).toEqual([
+    {index: 1, column: 0},
+    {index: 2, column: 0},
+    {index: 7, column: 0},
+    null,
+  ]);
+  const grid = [{data: [['a', 'b'], ['c']]}, {data: [['d', 'e']]}];
+  expect([1, 2, 4].map(i => getSectionRow(grid, i))).toEqual([
+    {index: 1, column: 1},
+    {index: 2, column: 0},
+    {index: 5, column: 1},
+  ]);
 });

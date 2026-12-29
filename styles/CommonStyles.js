@@ -45,7 +45,10 @@ export let AlbumImageWidth =
   Math.min(windowWidth, windowHeight) / (SettingsManager.isTablet() ? 8 : 4);
 export let AlbumImageHeight =
   AlbumImageWidth * (FullAlbumImageHeight / FullAlbumImageWidth);
-export let AlbumItemHeight = AlbumImageHeight + 1;
+// Line between the rows of the lists (see Helpers.renderSeparator)
+export const SeparatorHeight = StyleSheet.hairlineWidth * 2;
+// Row of an album or a serie in the lists, with its separator
+export let AlbumItemHeight = AlbumImageHeight + SeparatorHeight;
 
 // Styles of the light or dark theme
 const createStyles = isDarkMode => {
@@ -195,7 +198,7 @@ const createStyles = isDarkMode => {
 
     separatorStyle: {
       borderBottomColor: separatorColor,
-      borderBottomWidth: StyleSheet.hairlineWidth * 2,
+      borderBottomWidth: SeparatorHeight,
     },
   });
 };

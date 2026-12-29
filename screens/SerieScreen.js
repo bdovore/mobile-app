@@ -59,7 +59,11 @@ import {
 } from '../components/BrowsedLists';
 import {CollapsableSection} from '../components/CollapsableSection';
 import {OfflineBanner} from '../components/OfflineBanner';
-import {CommonStyles, AlbumItemHeight} from '../styles/CommonStyles';
+import {
+  AlbumImageHeight,
+  CommonStyles,
+  SeparatorHeight,
+} from '../styles/CommonStyles';
 import {CoverImage} from '../components/CoverImage';
 import {ExpandableText} from '../components/ExpandableText';
 import {Icon} from '../components/Icon';
@@ -132,8 +136,8 @@ export const SerieAlbumFilters = {
 
 // Layout of the list mode (see AlbumItem and Helpers.renderSeparator)
 const getItemLayout = makeSectionListItemLayout({
-  itemHeight: AlbumItemHeight,
-  separatorHeight: 1,
+  itemHeight: AlbumImageHeight,
+  separatorHeight: SeparatorHeight,
   sectionHeaderHeight: SectionHeaderHeight,
 });
 
