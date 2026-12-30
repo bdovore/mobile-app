@@ -486,6 +486,8 @@ function AlbumSheet({
       value: Helpers.isoToDate(purchaseDate),
       mode: 'date',
       maximumDate: new Date(),
+      // The years first: an old album would need to go back month by month
+      startOnYearSelection: true,
       onValueChange: onPurchaseDateChange,
     });
   };
@@ -1071,15 +1073,28 @@ function AlbumSheet({
                     <TouchableOpacity
                       onPress={onShowPurchaseDatePicker}
                       title="Date d'achat"
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        marginLeft: 5,
-                      }}>
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        purchaseDate
+                          ? `Date d'achat : ${Helpers.convertDate(
+                              purchaseDate,
+                            )}`
+                          : "Date d'achat"
+                      }
+                      style={[
+                        styles.dateField,
+                        {
+                          backgroundColor: theme.field,
+                          borderColor:
+                            saveStatus('purchaseDate') === 'error'
+                              ? theme.accent
+                              : 'transparent',
+                        },
+                      ]}>
                       <Text
                         style={[
-                          CommonStyles.defaultText,
-                          CommonStyles.linkText,
+                          styles.dateText,
+                          {color: purchaseDate ? theme.text : theme.muted},
                         ]}>
                         {purchaseDate
                           ? Helpers.convertDate(purchaseDate)
@@ -1091,11 +1106,7 @@ function AlbumSheet({
                         status={saveStatus('purchaseDate')}
                         style={styles.dateStatus}
                         idle={
-                          <Icon
-                            name="calendar"
-                            size={18}
-                            color={CommonStyles.markIconDisabled.color}
-                          />
+                          <Icon name="calendar" size={18} color={theme.muted} />
                         }
                       />
                     </TouchableOpacity>
@@ -1162,14 +1173,19 @@ function AlbumSheet({
               </View>
             ) : null}
             {showMore && !comment && !showComment ? (
-              <Text
+              <TouchableOpacity
+                onPress={() => setShowComment(true)}
+                accessibilityRole="button"
                 style={[
-                  CommonStyles.linkText,
-                  {marginTop: 10, textAlign: 'center'},
-                ]}
-                onPress={() => setShowComment(true)}>
-                Ajouter un mémo privé
-              </Text>
+                  styles.actionButton,
+                  styles.memoButton,
+                  {backgroundColor: theme.chip},
+                ]}>
+                <Icon name="note-plus-outline" size={16} color={theme.accent} />
+                <Text style={[styles.actionText, {color: theme.accent}]}>
+                  Ajouter un mémo privé
+                </Text>
+              </TouchableOpacity>
             ) : null}
             {showMore && saveStatus('comment') === 'error'
               ? renderSaveError(SaveErrorMessages.comment)
@@ -1451,6 +1467,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  // As the price beside (see PriceField)
+  dateField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    marginLeft: 8,
+    paddingLeft: 8,
+    paddingRight: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  dateText: {fontSize: 15},
   dateStatus: {
     width: 20,
     marginLeft: 2,
@@ -1532,6 +1560,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
+  memoButton: {alignSelf: 'center', marginTop: 10},
   actionText: {
     fontSize: 13,
     fontWeight: '600',

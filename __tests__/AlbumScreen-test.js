@@ -6,9 +6,17 @@
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Keyboard, Platform, StyleSheet, Text, TextInput} from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+} from 'react-native';
 import {DateTimePickerAndroid} from '@react-native-community/datetimepicker';
 import AlbumScreen from '../screens/AlbumScreen';
+import {Icon} from '../components/Icon';
 import CollectionManager from '../api/CollectionManager';
 import {rebuildSheet} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
@@ -152,14 +160,32 @@ it('shows the saved price again when the collection must be synchronized first',
   expect(input('0,00').props.value).toBe('');
 });
 
-describe('text typed and not saved yet', () => {
-  const showMemo = () =>
-    act(() =>
-      tree.root
-        .findAllByType(Text)
-        .find(text => text.props.children === 'Ajouter un mémo privé')
-        .props.onPress(),
+// Button holding the given text
+const buttonOf = label =>
+  tree.root
+    .findAllByType(TouchableOpacity)
+    .find(node =>
+      node.findAllByType(Text).some(text => text.props.children === label),
     );
+const memoButton = () => buttonOf('Ajouter un mémo privé');
+
+it('shows the memo action as the other ones, with its own icon', () => {
+  const look = button => {
+    const {backgroundColor, borderRadius, paddingHorizontal, paddingVertical} =
+      StyleSheet.flatten(button.props.style);
+    return {backgroundColor, borderRadius, paddingHorizontal, paddingVertical};
+  };
+  const iconOf = button => button.findByType(Icon).props.name;
+  expect(look(memoButton())).toEqual(look(buttonOf('Corriger')));
+  expect(iconOf(memoButton())).toBe('note-plus-outline');
+  // Replaced by the field once pressed
+  act(() => memoButton().props.onPress());
+  expect(memoButton()).toBeUndefined();
+  expect(input('Entrez vos remarques ici')).toBeDefined();
+});
+
+describe('text typed and not saved yet', () => {
+  const showMemo = () => act(() => memoButton().props.onPress());
   const typeOnly = (placeholder, text) =>
     act(() => input(placeholder).props.onChangeText(text));
 
@@ -322,13 +348,7 @@ describe('saving feedback of the memo and the borrower', () => {
       .findAllByProps({testID: 'save-saving'}).length > 0
       ? 'saving'
       : null;
-  const showMemo = () =>
-    act(() =>
-      tree.root
-        .findAllByType(Text)
-        .find(text => text.props.children === 'Ajouter un mémo privé')
-        .props.onPress(),
-    );
+  const showMemo = () => act(() => memoButton().props.onPress());
   const checks = () => tree.root.findAllByProps({name: 'check-circle'}).length;
 
   it('keeps the memo visible while saving, then shows a check', () => {
@@ -441,6 +461,37 @@ describe('saving feedback of the purchase date', () => {
   beforeEach(() => {
     saved.DATE_ACHAT = '2026-01-10 00:00:00';
   });
+
+  if (Platform.OS === 'android') {
+    it('opens the calendar on the years, to reach an old one quickly', () => {
+      expect(picker().startOnYearSelection).toBe(true);
+    });
+
+    it.each([true, false])('is a field as the price (dark: %s)', dark => {
+      global.isDarkMode = dark;
+      rebuildSheet();
+      pick(2026, 3, 15);
+      const look = node => {
+        const {backgroundColor, borderRadius, height} = StyleSheet.flatten(
+          node.props.style,
+        );
+        return {backgroundColor, borderRadius, height};
+      };
+      const field = tree.root.findAll(
+        node => node.props.title === "Date d'achat" && node.props.onPress,
+      )[0];
+      const price = tree.root.findAllByProps({testID: 'price-field'})[0];
+      expect(look(field)).toEqual(look(price));
+      expect(field.props.accessibilityLabel).toBe("Date d'achat : 15/03/2026");
+      const text = field.findByType(Text);
+      expect(text.props.children).toBe('15/03/2026');
+      expect(StyleSheet.flatten(text.props.style).color).toBe(
+        getMenuTheme().text,
+      );
+      global.isDarkMode = false;
+      rebuildSheet();
+    });
+  }
 
   it('keeps the new date shown while saving, then shows a check', () => {
     jest.useFakeTimers();
