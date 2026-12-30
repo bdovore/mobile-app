@@ -755,6 +755,17 @@ export function getAlbumName(album) {
   return title;
 }
 
+// Title alone, for a sheet giving the serie and the volume beside
+export function getAlbumTitle(album) {
+  const title = (album.TITRE_TOME ?? '').trim();
+  return (
+    (album.NUM_TOME > 0 ? title.replace(/(.*), Tome \d+/, '$1') : title) ||
+    getAlbumName(album) ||
+    album.NOM_SERIE ||
+    ''
+  );
+}
+
 export function getAlbumCopyright(album) {
   return album.NOM_EDITEUR + ' / ' + reverseAuteurName(album.depseudo);
 }

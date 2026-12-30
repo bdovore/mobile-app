@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  sheetBar: {marginTop: 12},
+  sheetBar: {justifyContent: 'center'},
   button: {
     width: 36,
     height: 36,

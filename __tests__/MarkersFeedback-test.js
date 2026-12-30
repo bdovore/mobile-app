@@ -74,7 +74,12 @@ const render = element => {
 const album = {ID_TOME: 1, ID_EDITION: 2, ID_SERIE: 3, FLG_ACHAT: 'N'};
 const marker = (tree, text) =>
   tree.root.findAllByType(MarkerButton).find(b => b.props.text === text);
-const press = (tree, text) => act(() => marker(tree, text).props.onPress());
+// Nothing returned: act would wait for the promise of an async handler, and the
+// next tests would not be rendered
+const press = (tree, text) =>
+  act(() => {
+    marker(tree, text).props.onPress();
+  });
 
 it('ne fait défiler les marqueurs que s’ils dépassent, pour laisser le balayage de la fiche', () => {
   const tree = render(<AlbumMarkers item={album} reduceMode={false} />);
@@ -156,3 +161,45 @@ it.each([
     alert.mockRestore();
   },
 );
+
+describe('fiche album', () => {
+  const labels = tree => [
+    ...new Set(
+      tree.root
+        .findAll(node => node.props.accessibilityRole === 'checkbox')
+        .map(node => node.props.accessibilityLabel),
+    ),
+  ];
+
+  it('sépare les grands boutons des marqueurs de l’exemplaire', () => {
+    const status = render(
+      <AlbumMarkers item={album} reduceMode={false} part="status" />,
+    );
+    expect(labels(status)).toEqual(["J'ai"]);
+    const copy = render(
+      <AlbumMarkers item={album} reduceMode={false} part="copy" />,
+    );
+    expect(labels(copy)).toEqual([
+      'Lu',
+      'Prêt',
+      'Ed. Num.',
+      'Cadeau',
+      'Dédicace',
+      'E.O.',
+    ]);
+  });
+
+  it('propose J’ai, Je veux et Ignorer pour un album non possédé', () => {
+    CollectionManager.isAlbumInCollection.mockReturnValue(false);
+    const tree = render(
+      <AlbumMarkers
+        item={album}
+        reduceMode={false}
+        part="status"
+        showExclude
+      />,
+    );
+    expect(labels(tree)).toEqual(["J'ai", 'Je veux', 'Ignorer']);
+    CollectionManager.isAlbumInCollection.mockReturnValue(true);
+  });
+});
