@@ -3,6 +3,7 @@ import renderer, {act} from 'react-test-renderer';
 import {
   Alert,
   Dimensions,
+  ScrollView,
   SectionList,
   Text,
   TouchableOpacity,
@@ -308,9 +309,8 @@ describe('SerieScreen', () => {
     expect(shownTexts()).not.toContain(ERROR);
   });
 
-  it('keeps the list mode unchanged (one album per item, no virtualization)', () => {
+  it('displays one album per item in list mode', () => {
     renderSerie();
-    expect(list().props.disableVirtualization).toBe(true);
     expect(sections()[0].data.map(a => a.ID_TOME)).toEqual(
       albums.map(a => a.ID_TOME),
     );
@@ -319,10 +319,57 @@ describe('SerieScreen', () => {
     expect(list().props.onViewableItemsChanged).toBeUndefined();
   });
 
+  it('only keeps the albums around the visible ones in list mode', () => {
+    jest.useFakeTimers();
+    try {
+      const count = 300;
+      albums = makeAlbums(count);
+      renderSerie();
+      const drawn = () =>
+        tree.root
+          .findAllByType('AlbumItem')
+          .map(row => row.props.item.NUM_TOME);
+      const layout = {width, height: 700};
+      // Rows of 100 and their separators of 1 (see CommonStyles above)
+      const contentSize = {
+        width,
+        height: SectionHeaderHeight + count * 101 - 1,
+      };
+      const scrollView = () => tree.root.findByType(ScrollView).props;
+      act(() => {
+        scrollView().onLayout({nativeEvent: {layout}});
+        scrollView().onContentSizeChange(width, contentSize.height);
+      });
+      act(() => jest.advanceTimersByTime(2000));
+      expect(drawn()).toContain(1);
+      // Down to the end of the list
+      const end = contentSize.height - layout.height;
+      for (let y = 0; y < end + 500; y += 500) {
+        act(() => {
+          scrollView().onScroll({
+            timeStamp: y,
+            nativeEvent: {
+              contentOffset: {x: 0, y: Math.min(y, end)},
+              contentSize,
+              layoutMeasurement: layout,
+            },
+          });
+          jest.advanceTimersByTime(200);
+        });
+      }
+      act(() => jest.advanceTimersByTime(2000));
+      expect(drawn()).toContain(count);
+      expect(drawn()).not.toContain(100);
+      expect(drawn().length).toBeLessThan(100);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('displays albums as virtualized rows of cards in grid mode', () => {
     setGridMode(true);
     renderSerie();
-    expect(list().props.disableVirtualization).toBe(false);
+    expect(list().props.disableVirtualization).toBeFalsy();
     expectGridTuning(albumGridDetailCount(false));
     const rows = sections()[0].data;
     expect(rows).toHaveLength(Math.ceil(albums.length / columns()));
@@ -565,7 +612,6 @@ describe('SerieScreen', () => {
     expect(sections()[0].data.flat()).toHaveLength(albums.length);
     setGridMode(false);
     expect(sections()[0].data).toHaveLength(albums.length);
-    expect(list().props.disableVirtualization).toBe(true);
   });
 });
 
