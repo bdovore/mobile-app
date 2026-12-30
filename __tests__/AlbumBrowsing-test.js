@@ -97,10 +97,17 @@ const prepared = () =>
         typeof node.type === 'string',
     )
     .map(node => textsOf(node).find(text => /^Album \d$/.test(text)));
-const button = label =>
+const cover = () =>
   sheet().find(
-    node => node.props.accessibilityLabel === label && node.props.onPress,
+    node =>
+      node.props.accessibilityLabel === 'Agrandir la couverture' &&
+      node.props.onPress,
   );
+// Proposed to the screen readers, which cannot swipe
+const browseActions = () =>
+  cover().props.accessibilityActions?.map(action => action.label);
+const browse = actionName =>
+  cover().props.onAccessibilityAction({nativeEvent: {actionName}});
 const swipe = async (translationX, velocityX = 0) => {
   await act(async () => {
     fireGestureHandler(getByGestureTestId('pager-pan'), [
@@ -145,10 +152,11 @@ afterEach(async () => {
 
 it('shows the next album with a swipe to the left, the previous one to the right', async () => {
   await open(albums[0], albums);
-  expect(texts()).toContain('1 / 3');
+  // The position is not written: the cover comes first
+  expect(texts()).not.toContain('1 / 3');
   await swipe(-400);
   expect(shown()).toEqual(['Album 2']);
-  expect(texts()).toContain('2 / 3');
+  expect(browseActions()).toEqual(['Album précédent', 'Album suivant']);
   expect(offset()).toBe(0);
   await swipe(400);
   expect(shown()).toEqual(['Album 1']);
@@ -182,7 +190,7 @@ it('stays on the first and the last albums', async () => {
   await swipe(-400);
   expect(shown()).toEqual(['Album 3']);
   expect(offset()).toBe(0);
-  expect(button('Album suivant').props.disabled).toBe(true);
+  expect(browseActions()).toEqual(['Album précédent']);
 });
 
 it('prepares the sheets around the one shown, without asking for their data', async () => {
@@ -222,14 +230,14 @@ it('moves the next sheet beside the current one during the swipe', async () => {
   expect(moves).toEqual([[-100, width - 100]]);
 });
 
-it('changes the album with the buttons, even pressed quickly', async () => {
+it('changes the album from a screen reader, even quickly', async () => {
   await open(albums[0], albums);
-  expect(button('Album précédent').props.disabled).toBe(true);
+  expect(browseActions()).toEqual(['Album suivant']);
   await act(async () => {
-    button('Album suivant').props.onPress();
-    button('Album suivant').props.onPress();
+    browse('next');
+    browse('next');
     // There is no more album
-    button('Album suivant').props.onPress();
+    browse('next');
   });
   await wait();
   expect(shown()).toEqual(['Album 3']);
@@ -266,15 +274,15 @@ it('shows the edition owned of the album reached', async () => {
 it('opens the edition owned from a serie listing another one', async () => {
   // Same album, another edition: found in the list anyway
   await open({...albums[1], ID_EDITION: 99}, albums);
-  expect(texts()).toContain('2 / 3');
+  expect(browseActions()).toEqual(['Album précédent', 'Album suivant']);
 });
 
 it('goes through each edition of the other lists', async () => {
   const editions = [albums[0], {...albums[0], ID_EDITION: 11}, albums[1]];
   await open(editions[0], editions, false);
-  expect(texts()).toContain('1 / 3');
+  expect(browseActions()).toEqual(['Album suivant']);
   await swipe(-400);
-  expect(texts()).toContain('2 / 3');
+  expect(browseActions()).toEqual(['Album précédent', 'Album suivant']);
   expect(CollectionManager.fetchAlbumEditions.mock.calls.at(-1)[0]).toEqual(
     editions[1],
   );
@@ -313,7 +321,7 @@ it('asks nothing to the server for the albums only passed by', async () => {
   // The first one is opened as usual
   expect(APIManager.fetchSimilAlbums.mock.calls.map(c => c[0])).toEqual([1]);
   for (let i = 0; i < 2; i++) {
-    await act(async () => button('Album suivant').props.onPress());
+    await act(async () => browse('next'));
     // Time of the animations only
     await wait(BROWSE_FETCH_DELAY - 1);
   }
@@ -348,19 +356,21 @@ it('saves the memo being typed before changing the album', async () => {
 
 it('goes once through an album listed twice', async () => {
   await open(albums[0], [albums[0], albums[1], albums[0], albums[2]]);
-  expect(texts()).toContain('1 / 3');
+  await swipe(-400);
+  expect(shown()).toEqual(['Album 2']);
+  await swipe(-400);
+  expect(shown()).toEqual(['Album 3']);
+  expect(browseActions()).toEqual(['Album précédent']);
 });
 
 it.each([
   ['opened from elsewhere', undefined],
   ['alone in its serie', [albums[0]]],
   ['missing in the list', [albums[1], albums[2]]],
-])('has no button for an album %s', async (_, siblings) => {
+])('has nothing to browse for an album %s', async (_, siblings) => {
   await open(albums[0], siblings);
   expect(shown()).toEqual(['Album 1']);
-  expect(
-    tree.root.findAllByProps({accessibilityLabel: 'Album suivant'}),
-  ).toHaveLength(0);
+  expect(browseActions()).toBeUndefined();
 });
 
 it('tells the list the last album reached, once', async () => {

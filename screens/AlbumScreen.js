@@ -61,7 +61,6 @@ import {
 } from '../components/CopyDetailsToggle';
 import {PriceField, PriceFieldMessages} from '../components/PriceField';
 import {AttributeInput} from '../components/AttributeInput';
-import {PagerBar} from '../components/PagerBar';
 import {BROWSE_FETCH_DELAY, SwipePager} from '../components/SwipePager';
 import {SaveStatusIcon} from '../components/SaveStatusIcon';
 import {
@@ -129,8 +128,8 @@ function DetailTile({icon, caption, children, theme, accent = false}) {
 }
 
 // Sheet of an album. Opened from a list (see openAlbum), the previous and next
-// albums are reached with a swipe or the buttons: the album is changed in the
-// same screen, so that the back button leaves the sheet.
+// albums are reached with a swipe: the album is changed in the same screen, so
+// that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
   const {item, listId, listIndex, dontShowSerieScreen} = route.params;
   const albums = getBrowsedItems(listId);
@@ -175,14 +174,11 @@ function AlbumScreen({route, navigation}) {
           navigation={navigation}
           active={index === listIndex}
           fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
-          pager={
-            <PagerBar
-              type="album"
-              position={index + 1}
-              count={albums.length}
-              onChange={change}
-            />
-          }
+          browseActions={[
+            index > 0 && {name: 'previous', label: 'Album précédent'},
+            index < albums.length - 1 && {name: 'next', label: 'Album suivant'},
+          ].filter(Boolean)}
+          onBrowse={change}
         />
       )}
     />
@@ -191,14 +187,16 @@ function AlbumScreen({route, navigation}) {
 
 // 'getItem' gives the first album shown: another edition can be chosen.
 // 'active' is false for a sheet prepared beside the one shown: it asks nothing
-// to the server.
+// to the server. The screen readers cannot swipe: they are proposed the
+// 'browseActions' on the cover, which call 'onBrowse' with -1 or 1.
 function AlbumSheet({
   getItem,
   dontShowSerieScreen,
   navigation,
   active = true,
   fetchDelay = 0,
-  pager,
+  browseActions,
+  onBrowse,
 }) {
   const [album, setAlbum] = useState(getItem);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
@@ -232,7 +230,7 @@ function AlbumSheet({
   const isEdited = field => editedFields.current.has(field);
 
   const {width: windowWidth} = useWindowDimensions();
-  const coverWidth = Math.min(FullAlbumImageWidth, windowWidth * 0.35);
+  const coverWidth = Math.min(FullAlbumImageWidth, windowWidth * 0.44);
   const coverStyle = {
     width: coverWidth,
     height: coverWidth * (FullAlbumImageHeight / FullAlbumImageWidth),
@@ -840,13 +838,16 @@ function AlbumSheet({
               },
             ]}
           />
-          {pager}
           {/* Cover, with the main information beside */}
           <View style={styles.heroCard}>
             <TouchableOpacity
               onPress={onShowAlbumImage}
               accessibilityRole="imagebutton"
               accessibilityLabel="Agrandir la couverture"
+              accessibilityActions={browseActions}
+              onAccessibilityAction={({nativeEvent}) =>
+                onBrowse?.(nativeEvent.actionName === 'next' ? 1 : -1)
+              }
               style={styles.heroCover}>
               <CoverImage item={album} category={1} style={coverStyle} />
             </TouchableOpacity>

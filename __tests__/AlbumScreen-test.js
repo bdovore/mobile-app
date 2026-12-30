@@ -535,6 +535,26 @@ describe('header', () => {
     },
   );
 
+  // As large as before the information went beside it
+  it.each([
+    [411, 180],
+    [360, 158],
+    [1280, 180],
+  ])('shows a large cover on a window of %d dp', (windowWidth, expected) => {
+    const {Dimensions} = require('react-native');
+    const initial = Dimensions.get('window');
+    const resize = window => act(() => Dimensions.set({window}));
+    show();
+    resize({...initial, width: windowWidth});
+    const cover = tree.root
+      .findAllByType('CoverImage')
+      .map(node => StyleSheet.flatten(node.props.style))
+      .find(style => style?.width);
+    expect(Math.round(cover.width)).toBe(expected);
+    expect(cover.height / cover.width).toBeCloseTo(244 / 180);
+    resize(initial);
+  });
+
   it('proposes to rate an album owned, only when connected', () => {
     show();
     expect(byId('user-rating').findByType(Text).props.children).toBe('Noter');
