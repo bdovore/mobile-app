@@ -43,11 +43,13 @@ import {useIsFocused} from '@react-navigation/native';
 import {Icon} from '../components/Icon';
 import {IconButton} from '../components/IconButton';
 import {OfflineMessage} from '../components/OfflineMessage';
+import {RecentSearches} from '../components/RecentSearches';
 import {SearchField} from '../components/SearchField';
 import {SectionHeader} from '../components/SectionHeader';
 import {SegmentedControl} from '../components/SegmentedControl';
 import * as API from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
+import {addRecentItem, addRecentSearch} from '../api/RecentSearches';
 import SettingsManager from '../api/SettingsManager';
 import {useConnectivity} from '../hooks/useConnectivity';
 import {useCatalogue} from '../api/useCatalogue';
@@ -382,8 +384,9 @@ function ResultRow({kind, item, isOpen, onPress}) {
 }
 
 // 'onWiden' searches again in all the collection genres (shown when the
-// search is filtered on one of them, params.rayon)
-function CatalogueList({params, open, onWiden}) {
+// search is filtered on one of them, params.rayon), 'onUse' is called when a
+// result is pressed, 'header' is shown above the results
+function CatalogueList({params, open, onWiden, onUse, header}) {
   const theme = getMenuTheme();
   const {page, busy, error, load} = useCatalogue(params);
   const [expanded, setExpanded] = useState(null);
@@ -414,32 +417,44 @@ function CatalogueList({params, open, onWiden}) {
       keyExtractor={item => String(item.id)}
       extraData={expanded}
       ListHeaderComponent={
-        params.rayon && params.q && sections.length ? (
-          <View style={[styles.filterNotice, {backgroundColor: theme.chip}]}>
-            <Icon name="filter-variant" size={16} color={theme.muted} />
-            <Text
-              style={[styles.noticeText, styles.flex, {color: theme.muted}]}>
-              Filtré sur{' '}
-              <Text style={[styles.noticeStrong, {color: theme.text}]}>
-                {params.rayon}
+        <>
+          {header}
+          {params.rayon && params.q && sections.length ? (
+            <View style={[styles.filterNotice, {backgroundColor: theme.chip}]}>
+              <Icon name="filter-variant" size={16} color={theme.muted} />
+              <Text
+                style={[styles.noticeText, styles.flex, {color: theme.muted}]}>
+                Filtré sur{' '}
+                <Text style={[styles.noticeStrong, {color: theme.text}]}>
+                  {params.rayon}
+                </Text>
               </Text>
-            </Text>
-            <Pressable onPress={onWiden} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.noticeAction, {color: theme.accent}]}>
-                Élargir à tous les rayons
+              <Pressable
+                onPress={onWiden}
+                hitSlop={8}
+                accessibilityRole="button">
+                <Text style={[styles.noticeAction, {color: theme.accent}]}>
+                  Élargir à tous les rayons
+                </Text>
+              </Pressable>
+            </View>
+          ) : page?.sort === 'trending' && !params.q ? (
+            <SectionHeader title="Séries qui font l’actu" icon="fire" />
+          ) : !params.q && sections.length ? (
+            // Separates the list from the recent searches
+            <SectionHeader
+              title={names[params.scope]}
+              icon={icons[params.scope]}
+            />
+          ) : page?.approximate ? (
+            <View style={styles.notice}>
+              <Icon name="information-outline" size={16} color={theme.muted} />
+              <Text style={[styles.noticeText, {color: theme.muted}]}>
+                Résultats proches de votre recherche
               </Text>
-            </Pressable>
-          </View>
-        ) : page?.sort === 'trending' && !params.q ? (
-          <SectionHeader title="Séries qui font l’actu" icon="fire" />
-        ) : page?.approximate ? (
-          <View style={styles.notice}>
-            <Icon name="information-outline" size={16} color={theme.muted} />
-            <Text style={[styles.noticeText, {color: theme.muted}]}>
-              Résultats proches de votre recherche
-            </Text>
-          </View>
-        ) : null
+            </View>
+          ) : null}
+        </>
       }
       renderSectionHeader={({section}) =>
         params.scope === 'all' ? (
@@ -462,6 +477,7 @@ function CatalogueList({params, open, onWiden}) {
               isOpen={isOpen}
               onPress={() => {
                 Keyboard.dismiss();
+                onUse?.();
                 if (isSeries) {
                   setExpanded(isOpen ? null : item.id);
                 } else {
@@ -596,6 +612,7 @@ export default function SearchScreen({navigation}) {
         }
       }
       if (!controller.signal.aborted) {
+        addRecentItem(kind, row);
         navigation.push(screen, kind === 'aut' ? {author: item} : {item});
       }
     } catch (e) {
@@ -604,6 +621,19 @@ export default function SearchScreen({navigation}) {
       }
     }
   }
+
+  // The search is typed letter by letter: it is only kept once it is submitted
+  // or one of its results is used
+  const rememberSearch = () => addRecentSearch(query);
+
+  // A search done again is not limited by the filters of the previous one
+  const searchAgain = recentSearch => {
+    Keyboard.dismiss();
+    setScope('all');
+    setGenre('0');
+    setText(recentSearch);
+    addRecentSearch(recentSearch);
+  };
 
   if (!online) {
     return (
@@ -640,6 +670,7 @@ export default function SearchScreen({navigation}) {
           placeholder="Titre, auteur ou ISBN…"
           accessibilityLabel="Rechercher dans le catalogue"
           maxLength={120}
+          onSubmitEditing={rememberSearch}
         />
         <IconButton
           icon="barcode-scan"
@@ -662,6 +693,7 @@ export default function SearchScreen({navigation}) {
           key={JSON.stringify(browse)}
           params={browse}
           open={open}
+          header={<RecentSearches onSearch={searchAgain} onOpen={open} />}
         />
       </View>
       {!!query && (
@@ -669,6 +701,7 @@ export default function SearchScreen({navigation}) {
           params={search}
           open={open}
           onWiden={() => setGenre('0')}
+          onUse={rememberSearch}
         />
       )}
     </View>
