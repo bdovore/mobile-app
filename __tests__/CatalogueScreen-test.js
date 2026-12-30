@@ -10,6 +10,7 @@ jest.mock('../components/Icon', () => ({Icon: () => null}));
 jest.mock('../components/CoverImage', () => ({CoverImage: () => null}));
 jest.mock('../api/Helpers', () => ({
   toDict: value => value,
+  lowerCaseNoAccentuatedChars: value => value.toLowerCase(),
   renderSeparator: () => null,
   pluralize: (nb, word) => word + (nb > 1 ? 's' : ''),
 }));
