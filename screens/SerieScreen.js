@@ -769,10 +769,8 @@ function SerieSheet({item, navigation, active = true, fetchDelay = 0, pager}) {
           style={{flex: 1, marginTop: 5, marginHorizontal: 1}}
           ref={sectionListRef}
           maxToRenderPerBatch={10}
-          // Virtualization is disabled in list mode to avoid an end of list glitch
-          // (see e35338b). Grid rows are much taller, rendering all of them at
-          // once would load every cover of the serie.
-          disableVirtualization={!gridMode}
+          // Only the rows around the visible ones are drawn: up to three sheets
+          // are there at once (see SwipePager), with hundreds of albums each
           windowSize={10}
           {...getListTuning(albumGridDetailCount(false))}
           sections={sections}
