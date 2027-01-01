@@ -36,6 +36,23 @@ describe('settings loading', () => {
     await SettingsManager.whenLoaded();
     expect(global.collectionFetched).toBe(true);
   });
+
+  it('synchronizes once the collection downloaded without the new fields', async () => {
+    await AsyncStorage.multiSet([
+      ['collectionFetched', '1'],
+      ['localTimestamp', '2026-12-01 10:00:00'],
+    ]);
+    await loadSettings().SettingsManager.whenLoaded();
+    expect(global.localTimestamp).toBeNull();
+    expect(await AsyncStorage.getItem('localTimestamp')).toBeNull();
+    // Still there, to be displayed
+    expect(global.collectionFetched).toBe(true);
+
+    // Synchronized, then the app is started again
+    await AsyncStorage.setItem('localTimestamp', '2027-01-01 10:00:00');
+    await loadSettings().SettingsManager.whenLoaded();
+    expect(global.localTimestamp).toBe('2027-01-01 10:00:00');
+  });
 });
 
 describe('tablet detection', () => {

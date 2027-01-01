@@ -21,6 +21,7 @@ jest.mock('../api/APIManager', () => ({
 import * as Helpers from '../api/Helpers';
 import * as APIManager from '../api/APIManager';
 import CollectionManager from '../api/CollectionManager';
+import {CopyDetailParams, getCopyDetailParams} from '../api/CopyDetails';
 
 describe('purchase date helpers', () => {
   it('converts between ISO strings and local dates', () => {
@@ -399,6 +400,74 @@ const TEST_PASSWD = 'reacttest';
         expect(parseFloat(updated.cote)).toBeCloseTo(23.45);
       } finally {
         await majCollection(albumParams(original));
+      }
+    });
+
+    it('saves, keeps and clears the private details of a copy', async () => {
+      const original = (await fetchUserAlbums())[0];
+      const edition = original.ID_EDITION;
+      // As the app does: the texts in the POST body
+      const save = async details => {
+        const resp = await realFetch(
+          `${BASE_URL}/macollection/majcollection?api_version=2&API_TOKEN=${encodeURIComponent(
+            token,
+          )}`,
+          {
+            method: 'POST',
+            headers: {
+              'User-Agent': 'bdovore test',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: new URLSearchParams({
+              id_edition: edition,
+              ...details,
+            }).toString(),
+          },
+        );
+        expect((await resp.json()).error).toBe('');
+      };
+      const valuesOf = album =>
+        Object.fromEntries(
+          Object.keys(CopyDetailParams).map(field => [
+            field,
+            String(album[field] ?? ''),
+          ]),
+        );
+      // The server gives the details, even without value
+      for (const field of Object.keys(CopyDetailParams)) {
+        expect(original).toHaveProperty(field);
+      }
+      const details = {
+        ETAGERE: 'Étagère de test – B3',
+        ETAT: '4',
+        VENDEUR: 'Bulles & Cie',
+        FLG_A_VENDRE: 'O',
+        FLG_TIRAGE_LIMITE: 'O',
+        NUM_EXEMPLAIRE: '042',
+        NB_TIRAGE: '300',
+      };
+      const fields = Object.keys(details);
+      try {
+        await save(getCopyDetailParams(details, fields));
+        expect(valuesOf(await fetchAlbum(edition))).toEqual(details);
+
+        // Kept when another attribute is changed without giving them
+        const result = await majCollection(albumParams(original));
+        expect(result.error).toBe('');
+        expect(valuesOf(await fetchAlbum(edition))).toEqual(details);
+
+        await save(getCopyDetailParams({}, fields));
+        expect(valuesOf(await fetchAlbum(edition))).toEqual({
+          ETAGERE: '',
+          ETAT: '',
+          VENDEUR: '',
+          FLG_A_VENDRE: 'N',
+          FLG_TIRAGE_LIMITE: 'N',
+          NUM_EXEMPLAIRE: '',
+          NB_TIRAGE: '',
+        });
+      } finally {
+        await save(getCopyDetailParams(original, fields));
       }
     });
   },

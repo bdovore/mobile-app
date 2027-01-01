@@ -37,6 +37,7 @@ import {resumeRequests} from './Network';
 let globs = [
   ['autoSync', true],
   ['collectionFetched', false],
+  ['collectionFieldsVersion', null],
   ['confirmDeletion', true],
   ['explicitContent', false],
   ['forceOffline', false],
@@ -54,6 +55,11 @@ let globs = [
   ['showExcludedAlbums', true],
   ['sponsorsList', null],
 ];
+
+// To change when fields are added to the albums of the local collection: it is
+// then synchronized once again, to get them. Not '0' nor '1', which are loaded
+// as booleans.
+export const COLLECTION_FIELDS_VERSION = '2';
 
 // Target width (in dp) of a grid cell for each cover size setting.
 export const GridSizes = {
@@ -254,6 +260,7 @@ class CSettingsManager {
           global.isConnected = false;
         }
         this.notifyConnectivity();
+        await this.checkCollectionFields();
         await AuthManager.initialize();
         global.settingsLoaded = true;
         this.resolveLoaded();
@@ -262,6 +269,26 @@ class CSettingsManager {
         global.settingsLoaded = true;
         this.resolveLoaded();
       });
+  }
+
+  // The collection downloaded by a previous version of the app lacks the new
+  // fields: it is no longer considered in sync, but can still be displayed
+  async checkCollectionFields() {
+    if (global.collectionFieldsVersion === COLLECTION_FIELDS_VERSION) {
+      return;
+    }
+    global.localTimestamp = null;
+    global.collectionFieldsVersion = COLLECTION_FIELDS_VERSION;
+    try {
+      // The timestamp first: if the app stops in between, it is done again
+      await AsyncStorage.removeItem('localTimestamp');
+      await AsyncStorage.setItem(
+        'collectionFieldsVersion',
+        COLLECTION_FIELDS_VERSION,
+      );
+    } catch (error) {
+      console.debug(error);
+    }
   }
 
   // Wait for the saved settings and the session to be loaded

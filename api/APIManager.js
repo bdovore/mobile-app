@@ -832,8 +832,8 @@ function onCollectionUpdated({timestamp, previous_timestamp: previous}) {
 }
 
 // bodyParams: parameters sent in a POST body rather than in the URL, for the
-// free texts (comment, borrower) which may be long and should not end up in the
-// server logs. Only majcollection reads them there.
+// free texts (comment, borrower, shelf...) which may be long and should not end
+// up in the server logs. Only majcollection reads them there.
 export async function updateCollection(
   func,
   callback,
@@ -867,7 +867,14 @@ export async function updateCollection(
 }
 
 // Free texts of majcollection, sent in the POST body
-const MAJ_COLLECTION_BODY_PARAMS = ['comment', 'nom_pret', 'email_pret'];
+const MAJ_COLLECTION_BODY_PARAMS = [
+  'comment',
+  'nom_pret',
+  'email_pret',
+  'etagere',
+  'vendeur',
+  'num_exemplaire',
+];
 
 export async function updateAlbumInCollection(id_tome, callback, params = {}) {
   const urlParams = {id_tome};
