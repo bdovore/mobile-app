@@ -6,9 +6,17 @@
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {Keyboard, Platform, Text, TextInput} from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+} from 'react-native';
 import {DateTimePickerAndroid} from '@react-native-community/datetimepicker';
 import AlbumScreen from '../screens/AlbumScreen';
+import {Icon} from '../components/Icon';
 import CollectionManager from '../api/CollectionManager';
 import {rebuildSheet} from '../styles/CommonStyles';
 import {getMenuTheme} from '../styles/MenuTheme';
@@ -102,6 +110,12 @@ beforeEach(() => {
 
 afterEach(() => act(() => tree.unmount()));
 
+// 'status': J'ai, Je veux, Ignorer; 'copy': Lu, Prêt...
+const markers = part =>
+  tree.root
+    .findAllByType('AlbumMarkers')
+    .find(node => node.props.part === part);
+
 const input = placeholder =>
   tree.root
     .findAllByType(TextInput)
@@ -146,14 +160,32 @@ it('shows the saved price again when the collection must be synchronized first',
   expect(input('0,00').props.value).toBe('');
 });
 
-describe('text typed and not saved yet', () => {
-  const showMemo = () =>
-    act(() =>
-      tree.root
-        .findAllByType(Text)
-        .find(text => text.props.children === 'Ajouter un mémo privé')
-        .props.onPress(),
+// Button holding the given text
+const buttonOf = label =>
+  tree.root
+    .findAllByType(TouchableOpacity)
+    .find(node =>
+      node.findAllByType(Text).some(text => text.props.children === label),
     );
+const memoButton = () => buttonOf('Ajouter un mémo privé');
+
+it('shows the memo action as the other ones, with its own icon', () => {
+  const look = button => {
+    const {backgroundColor, borderRadius, paddingHorizontal, paddingVertical} =
+      StyleSheet.flatten(button.props.style);
+    return {backgroundColor, borderRadius, paddingHorizontal, paddingVertical};
+  };
+  const iconOf = button => button.findByType(Icon).props.name;
+  expect(look(memoButton())).toEqual(look(buttonOf('Corriger')));
+  expect(iconOf(memoButton())).toBe('note-plus-outline');
+  // Replaced by the field once pressed
+  act(() => memoButton().props.onPress());
+  expect(memoButton()).toBeUndefined();
+  expect(input('Entrez vos remarques ici')).toBeDefined();
+});
+
+describe('text typed and not saved yet', () => {
+  const showMemo = () => act(() => memoButton().props.onPress());
   const typeOnly = (placeholder, text) =>
     act(() => input(placeholder).props.onChangeText(text));
 
@@ -190,7 +222,7 @@ describe('text typed and not saved yet', () => {
     showMemo();
     typeOnly('Entrez vos remarques ici', 'Très bon état');
     // Lu, Prêt...: the screen shows the saved values again
-    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    act(() => markers('copy').props.refreshCallback());
     expect(input('Entrez vos remarques ici').props.value).toBe('Très bon état');
     // and still saves it
     closeKeyboard();
@@ -203,7 +235,7 @@ describe('text typed and not saved yet', () => {
     saved.NOM_PRET = 'Jacques';
     const callback = CollectionManager.setAlbumBorrower.mock.calls[0][2];
     act(() => callback({error: ''}));
-    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    act(() => markers('copy').props.refreshCallback());
     expect(input('Nom').props.value).toBe('Jacques');
     // Already saved: closing the keyboard sends nothing more
     closeKeyboard();
@@ -225,7 +257,7 @@ describe('text typed and not saved yet', () => {
     closeKeyboard();
     const callback = CollectionManager.setAlbumComment.mock.calls[0][2];
     act(() => callback({error: 'Erreur de connexion au serveur.'}));
-    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    act(() => markers('copy').props.refreshCallback());
     expect(input('Entrez vos remarques ici').props.value).toBe('Très bon état');
     closeKeyboard();
     expect(CollectionManager.setAlbumComment).toHaveBeenCalledTimes(2);
@@ -275,7 +307,7 @@ describe('saving feedback of the price', () => {
 
   it('does not replace an invalid price typed on refresh', () => {
     type('0,00', '12,5x');
-    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    act(() => markers('copy').props.refreshCallback());
     expect(input('0,00').props.value).toBe('12,5x');
   });
 
@@ -316,13 +348,7 @@ describe('saving feedback of the memo and the borrower', () => {
       .findAllByProps({testID: 'save-saving'}).length > 0
       ? 'saving'
       : null;
-  const showMemo = () =>
-    act(() =>
-      tree.root
-        .findAllByType(Text)
-        .find(text => text.props.children === 'Ajouter un mémo privé')
-        .props.onPress(),
-    );
+  const showMemo = () => act(() => memoButton().props.onPress());
   const checks = () => tree.root.findAllByProps({name: 'check-circle'}).length;
 
   it('keeps the memo visible while saving, then shows a check', () => {
@@ -367,7 +393,7 @@ describe('saving feedback of the memo and the borrower', () => {
     expect(errors()).toEqual([
       'Mémo non enregistré : il sera renvoyé à la prochaine modification',
     ]);
-    act(() => tree.root.findByType('AlbumMarkers').props.refreshCallback());
+    act(() => markers('copy').props.refreshCallback());
     expect(input(MEMO).props.value).toBe('Très bon état');
   });
 
@@ -436,6 +462,37 @@ describe('saving feedback of the purchase date', () => {
     saved.DATE_ACHAT = '2026-01-10 00:00:00';
   });
 
+  if (Platform.OS === 'android') {
+    it('opens the calendar on the years, to reach an old one quickly', () => {
+      expect(picker().startOnYearSelection).toBe(true);
+    });
+
+    it.each([true, false])('is a field as the price (dark: %s)', dark => {
+      global.isDarkMode = dark;
+      rebuildSheet();
+      pick(2026, 3, 15);
+      const look = node => {
+        const {backgroundColor, borderRadius, height} = StyleSheet.flatten(
+          node.props.style,
+        );
+        return {backgroundColor, borderRadius, height};
+      };
+      const field = tree.root.findAll(
+        node => node.props.title === "Date d'achat" && node.props.onPress,
+      )[0];
+      const price = tree.root.findAllByProps({testID: 'price-field'})[0];
+      expect(look(field)).toEqual(look(price));
+      expect(field.props.accessibilityLabel).toBe("Date d'achat : 15/03/2026");
+      const text = field.findByType(Text);
+      expect(text.props.children).toBe('15/03/2026');
+      expect(StyleSheet.flatten(text.props.style).color).toBe(
+        getMenuTheme().text,
+      );
+      global.isDarkMode = false;
+      rebuildSheet();
+    });
+  }
+
   it('keeps the new date shown while saving, then shows a check', () => {
     jest.useFakeTimers();
     pick(2026, 3, 15);
@@ -488,45 +545,149 @@ describe('saving feedback of the purchase date', () => {
   });
 });
 
-describe('own rating', () => {
-  const pillTexts = () =>
+describe('header', () => {
+  const show = (item, params = {}) => {
+    const navigation = {push: jest.fn(), addListener: () => () => {}};
+    act(() => tree.unmount());
+    act(() => {
+      tree = renderer.create(
+        <AlbumScreen
+          route={{params: {item: {...album, ...item}, ...params}}}
+          navigation={navigation}
+        />,
+      );
+    });
+  };
+  const textOf = node =>
+    [node.props.children]
+      .flat(3)
+      .map(child => (child?.props ? textOf(child) : child ?? ''))
+      .join('');
+  const byId = testID => tree.root.findAllByProps({testID})[0];
+  const sections = () =>
     tree.root
-      .findByProps({testID: 'user-rating-pill'})
-      .findAllByType(Text)
-      .filter(node => typeof node.props.children === 'string');
-  const colorOf = node =>
-    [node.props.style].flat().reduce((acc, s) => ({...acc, ...s}), {}).color;
+      .findAll(node => node.props.sectionName)
+      .map(node => node.props.sectionName);
 
   it.each([true, false])(
-    'stays readable on the cover (dark mode: %s)',
+    'shows the own rating beside "J\'ai", readable on the cover (dark: %s)',
     dark => {
       global.isDarkMode = dark;
       CollectionManager.getUserRating.mockReturnValue({note: 5});
-      act(() =>
-        tree.update(
-          <AlbumScreen
-            route={{params: {item: album}}}
-            navigation={{push: jest.fn(), addListener: () => () => {}}}
-          />,
-        ),
-      );
+      show();
+      const rating = byId('user-rating');
       const theme = getMenuTheme();
-      const [value, caption] = pillTexts();
-      expect(value.props.children).toBe('2.5');
-      // Neutral text instead of red on red
-      expect(colorOf(value)).toBe(theme.text);
-      expect(colorOf(caption)).toBe(theme.muted);
-      const pill = [
-        tree.root.findByProps({testID: 'user-rating-pill'}).props.style,
-      ]
-        .flat(2)
-        .reduce((acc, s) => ({...acc, ...s}), {});
-      expect(pill.backgroundColor).toBe(theme.chip);
-      expect(pill.borderColor).toBe(theme.accent);
+      const label = rating.findByType(Text);
+      expect(label.props.children).toBe('Ma note : 2.5');
+      expect(StyleSheet.flatten(label.props.style).color).toBe(theme.text);
+      expect(rating.props.accessibilityRole ?? 'button').toBe('button');
       CollectionManager.getUserRating.mockReturnValue(0);
       global.isDarkMode = false;
     },
   );
+
+  // As large as before the information went beside it
+  it.each([
+    [411, 180],
+    [360, 158],
+    [1280, 180],
+  ])('shows a large cover on a window of %d dp', (windowWidth, expected) => {
+    const {Dimensions} = require('react-native');
+    const initial = Dimensions.get('window');
+    const resize = window => act(() => Dimensions.set({window}));
+    show();
+    resize({...initial, width: windowWidth});
+    const cover = tree.root
+      .findAllByType('CoverImage')
+      .map(node => StyleSheet.flatten(node.props.style))
+      .find(style => style?.width);
+    expect(Math.round(cover.width)).toBe(expected);
+    expect(cover.height / cover.width).toBeCloseTo(244 / 180);
+    resize(initial);
+  });
+
+  it('proposes to rate an album owned, only when connected', () => {
+    show();
+    expect(byId('user-rating').findByType(Text).props.children).toBe('Noter');
+    global.isConnected = false;
+    show();
+    expect(byId('user-rating')).toBeUndefined();
+  });
+
+  it('only shows the status buttons for an album not owned', () => {
+    CollectionManager.isAlbumInCollection.mockReturnValue(false);
+    show();
+    expect(markers('status')).toBeDefined();
+    expect(markers('copy')).toBeUndefined();
+    expect(byId('user-rating')).toBeUndefined();
+    expect(sections()).not.toContain('Collection');
+
+    // Added with "J'ai": its section appears
+    CollectionManager.isAlbumInCollection.mockReturnValue(true);
+    act(() => markers('status').props.refreshCallback());
+    expect(markers('copy')).toBeDefined();
+    expect(sections()).toContain('Collection');
+  });
+
+  it('gives the serie, the title and the volume, and leaves the rest to "Infos Album"', () => {
+    show({
+      TITRE_TOME: 'Le phare, Tome 3',
+      NUM_TOME: 3,
+      NOM_GENRE: 'Fantastique',
+      scpseudo: 'Morel, Anna',
+      depseudo: 'Lenoir, Hugo',
+      copseudo: 'Caradec, Inès',
+    });
+    expect(textOf(byId('hero-title'))).toBe('Le phare');
+    expect(byId('hero-infos').findAllByType(Text).map(textOf)).toEqual([
+      'Série',
+      'Le phare',
+      'Tome 3',
+    ]);
+    const texts = tree.root.findAllByType(Text).map(textOf);
+    expect(texts).toContain('Fantastique');
+    expect(texts).toContain('Hugo Lenoir');
+  });
+
+  it('does not repeat the serie as the title of a volume without its own', () => {
+    show({TITRE_TOME: 'Série, Tome 2', NUM_TOME: 2, NOM_GENRE: 'Humour'});
+    expect(textOf(byId('hero-title'))).toBe('Tome 2');
+    const texts = tree.root.findAllByType(Text).map(textOf);
+    expect(texts.filter(text => text === 'Série')).toHaveLength(1);
+    expect(texts).toContain('Humour');
+  });
+
+  it('writes the name of a one shot once, and still opens its serie', () => {
+    show({TITRE_TOME: 'Série'});
+    const names = () =>
+      tree.root
+        .findAllByType(Text)
+        .map(textOf)
+        .filter(text => text === 'Série');
+    expect(names()).toHaveLength(1);
+    expect(textOf(byId('hero-serie').findByType(Text))).toBe('Voir la série');
+    show({TITRE_TOME: 'Série'}, {dontShowSerieScreen: true});
+    expect(names()).toHaveLength(1);
+    expect(byId('hero-serie')).toBeUndefined();
+  });
+
+  it('writes a long title smaller, without cutting it', () => {
+    const styleOf = title => {
+      show({TITRE_TOME: title});
+      expect(byId('hero-title').props.numberOfLines).toBeUndefined();
+      return StyleSheet.flatten(byId('hero-title').props.style).fontSize;
+    };
+    expect(styleOf('Un titre vraiment très long '.repeat(3))).toBeLessThan(
+      styleOf('Court'),
+    );
+  });
+
+  it('does not open the serie from which the album was opened', () => {
+    show({}, {dontShowSerieScreen: true});
+    expect(byId('hero-serie').props.disabled).toBe(true);
+    show();
+    expect(byId('hero-serie').props.disabled).toBe(false);
+  });
 });
 
 it('shows the readers reviews with the same icon as in the menu', () => {
@@ -542,7 +703,7 @@ it('shows that the album is excluded once the server tells it', () => {
   const {fetchExcludeStatusOfSerieAlbums} = require('../api/APIManager');
   const [, onFetched] = fetchExcludeStatusOfSerieAlbums.mock.calls[0];
   // The marker reads the flag while it is rendered: a new element is needed
-  const marker = () => tree.root.findByType('AlbumMarkers').props;
+  const marker = () => markers('status').props;
   const before = marker();
   CollectionManager.isAlbumExcluded.mockReturnValueOnce(true);
   act(() => onFetched({error: '', items: ['0']}));

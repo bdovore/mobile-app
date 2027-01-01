@@ -35,6 +35,8 @@ export function getMenuTheme() {
   return {
     dark,
     accent: dark ? bdovorlightred : bdovored,
+    // Links written on a cover: the red of the dark theme is too dark there
+    link: dark ? '#ff7a70' : bdovored,
     sheet: dark ? '#1c1c1c' : '#f2f2f7',
     screen: dark ? '#1c1c1c' : '#ffffff',
     card: dark ? '#242424' : '#ffffff',

@@ -38,6 +38,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 import DateTimePicker, {
@@ -60,10 +61,14 @@ import {
 } from '../components/CopyDetailsToggle';
 import {PriceField, PriceFieldMessages} from '../components/PriceField';
 import {AttributeInput} from '../components/AttributeInput';
-import {PagerBar} from '../components/PagerBar';
 import {BROWSE_FETCH_DELAY, SwipePager} from '../components/SwipePager';
 import {SaveStatusIcon} from '../components/SaveStatusIcon';
-import {CommonStyles} from '../styles/CommonStyles';
+import {
+  CommonStyles,
+  FullAlbumImageHeight,
+  FullAlbumImageWidth,
+} from '../styles/CommonStyles';
+import {StatusButton} from '../components/StatusButton';
 import {CoverImage} from '../components/CoverImage';
 import {Icon} from '../components/Icon';
 import {getMenuTheme} from '../styles/MenuTheme';
@@ -84,6 +89,9 @@ const AUTHOR_ROLE_ICONS = {
   dessin: 'draw',
   couleurs: 'palette-outline',
 };
+
+// Beyond, the title is written smaller beside the cover
+const LongTitleLength = 45;
 
 // Messages under the attributes of the album in the collection not saved
 const SaveErrorMessages = {
@@ -120,8 +128,8 @@ function DetailTile({icon, caption, children, theme, accent = false}) {
 }
 
 // Sheet of an album. Opened from a list (see openAlbum), the previous and next
-// albums are reached with a swipe or the buttons: the album is changed in the
-// same screen, so that the back button leaves the sheet.
+// albums are reached with a swipe: the album is changed in the same screen, so
+// that the back button leaves the sheet.
 function AlbumScreen({route, navigation}) {
   const {item, listId, listIndex, dontShowSerieScreen} = route.params;
   const albums = getBrowsedItems(listId);
@@ -166,14 +174,11 @@ function AlbumScreen({route, navigation}) {
           navigation={navigation}
           active={index === listIndex}
           fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
-          pager={
-            <PagerBar
-              type="album"
-              position={index + 1}
-              count={albums.length}
-              onChange={change}
-            />
-          }
+          browseActions={[
+            index > 0 && {name: 'previous', label: 'Album précédent'},
+            index < albums.length - 1 && {name: 'next', label: 'Album suivant'},
+          ].filter(Boolean)}
+          onBrowse={change}
         />
       )}
     />
@@ -182,14 +187,16 @@ function AlbumScreen({route, navigation}) {
 
 // 'getItem' gives the first album shown: another edition can be chosen.
 // 'active' is false for a sheet prepared beside the one shown: it asks nothing
-// to the server.
+// to the server. The screen readers cannot swipe: they are proposed the
+// 'browseActions' on the cover, which call 'onBrowse' with -1 or 1.
 function AlbumSheet({
   getItem,
   dontShowSerieScreen,
   navigation,
   active = true,
   fetchDelay = 0,
-  pager,
+  browseActions,
+  onBrowse,
 }) {
   const [album, setAlbum] = useState(getItem);
   const [albumEditionsData, setAlbumEditionsData] = useState([]);
@@ -201,7 +208,9 @@ function AlbumSheet({
   const [price, setPrice] = useState('');
   const [editionIndex, setEditionIndex] = useState(0);
   const [editionsLoaded, setEditionsLoaded] = useState(false);
-  const [isAlbumInCollection, setIsAlbumInCollection] = useState(false);
+  const [isAlbumInCollection, setIsAlbumInCollection] = useState(() =>
+    CollectionManager.isAlbumInCollection(album),
+  );
   const [showComment, setShowComment] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showEditionsChooser, setShowEditionsChooser] = useState(false);
@@ -220,7 +229,14 @@ function AlbumSheet({
   const onEdited = field => editedFields.current.add(field);
   const isEdited = field => editedFields.current.has(field);
 
-  const tome = Helpers.getAlbumName(album);
+  const {width: windowWidth} = useWindowDimensions();
+  const coverWidth = Math.min(FullAlbumImageWidth, windowWidth * 0.44);
+  const coverStyle = {
+    width: coverWidth,
+    height: coverWidth * (FullAlbumImageHeight / FullAlbumImageWidth),
+    marginLeft: 0,
+    marginRight: 0,
+  };
 
   // Stable, calls the current functions (the effect below runs once per album)
   const loadAlbum = useLatestCallback(() => {
@@ -470,6 +486,8 @@ function AlbumSheet({
       value: Helpers.isoToDate(purchaseDate),
       mode: 'date',
       maximumDate: new Date(),
+      // The years first: an old album would need to go back month by month
+      startOnYearSelection: true,
       onValueChange: onPurchaseDateChange,
     });
   };
@@ -569,7 +587,7 @@ function AlbumSheet({
       return null;
     }
     return (
-      <View style={styles.authors}>
+      <View>
         {groups.map(({label, roles, authors}) => (
           <View key={label} style={styles.authorRow}>
             <Text style={[styles.authorNames, {color: theme.text}]}>
@@ -780,6 +798,20 @@ function AlbumSheet({
     }
   };
 
+  const userRating = getUserRating();
+
+  // Many albums are only named after their serie, already written above: the
+  // volume is their title
+  const albumTitle = Helpers.getAlbumTitle(album);
+  const isVolumeTitle = album.NUM_TOME > 0 && albumTitle === album.NOM_SERIE;
+  const title = isVolumeTitle ? getTomeLabel() : albumTitle;
+  // A one shot is named as its serie: written once, as the title
+  const serieLabel =
+    title !== album.NOM_SERIE
+      ? album.NOM_SERIE
+      : dontShowSerieScreen
+      ? null
+      : 'Voir la série';
   return (
     <View style={CommonStyles.screenStyle}>
       {/* Changes to the collection are not possible offline */}
@@ -790,7 +822,7 @@ function AlbumSheet({
         style={{margin: 0}}
         bottomOffset={24}
         keyboardShouldPersistTaps="handled">
-        {/* Header: cover over a blurred copy of itself, title, ratings and comment actions */}
+        {/* Header, over a blurred copy of the cover */}
         <View style={styles.hero}>
           {canShowCoverBackground ? (
             <Image
@@ -808,107 +840,101 @@ function AlbumSheet({
               },
             ]}
           />
-          <TouchableOpacity onPress={onShowAlbumImage} style={styles.heroCover}>
-            <CoverImage
-              item={album}
-              category={1}
-              style={CommonStyles.fullAlbumImageStyle}
-            />
-          </TouchableOpacity>
-          {pager}
-          <Text style={[styles.heroTitle, {color: theme.text}]}>{tome}</Text>
-
-          {/* Rating, comments and own rating on a single line */}
-          <View style={styles.heroPills}>
-            {album.MOYENNE_NOTE_TOME ? (
-              <View style={[styles.heroPill, {backgroundColor: theme.chip}]}>
-                <Icon
-                  name="star"
-                  size={16}
-                  color={CommonStyles.ratingStarColor.color}
-                />
-                <Text style={[styles.heroPillValue, {color: theme.text}]}>
-                  {(parseFloat(album.MOYENNE_NOTE_TOME) / 2).toFixed(1)}
-                </Text>
-                {album.NB_NOTE_TOME > 0 ? (
-                  <Text style={[styles.heroPillCaption, {color: theme.muted}]}>
-                    ({album.NB_NOTE_TOME})
+          {/* Cover, with the main information beside */}
+          <View style={styles.heroCard}>
+            <TouchableOpacity
+              onPress={onShowAlbumImage}
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Agrandir la couverture"
+              accessibilityActions={browseActions}
+              onAccessibilityAction={({nativeEvent}) =>
+                onBrowse?.(nativeEvent.actionName === 'next' ? 1 : -1)
+              }
+              style={styles.heroCover}>
+              <CoverImage item={album} category={1} style={coverStyle} />
+            </TouchableOpacity>
+            <View testID="hero-infos" style={styles.heroInfos}>
+              {album.NOM_SERIE && serieLabel ? (
+                <TouchableOpacity
+                  testID="hero-serie"
+                  disabled={!!dontShowSerieScreen}
+                  onPress={onShowSerieScreen}
+                  accessibilityRole={dontShowSerieScreen ? 'text' : 'link'}
+                  hitSlop={8}
+                  style={styles.serieRow}>
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.serieName,
+                      {color: dontShowSerieScreen ? theme.text : theme.link},
+                    ]}>
+                    {serieLabel}
                   </Text>
-                ) : null}
-              </View>
-            ) : null}
-            {filteredComments().length > 0 ? (
-              <TouchableOpacity
-                onPress={onShowComments}
-                style={[styles.heroPill, {backgroundColor: theme.chip}]}>
-                <Icon
-                  name="BDovoreIcons/comments"
-                  size={16}
-                  color={theme.text}
-                />
-                <Text style={[styles.heroPillValue, {color: theme.text}]}>
-                  {filteredComments().length} avis
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-            {isAlbumInCollection && global.isConnected ? (
-              <TouchableOpacity
-                onPress={() => setShowUserComment(true)}
-                testID="user-rating-pill"
+                  {dontShowSerieScreen ? null : (
+                    <Icon name="chevron-right" size={20} color={theme.link} />
+                  )}
+                </TouchableOpacity>
+              ) : null}
+              <Text
+                testID="hero-title"
                 style={[
-                  styles.heroPill,
-                  getUserRating() != null
-                    ? // Readable on any cover: the red star and border tell
-                      // it is the user's own rating, the text stays neutral
-                      [
-                        styles.userRatingPill,
-                        {
-                          backgroundColor: theme.chip,
-                          borderColor: theme.accent,
-                        },
-                      ]
-                    : {backgroundColor: theme.accent},
+                  styles.heroTitle,
+                  title.length > LongTitleLength && styles.heroLongTitle,
+                  {color: theme.text},
                 ]}>
-                {getUserRating() != null ? (
-                  <>
-                    <Icon name="star" size={16} color={theme.accent} />
-                    <Text style={[styles.heroPillValue, {color: theme.text}]}>
-                      {(getUserRating() / 2).toFixed(1)}
-                    </Text>
-                    <Text
-                      style={[styles.heroPillCaption, {color: theme.muted}]}>
-                      ma note
-                    </Text>
-                    <Icon
-                      name="pencil-outline"
-                      size={14}
-                      color={theme.accent}
-                      style={{marginLeft: 6}}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Icon name="star-plus-outline" size={16} color="white" />
-                    <Text style={[styles.heroPillValue, {color: 'white'}]}>
-                      Noter
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            ) : null}
+                {title}
+              </Text>
+              {album.NUM_TOME > 0 && !isVolumeTitle ? (
+                <Text style={[styles.heroText, {color: theme.text}]}>
+                  {getTomeLabel()}
+                </Text>
+              ) : null}
+              {album.MOYENNE_NOTE_TOME || filteredComments().length > 0 ? (
+                <View style={styles.heroRating}>
+                  {album.MOYENNE_NOTE_TOME ? (
+                    <View style={styles.heroRatingItem}>
+                      <Icon
+                        name="star"
+                        size={18}
+                        color={CommonStyles.ratingStarColor.color}
+                      />
+                      <Text style={[styles.heroValue, {color: theme.text}]}>
+                        {(parseFloat(album.MOYENNE_NOTE_TOME) / 2).toFixed(1)}
+                      </Text>
+                      {album.NB_NOTE_TOME > 0 ? (
+                        <Text style={{color: theme.text}}>
+                          ({album.NB_NOTE_TOME})
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {filteredComments().length > 0 ? (
+                    <TouchableOpacity
+                      testID="hero-comments"
+                      onPress={onShowComments}
+                      accessibilityRole="button"
+                      hitSlop={{top: 12, bottom: 12, left: 6, right: 12}}
+                      style={styles.heroRatingItem}>
+                      <Icon
+                        name="BDovoreIcons/comments"
+                        size={16}
+                        color={theme.link}
+                      />
+                      <Text style={[styles.heroValue, {color: theme.link}]}>
+                        {filteredComments().length} avis
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
           </View>
-        </View>
 
-        <CollapsableSection sectionName="Collection" icon="bookshelf">
-          <View
-            flexDirection="row"
-            style={{
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flex: 1,
-            }}>
+          {/* Status of the album, and own rating once in the collection */}
+          <View style={styles.heroButtons}>
             <AlbumMarkers
-              style={{flex: 0, width: '100%', marginBottom: -10}}
+              part="status"
+              style={styles.heroStatus}
               item={album}
               reduceMode={false}
               showExclude={
@@ -916,8 +942,39 @@ function AlbumSheet({
               }
               refreshCallback={onRefresh}
             />
+            {isAlbumInCollection && global.isConnected ? (
+              <StatusButton
+                testID="user-rating"
+                icon={userRating != null ? 'star' : 'star-plus-outline'}
+                iconColor={theme.link}
+                text={
+                  userRating != null
+                    ? 'Ma note : ' + (userRating / 2).toFixed(1)
+                    : 'Noter'
+                }
+                onPress={() => setShowUserComment(true)}
+              />
+            ) : null}
           </View>
-          {isAlbumInCollection ? (
+        </View>
+
+        {isAlbumInCollection ? (
+          <CollapsableSection sectionName="Collection" icon="bookshelf">
+            <View
+              flexDirection="row"
+              style={{
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flex: 1,
+              }}>
+              <AlbumMarkers
+                style={{flex: 0, width: '100%', marginBottom: -10}}
+                part="copy"
+                item={album}
+                reduceMode={false}
+                refreshCallback={onRefresh}
+              />
+            </View>
             <CopyDetailsToggle
               expanded={showMore}
               onPress={onToggleCopyDetails}
@@ -928,260 +985,255 @@ function AlbumSheet({
                 isBorrowed,
               })}
             />
-          ) : null}
-          {showMore ? <View style={{marginTop: 5}} /> : null}
-          {showMore &&
-          isBorrowed &&
-          (borrower || borrowerEmail || showBorrowerInfos) ? (
-            <View style={styles.attributeRow}>
-              <Text style={CommonStyles.defaultText}>Emprunteur :</Text>
-              <AttributeInput
-                multiline={false}
-                status={saveStatus('borrower')}
-                placeholder="Nom"
-                numberOfLines={1}
-                editable
-                autoComplete="name"
-                textContentType="none"
-                autoCapitalize="sentences"
-                style={styles.attributeInput}
-                onChangeText={name => {
-                  onEdited('borrower');
-                  setBorrower(name);
-                  setShowBorrowerInfos(true);
-                }}
-                onEndEditing={onSaveBorrower}
-                onSubmitEditing={onSaveBorrower}
-                value={borrower}
-                autoFocus={false}
-              />
-              <AttributeInput
-                multiline={false}
-                status={saveStatus('borrowerEmail')}
-                placeholder="Email / Tel"
-                numberOfLines={1}
-                editable
-                autoComplete="email"
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                autoCapitalize="none"
-                style={styles.attributeInput}
-                onChangeText={email => {
-                  onEdited('borrowerEmail');
-                  setBorrowerEmail(email);
-                  setShowBorrowerInfos(true);
-                }}
-                onEndEditing={onSaveBorrowerEmail}
-                onSubmitEditing={onSaveBorrowerEmail}
-                value={borrowerEmail}
-                autoFocus={false}
-              />
-            </View>
-          ) : null}
-          {showMore &&
-          isBorrowed &&
-          !borrower &&
-          !borrowerEmail &&
-          !showBorrowerInfos ? (
-            <Text
-              style={[CommonStyles.linkText, {marginTop: 10}]}
-              onPress={() => setShowBorrowerInfos(true)}>
-              Ajouter les infos emprunteur
-            </Text>
-          ) : null}
-          {showMore && isBorrowed
-            ? renderSaveError(
-                saveStatus('borrower') === 'error' ||
-                  saveStatus('borrowerEmail') === 'error'
-                  ? SaveErrorMessages.borrower
-                  : null,
-              )
-            : null}
-          {showMore ? (
-            // Purchase date and price, on two lines when the screen is narrow
-            <View style={styles.purchaseRow}>
-              <View style={styles.purchaseGroup}>
-                <Text style={CommonStyles.defaultText}>Acheté le :</Text>
-                {Platform.OS === 'ios' ? (
-                  <DateTimePicker
-                    value={Helpers.isoToDate(purchaseDate)}
-                    mode="date"
-                    display="compact"
-                    locale="fr-FR"
-                    maximumDate={new Date()}
-                    themeVariant={global.isDarkMode ? 'dark' : 'light'}
-                    onValueChange={onPurchaseDateChange}
-                    style={{marginLeft: 5}}
-                  />
-                ) : (
-                  <TouchableOpacity
-                    onPress={onShowPurchaseDatePicker}
-                    title="Date d'achat"
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      marginLeft: 5,
-                    }}>
-                    <Text
-                      style={[CommonStyles.defaultText, CommonStyles.linkText]}>
-                      {purchaseDate
-                        ? Helpers.convertDate(purchaseDate)
-                        : 'JJ/MM/AAAA'}
-                    </Text>
-                    {/* The calendar gives way to the saving status */}
+            {showMore ? <View style={{marginTop: 5}} /> : null}
+            {showMore &&
+            isBorrowed &&
+            (borrower || borrowerEmail || showBorrowerInfos) ? (
+              <View style={styles.attributeRow}>
+                <Text style={CommonStyles.defaultText}>Emprunteur :</Text>
+                <AttributeInput
+                  multiline={false}
+                  status={saveStatus('borrower')}
+                  placeholder="Nom"
+                  numberOfLines={1}
+                  editable
+                  autoComplete="name"
+                  textContentType="none"
+                  autoCapitalize="sentences"
+                  style={styles.attributeInput}
+                  onChangeText={name => {
+                    onEdited('borrower');
+                    setBorrower(name);
+                    setShowBorrowerInfos(true);
+                  }}
+                  onEndEditing={onSaveBorrower}
+                  onSubmitEditing={onSaveBorrower}
+                  value={borrower}
+                  autoFocus={false}
+                />
+                <AttributeInput
+                  multiline={false}
+                  status={saveStatus('borrowerEmail')}
+                  placeholder="Email / Tel"
+                  numberOfLines={1}
+                  editable
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  autoCapitalize="none"
+                  style={styles.attributeInput}
+                  onChangeText={email => {
+                    onEdited('borrowerEmail');
+                    setBorrowerEmail(email);
+                    setShowBorrowerInfos(true);
+                  }}
+                  onEndEditing={onSaveBorrowerEmail}
+                  onSubmitEditing={onSaveBorrowerEmail}
+                  value={borrowerEmail}
+                  autoFocus={false}
+                />
+              </View>
+            ) : null}
+            {showMore &&
+            isBorrowed &&
+            !borrower &&
+            !borrowerEmail &&
+            !showBorrowerInfos ? (
+              <Text
+                style={[CommonStyles.linkText, {marginTop: 10}]}
+                onPress={() => setShowBorrowerInfos(true)}>
+                Ajouter les infos emprunteur
+              </Text>
+            ) : null}
+            {showMore && isBorrowed
+              ? renderSaveError(
+                  saveStatus('borrower') === 'error' ||
+                    saveStatus('borrowerEmail') === 'error'
+                    ? SaveErrorMessages.borrower
+                    : null,
+                )
+              : null}
+            {showMore ? (
+              // Purchase date and price, on two lines when the screen is narrow
+              <View style={styles.purchaseRow}>
+                <View style={styles.purchaseGroup}>
+                  <Text style={CommonStyles.defaultText}>Acheté le :</Text>
+                  {Platform.OS === 'ios' ? (
+                    <DateTimePicker
+                      value={Helpers.isoToDate(purchaseDate)}
+                      mode="date"
+                      display="compact"
+                      locale="fr-FR"
+                      maximumDate={new Date()}
+                      themeVariant={global.isDarkMode ? 'dark' : 'light'}
+                      onValueChange={onPurchaseDateChange}
+                      style={{marginLeft: 5}}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      onPress={onShowPurchaseDatePicker}
+                      title="Date d'achat"
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        purchaseDate
+                          ? `Date d'achat : ${Helpers.convertDate(
+                              purchaseDate,
+                            )}`
+                          : "Date d'achat"
+                      }
+                      style={[
+                        styles.dateField,
+                        {
+                          backgroundColor: theme.field,
+                          borderColor:
+                            saveStatus('purchaseDate') === 'error'
+                              ? theme.accent
+                              : 'transparent',
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.dateText,
+                          {color: purchaseDate ? theme.text : theme.muted},
+                        ]}>
+                        {purchaseDate
+                          ? Helpers.convertDate(purchaseDate)
+                          : 'JJ/MM/AAAA'}
+                      </Text>
+                      {/* The calendar gives way to the saving status */}
+                      <SaveStatusIcon
+                        testID="purchase-date-status"
+                        status={saveStatus('purchaseDate')}
+                        style={styles.dateStatus}
+                        idle={
+                          <Icon name="calendar" size={18} color={theme.muted} />
+                        }
+                      />
+                    </TouchableOpacity>
+                  )}
+                  {Platform.OS === 'ios' ? (
                     <SaveStatusIcon
                       testID="purchase-date-status"
                       status={saveStatus('purchaseDate')}
                       style={styles.dateStatus}
-                      idle={
-                        <Icon
-                          name="calendar"
-                          size={18}
-                          color={CommonStyles.markIconDisabled.color}
-                        />
-                      }
+                      idle={<View />}
                     />
-                  </TouchableOpacity>
-                )}
-                {Platform.OS === 'ios' ? (
-                  <SaveStatusIcon
-                    testID="purchase-date-status"
-                    status={saveStatus('purchaseDate')}
-                    style={styles.dateStatus}
-                    idle={<View />}
+                  ) : null}
+                </View>
+                <View style={styles.purchaseGroup}>
+                  <Text style={CommonStyles.defaultText}>Prix/cote :</Text>
+                  <PriceField
+                    value={price}
+                    status={saveStatus('price')}
+                    onChangeText={text => {
+                      onEdited('price');
+                      setPrice(text);
+                      if (
+                        saveStatus('price') === 'invalid' ||
+                        saveStatus('price') === 'error'
+                      ) {
+                        setSaveStatus('price', null);
+                      }
+                    }}
+                    onSave={onSavePrice}
                   />
-                ) : null}
+                </View>
               </View>
-              <View style={styles.purchaseGroup}>
-                <Text style={CommonStyles.defaultText}>Prix/cote :</Text>
-                <PriceField
-                  value={price}
-                  status={saveStatus('price')}
+            ) : null}
+            {showMore && saveStatus('purchaseDate') === 'error'
+              ? renderSaveError(SaveErrorMessages.purchaseDate)
+              : null}
+            {showMore
+              ? renderSaveError(PriceFieldMessages[saveStatus('price')])
+              : null}
+            {showMore && (comment || showComment) ? (
+              <View style={[styles.attributeRow, styles.memoRow]}>
+                <Text style={[CommonStyles.defaultText, styles.memoLabel]}>
+                  Mémo :
+                </Text>
+                <AttributeInput
+                  multiline={true}
+                  status={saveStatus('comment')}
+                  placeholder="Entrez vos remarques ici"
+                  editable
+                  textContentType="none"
+                  autoCapitalize="sentences"
+                  style={styles.attributeInput}
                   onChangeText={text => {
-                    onEdited('price');
-                    setPrice(text);
-                    if (
-                      saveStatus('price') === 'invalid' ||
-                      saveStatus('price') === 'error'
-                    ) {
-                      setSaveStatus('price', null);
-                    }
+                    onEdited('comment');
+                    setComment(text ?? '');
+                    setShowComment(true);
                   }}
-                  onSave={onSavePrice}
+                  onEndEditing={onSaveComment}
+                  returnKeyType="done"
+                  //onSubmitEditing={onSaveComment}
+                  value={comment}
+                  autoFocus={false}
                 />
               </View>
-            </View>
-          ) : null}
-          {showMore && saveStatus('purchaseDate') === 'error'
-            ? renderSaveError(SaveErrorMessages.purchaseDate)
-            : null}
-          {showMore
-            ? renderSaveError(PriceFieldMessages[saveStatus('price')])
-            : null}
-          {showMore && (comment || showComment) ? (
-            <View style={[styles.attributeRow, styles.memoRow]}>
-              <Text style={[CommonStyles.defaultText, styles.memoLabel]}>
-                Mémo :
-              </Text>
-              <AttributeInput
-                multiline={true}
-                status={saveStatus('comment')}
-                placeholder="Entrez vos remarques ici"
-                editable
-                textContentType="none"
-                autoCapitalize="sentences"
-                style={styles.attributeInput}
-                onChangeText={text => {
-                  onEdited('comment');
-                  setComment(text ?? '');
-                  setShowComment(true);
-                }}
-                onEndEditing={onSaveComment}
-                returnKeyType="done"
-                //onSubmitEditing={onSaveComment}
-                value={comment}
-                autoFocus={false}
-              />
-            </View>
-          ) : null}
-          {showMore && !comment && !showComment ? (
-            <Text
-              style={[
-                CommonStyles.linkText,
-                {marginTop: 10, textAlign: 'center'},
-              ]}
-              onPress={() => setShowComment(true)}>
-              Ajouter un mémo privé
-            </Text>
-          ) : null}
-          {showMore && saveStatus('comment') === 'error'
-            ? renderSaveError(SaveErrorMessages.comment)
-            : null}
-        </CollapsableSection>
+            ) : null}
+            {showMore && !comment && !showComment ? (
+              <TouchableOpacity
+                onPress={() => setShowComment(true)}
+                accessibilityRole="button"
+                style={[
+                  styles.actionButton,
+                  styles.memoButton,
+                  {backgroundColor: theme.chip},
+                ]}>
+                <Icon name="note-plus-outline" size={16} color={theme.accent} />
+                <Text style={[styles.actionText, {color: theme.accent}]}>
+                  Ajouter un mémo privé
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {showMore && saveStatus('comment') === 'error'
+              ? renderSaveError(SaveErrorMessages.comment)
+              : null}
+          </CollapsableSection>
+        ) : null}
 
         <CollapsableSection
           sectionName="Infos Album"
           icon="information-outline">
-          {/* Header: serie with tome, genre and N&B tags */}
-          <TouchableOpacity
-            disabled={!!dontShowSerieScreen}
-            onPress={onShowSerieScreen}
-            style={styles.serieRow}>
-            <Text
-              style={[
-                styles.serieName,
-                {color: dontShowSerieScreen ? theme.text : theme.accent},
-              ]}>
-              {album.NOM_SERIE}
-            </Text>
-            {dontShowSerieScreen ? null : (
-              <Icon name="chevron-right" size={20} color={theme.accent} />
-            )}
-          </TouchableOpacity>
-          <View style={styles.tags}>
-            {album.NUM_TOME > 0 ? (
-              <Text
-                style={[
-                  styles.tag,
-                  styles.tagStrong,
-                  {backgroundColor: theme.chip, color: theme.text},
-                ]}>
-                {getTomeLabel()}
-              </Text>
-            ) : null}
-            {album.NOM_GENRE ? (
-              <Text
-                style={[
-                  styles.tag,
-                  {backgroundColor: theme.chip, color: theme.text},
-                ]}>
-                {album.NOM_GENRE}
-              </Text>
-            ) : null}
-            {Helpers.isAlbumBW(album) ? (
-              <Text
-                style={[
-                  styles.tag,
-                  {backgroundColor: theme.chip, color: theme.text},
-                ]}>
-                N&B
-              </Text>
-            ) : null}
-            {albumEditionsData.length > 1 ? (
-              <TouchableOpacity
-                onPress={onShowEditionsChooser}
-                style={[styles.chipButton, {backgroundColor: theme.activeBg}]}>
-                <Icon name="layers-outline" size={14} color={theme.accent} />
-                <Text style={[styles.chipButtonText, {color: theme.accent}]}>
-                  {albumEditionsData.length} éditions
+          {/* Authors (one line per role), with the genre and the editions beside */}
+          <View style={styles.authorsRow}>
+            <View style={styles.authorsColumn}>{renderAuthorRows()}</View>
+            <View style={styles.tagsColumn}>
+              {album.NOM_GENRE ? (
+                <Text
+                  style={[
+                    styles.tag,
+                    {backgroundColor: theme.chip, color: theme.text},
+                  ]}>
+                  {album.NOM_GENRE}
                 </Text>
-                <Icon name="chevron-down" size={16} color={theme.accent} />
-              </TouchableOpacity>
-            ) : null}
+              ) : null}
+              {Helpers.isAlbumBW(album) ? (
+                <Text
+                  style={[
+                    styles.tag,
+                    {backgroundColor: theme.chip, color: theme.text},
+                  ]}>
+                  N&B
+                </Text>
+              ) : null}
+              {albumEditionsData.length > 1 ? (
+                <TouchableOpacity
+                  onPress={onShowEditionsChooser}
+                  style={[
+                    styles.chipButton,
+                    {backgroundColor: theme.activeBg},
+                  ]}>
+                  <Icon name="layers-outline" size={14} color={theme.accent} />
+                  <Text style={[styles.chipButtonText, {color: theme.accent}]}>
+                    {albumEditionsData.length} éditions
+                  </Text>
+                  <Icon name="chevron-down" size={16} color={theme.accent} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
-
-          {/* Authors: one line per role */}
-          {renderAuthorRows()}
 
           {/* Edition details */}
           {renderDetails()}
@@ -1287,47 +1339,61 @@ function AlbumSheet({
 
 const styles = StyleSheet.create({
   hero: {
-    alignItems: 'center',
-    paddingTop: 16,
-    paddingBottom: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
     paddingHorizontal: 12,
+    gap: 12,
     overflow: 'hidden',
+  },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
   heroCover: {
-    borderRadius: 6,
+    borderRadius: 8,
     overflow: 'hidden',
   },
-  heroTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginTop: 14,
+  heroInfos: {
+    flex: 1,
+    gap: 5,
   },
-  heroPills: {
+  heroTitle: {
+    fontSize: 22,
+    lineHeight: 27,
+    fontWeight: '700',
+  },
+  heroLongTitle: {
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  heroText: {
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  heroRating: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 10,
+    alignItems: 'center',
+    columnGap: 14,
+    rowGap: 4,
   },
-  userRatingPill: {
-    borderWidth: 1,
-  },
-  heroPill: {
+  heroRatingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 32,
-    borderRadius: 16,
-    paddingHorizontal: 12,
+    gap: 4,
   },
-  heroPillValue: {
+  heroValue: {
     fontSize: 15,
     fontWeight: '700',
-    marginLeft: 4,
   },
-  heroPillCaption: {
-    fontSize: 12,
-    marginLeft: 6,
+  heroButtons: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  heroStatus: {
+    flexShrink: 1,
   },
   serieRow: {
     flexDirection: 'row',
@@ -1336,7 +1402,7 @@ const styles = StyleSheet.create({
   },
   serieName: {
     flexShrink: 1,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '700',
   },
   tags: {
@@ -1354,11 +1420,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  tagStrong: {
-    fontWeight: '700',
+  authorsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
   },
-  authors: {
-    marginTop: 12,
+  authorsColumn: {
+    flex: 1,
+  },
+  tagsColumn: {
+    maxWidth: '50%',
+    alignItems: 'flex-end',
+    gap: 6,
+    marginTop: 4,
   },
   authorRow: {
     paddingVertical: 4,
@@ -1393,6 +1467,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  // As the price beside (see PriceField)
+  dateField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    marginLeft: 8,
+    paddingLeft: 8,
+    paddingRight: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  dateText: {fontSize: 15},
   dateStatus: {
     width: 20,
     marginLeft: 2,
@@ -1474,6 +1560,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
+  memoButton: {alignSelf: 'center', marginTop: 10},
   actionText: {
     fontSize: 13,
     fontWeight: '600',

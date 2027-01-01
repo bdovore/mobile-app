@@ -31,44 +31,31 @@ import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 
 import {Icon} from './Icon';
 import {SectionHeaderColors} from './SectionHeader';
-import {getMenuTheme} from '../styles/MenuTheme';
 
-const Labels = {
-  album: {name: 'Album', previous: 'Album précédent', next: 'Album suivant'},
-  serie: {name: 'Série', previous: 'Série précédente', next: 'Série suivante'},
-};
-
-// Position among the sheets gone through (see SwipePager), with the buttons to
-// change. 'onHeader': small, to be put on a SectionHeader.
-export function PagerBar({position, count, onChange, type, onHeader = false}) {
-  const theme = getMenuTheme();
-  const labels = Labels[type];
-  const color = onHeader ? SectionHeaderColors.text : theme.text;
+// Position among the series gone through (see SwipePager), with the buttons to
+// change: small, to be put on a SectionHeader
+export function PagerBar({position, count, onChange}) {
   const button = (direction, icon, label, disabled) => (
     <TouchableOpacity
       onPress={() => onChange(direction)}
       disabled={disabled}
-      hitSlop={onHeader ? {top: 6, bottom: 8, left: 6, right: 6} : 6}
+      hitSlop={{top: 6, bottom: 8, left: 6, right: 6}}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{disabled}}
-      style={[
-        onHeader ? styles.headerButton : styles.button,
-        !onHeader && {backgroundColor: theme.chip},
-        disabled && styles.disabled,
-      ]}>
-      <Icon name={icon} size={onHeader ? 18 : 22} color={color} />
+      style={[styles.button, disabled && styles.disabled]}>
+      <Icon name={icon} size={18} color={SectionHeaderColors.text} />
     </TouchableOpacity>
   );
   return (
-    <View style={[styles.bar, !onHeader && styles.sheetBar]}>
-      {button(-1, 'chevron-left', labels.previous, position === 1)}
+    <View style={styles.bar}>
+      {button(-1, 'chevron-left', 'Série précédente', position === 1)}
       <Text
-        accessibilityLabel={`${labels.name} ${position} sur ${count}`}
-        style={[onHeader ? styles.headerText : styles.text, {color}]}>
+        accessibilityLabel={`Série ${position} sur ${count}`}
+        style={styles.text}>
         {position} / {count}
       </Text>
-      {button(1, 'chevron-right', labels.next, position === count)}
+      {button(1, 'chevron-right', 'Série suivante', position === count)}
     </View>
   );
 }
@@ -78,15 +65,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  sheetBar: {marginTop: 12},
   button: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerButton: {
     width: 28,
     height: 24,
     borderRadius: 8,
@@ -96,17 +75,11 @@ const styles = StyleSheet.create({
   },
   disabled: {opacity: 0.35},
   text: {
-    minWidth: 72,
-    marginHorizontal: 8,
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  headerText: {
     minWidth: 52,
     marginHorizontal: 6,
     fontSize: 13,
     fontWeight: '700',
     textAlign: 'center',
+    color: SectionHeaderColors.text,
   },
 });

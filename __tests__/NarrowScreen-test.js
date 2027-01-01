@@ -59,7 +59,8 @@ describe('marqueurs', () => {
   });
 });
 
-it('fait tenir la date d’achat et le prix sur une ligne', () => {
+// Sur 360 dp, les deux champs passent sur deux lignes (voir purchaseRow)
+it('fait tenir la date d’achat et le prix sur une ligne à partir de 384 dp', () => {
   const tree = render(
     <PriceField value="" onChangeText={() => {}} onSave={() => {}} />,
   );
@@ -77,8 +78,10 @@ it('fait tenir la date d’achat et le prix sur une ligne', () => {
     suffix.marginLeft +
     suffix.width +
     suffix.marginRight;
-  // Largeurs mesurées sur l'émulateur : « Acheté le : » 64, date 75,
-  // calendrier 22, « Prix/cote : » 64, écart 10, marge de la date 5
-  const row = 64 + 5 + 75 + 22 + 10 + 64 + priceField;
-  expect(row).toBeLessThanOrEqual(AvailableWidth - 4);
+  const borders = 2;
+  // Largeurs mesurées sur l'émulateur : « Acheté le : » 64, « Prix/cote : » 64,
+  // écart 10, champ de la date 123 (marge 8, bordures 2, marges internes 12,
+  // date 79, calendrier 22)
+  const row = 64 + 123 + 10 + 64 + priceField + borders;
+  expect(row).toBeLessThanOrEqual(AvailableWidth + (384 - 360));
 });

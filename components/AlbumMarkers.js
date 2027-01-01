@@ -36,6 +36,7 @@ import CollectionManager from '../api/CollectionManager';
 import {useProcessingFlags} from '../hooks/useProcessingFlags';
 import {useLatestCallback} from '../hooks/useLatestCallback';
 import {MarkerButton} from './MarkerButton';
+import {StatusButton} from './StatusButton';
 import {hideUndoToast, notifyUndone, showUndoToast} from './UndoToast';
 import {
   GridColors,
@@ -52,6 +53,9 @@ export function AlbumMarkers({
   showExclude,
   showOwn = true,
   gridMode = false,
+  // Album sheet: 'status' for the buttons "J'ai", "Je veux" and
+  // "Ignorer", 'copy' for the markers of the copy owned. All by default
+  part,
   availableWidth,
   onMorePress,
   refreshCallback = () => {},
@@ -347,20 +351,28 @@ export function AlbumMarkers({
     onPressCb,
     isCheckedCb = () => {},
     enabledColor = CommonStyles.markIconEnabled,
-  }) => (
-    <MarkerButton
-      icon={iconDisabled}
-      checkedIcon={iconEnabled}
-      text={text}
-      checked={!!isCheckedCb()}
-      tone={
-        enabledColor === CommonStyles.markWishIconEnabled ? 'accent' : 'success'
-      }
-      processing={isProcessing(name)}
-      onPress={onPressCb}
-      iconStyle={iconStyle}
-    />
-  );
+    primary,
+  }) => {
+    const Button = part === 'status' ? StatusButton : MarkerButton;
+    return (
+      <Button
+        key={name}
+        primary={primary}
+        icon={iconDisabled}
+        checkedIcon={iconEnabled}
+        text={text}
+        checked={!!isCheckedCb()}
+        tone={
+          enabledColor === CommonStyles.markWishIconEnabled
+            ? 'accent'
+            : 'success'
+        }
+        processing={isProcessing(name)}
+        onPress={onPressCb}
+        iconStyle={iconStyle}
+      />
+    );
+  };
 
   if (gridMode) {
     // Icon-only markers displayed over the cover. Secondary markers are available
@@ -430,6 +442,57 @@ export function AlbumMarkers({
     );
   }
 
+  const statusMarkers = (
+    <>
+      {showOwn
+        ? renderMarker({
+            name: 'own',
+            iconEnabled: 'check-bold',
+            iconDisabled: part === 'status' ? 'plus' : 'check',
+            primary: true,
+            text: "J'ai",
+            onPressCb: onGotIt,
+            isCheckedCb: () => isAlbumInCollection,
+          })
+        : null}
+
+      {album.FLG_ACHAT === 'O' || !isAlbumInCollection
+        ? renderMarker({
+            name: 'wish',
+            iconEnabled: 'heart',
+            iconDisabled: 'heart-outline',
+            text: 'Je veux',
+            onPressCb: onWantIt,
+            isCheckedCb: () => album.FLG_ACHAT === 'O',
+            enabledColor: CommonStyles.markWishIconEnabled,
+          })
+        : null}
+
+      {showExclude &&
+      !isAlbumInCollection &&
+      !CollectionManager.isAlbumInWishlist(album)
+        ? renderMarker({
+            name: 'excluded',
+            iconEnabled: 'cancel',
+            iconDisabled: 'cancel',
+            iconStyle: {fontWeight: 'bold'},
+            text: 'Ignorer',
+            onPressCb: onExcludeIt,
+            isCheckedCb: () => CollectionManager.isAlbumExcluded(album),
+            enabledColor: CommonStyles.markWishIconEnabled,
+          })
+        : null}
+    </>
+  );
+
+  if (part === 'status') {
+    return (
+      <View style={[{flexDirection: 'row', gap: 8}, style]}>
+        {statusMarkers}
+      </View>
+    );
+  }
+
   return (
     <View style={[{flexDirection: 'column'}, style]}>
       <ScrollView
@@ -444,43 +507,7 @@ export function AlbumMarkers({
         style={{alignSelf: 'center'}}
         contentContainerStyle={{}}>
         <View style={[{flexDirection: 'row', justifyContent: 'center'}]}>
-          {showOwn
-            ? renderMarker({
-                name: 'own',
-                iconEnabled: 'check-bold',
-                iconDisabled: 'check',
-                text: "J'ai",
-                onPressCb: onGotIt,
-                isCheckedCb: () => isAlbumInCollection,
-              })
-            : null}
-
-          {album.FLG_ACHAT === 'O' || !isAlbumInCollection
-            ? renderMarker({
-                name: 'wish',
-                iconEnabled: 'heart',
-                iconDisabled: 'heart-outline',
-                text: 'Je veux',
-                onPressCb: onWantIt,
-                isCheckedCb: () => album.FLG_ACHAT === 'O',
-                enabledColor: CommonStyles.markWishIconEnabled,
-              })
-            : null}
-
-          {showExclude &&
-          !isAlbumInCollection &&
-          !CollectionManager.isAlbumInWishlist(album)
-            ? renderMarker({
-                name: 'excluded',
-                iconEnabled: 'cancel',
-                iconDisabled: 'cancel',
-                iconStyle: {fontWeight: 'bold'},
-                text: 'Ignorer',
-                onPressCb: onExcludeIt,
-                isCheckedCb: () => CollectionManager.isAlbumExcluded(album),
-                enabledColor: CommonStyles.markWishIconEnabled,
-              })
-            : null}
+          {part !== 'copy' ? statusMarkers : null}
 
           {!reduceMode ? (
             <View style={{flexDirection: 'row'}}>

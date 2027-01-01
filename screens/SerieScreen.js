@@ -172,8 +172,6 @@ function SerieScreen({route, navigation}) {
           fetchDelay={index === opened.listIndex ? 0 : BROWSE_FETCH_DELAY}
           pager={
             <PagerBar
-              type="serie"
-              onHeader={true}
               position={index + 1}
               count={series.length}
               onChange={change}
