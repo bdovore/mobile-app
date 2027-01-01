@@ -28,6 +28,7 @@
 
 import * as APIManager from '../api/APIManager';
 import * as AuthManager from '../api/AuthManager';
+import {getCopyDetailParams, parseCopyDetail} from '../api/CopyDetails';
 import * as Helpers from '../api/Helpers';
 import {
   deleteLocalDatabase,
@@ -42,6 +43,9 @@ const AlbumSchema = {
   DTE_PARUTION: 'string?',
   EAN_EDITION: 'string?',
   EMAIL_PRET: 'string?',
+  ETAGERE: 'string?',
+  ETAT: 'int?',
+  FLG_A_VENDRE: 'string?',
   FLG_ACHAT: 'string?',
   FLG_CADEAU: 'string?',
   FLG_DEDICACE: 'string?',
@@ -51,6 +55,7 @@ const AlbumSchema = {
   FLG_NUM: 'string?',
   FLG_PRET: 'string?',
   FLG_TETE: 'string?',
+  FLG_TIRAGE_LIMITE: 'string?',
   FLG_TYPE_TOME: 'string?',
   HISTOIRE_TOME: 'string?',
   ID_COLLECTION: 'int?',
@@ -71,6 +76,7 @@ const AlbumSchema = {
   USER_NOTE: 'int?',
   USER_COMMENT: 'string?',
   NB_NOTE_TOME: 'int?',
+  NB_TIRAGE: 'int?',
   NBR_USER_ID_TOME: 'int?',
   NOM_COLLECTION: 'string?',
   NOM_EDITEUR: 'string?',
@@ -78,11 +84,13 @@ const AlbumSchema = {
   NOM_GENRE: 'string?',
   NOM_PRET: 'string?',
   NOM_SERIE: 'string?',
+  NUM_EXEMPLAIRE: 'string?',
   NUM_TOME: 'string?',
   ORIGINE: 'string?',
   PRIX_BDNET: 'string?',
   TITRE_TOME: 'string?',
   USER_ID: 'string?',
+  VENDEUR: 'string?',
   annee_achat: 'string?',
   coapseudo: 'string?',
   comment: 'string?',
@@ -197,6 +205,13 @@ const ResetAlbumValues = {
   FLG_NUM: 'N',
   FLG_PRET: 'N',
   FLG_TETE: 'N',
+  ETAGERE: null,
+  ETAT: null,
+  VENDEUR: null,
+  FLG_A_VENDRE: 'N',
+  FLG_TIRAGE_LIMITE: 'N',
+  NUM_EXEMPLAIRE: null,
+  NB_TIRAGE: null,
 };
 
 class CCollectionManager {
@@ -1169,17 +1184,21 @@ class CCollectionManager {
       });
       // Note: the request is built from the collection entry which holds all the
       // up-to-date flags (the given album may be a stale copy, e.g. a screen state)
-      this.updateAlbumEdition(colAlb, result => {
-        if (result.error) {
-          global.db.write(() => {
-            album[flagName] = flag ? 'N' : 'O';
-            colAlb[flagName] = flag ? 'N' : 'O';
-          });
-        }
-        if (callback) {
-          callback(result);
-        }
-      });
+      this.updateAlbumEdition(
+        colAlb,
+        result => {
+          if (result.error) {
+            global.db.write(() => {
+              album[flagName] = flag ? 'N' : 'O';
+              colAlb[flagName] = flag ? 'N' : 'O';
+            });
+          }
+          if (callback) {
+            callback(result);
+          }
+        },
+        [flagName],
+      );
     } catch (error) {
       console.debug(error);
       if (callback) {
@@ -1298,17 +1317,21 @@ class CCollectionManager {
       });
       // Note: the request is built from the collection entry which holds all the
       // up-to-date flags (the given album may be a stale copy, e.g. a screen state)
-      this.updateAlbumEdition(colAlb, result => {
-        if (result.error) {
-          global.db.write(() => {
-            album[attribute] = prevValue;
-            colAlb[attribute] = prevValue;
-          });
-        }
-        if (callback) {
-          callback(result);
-        }
-      });
+      this.updateAlbumEdition(
+        colAlb,
+        result => {
+          if (result.error) {
+            global.db.write(() => {
+              album[attribute] = prevValue;
+              colAlb[attribute] = prevValue;
+            });
+          }
+          if (callback) {
+            callback(result);
+          }
+        },
+        [attribute],
+      );
     } catch (error) {
       console.debug(error);
       if (callback) {
@@ -1341,24 +1364,40 @@ class CCollectionManager {
     this.setAlbumAttribute(album, 'cote', price, callback);
   }
 
+  // Changes a private detail of the copy (see CopyDetailParams), an empty value
+  // clearing it. An invalid value is neither saved nor sent.
+  setAlbumCopyDetail(album, field, value, callback = null) {
+    let detail;
+    try {
+      detail = parseCopyDetail(field, value);
+    } catch (error) {
+      callback?.({error: error.message});
+      return;
+    }
+    this.setAlbumAttribute(album, field, detail, callback);
+  }
+
   // Sends the changes of an album to the server, one request at a time for
   // an edition: each request sends the whole state of the album, and a later
   // one arriving first would make the server keep an older state. The
   // changes asked while a request is pending are sent after it in a single
   // request, with the latest state of the album (or fail with it).
-  updateAlbumEdition(album, callback = null) {
+  // 'fields' are the changed ones: the details of the copy are only sent if
+  // they are among them (see getCopyDetailParams).
+  updateAlbumEdition(album, callback = null, fields = []) {
     const key = String(album.ID_EDITION);
     const update = this.editionUpdates.get(key);
     if (update) {
-      update.next = update.next ?? {callbacks: []};
+      update.next = update.next ?? {callbacks: [], fields: new Set()};
       update.next.album = album;
       update.next.callbacks.push(callback);
+      fields.forEach(field => update.next.fields.add(field));
       return;
     }
-    this.sendAlbumEdition(key, album, [callback]);
+    this.sendAlbumEdition(key, album, [callback], fields);
   }
 
-  sendAlbumEdition(key, album, callbacks) {
+  sendAlbumEdition(key, album, callbacks, fields) {
     const update = {next: null};
     this.editionUpdates.set(key, update);
     let finished = false;
@@ -1381,7 +1420,7 @@ class CCollectionManager {
         }
       }
       if (next && !result.error) {
-        this.sendAlbumEdition(key, next.album, next.callbacks);
+        this.sendAlbumEdition(key, next.album, next.callbacks, next.fields);
       } else {
         this.editionUpdates.delete(key);
       }
@@ -1427,6 +1466,7 @@ class CCollectionManager {
         ...(album.DATE_ACHAT
           ? {date_achat: album.DATE_ACHAT.substring(0, 10)}
           : {}),
+        ...getCopyDetailParams(album, fields),
       },
     );
   }

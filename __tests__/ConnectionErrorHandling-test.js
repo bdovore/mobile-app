@@ -507,6 +507,21 @@ describe('updateCollection', () => {
       });
     });
 
+    it('sends the private texts of the copy in the POST body', async () => {
+      server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
+      const texts = {
+        etagere: 'Salon – B3',
+        vendeur: 'Bulles & Cie',
+        num_exemplaire: '042',
+      };
+      APIManager.updateAlbumInCollection(12, jest.fn(), {...texts, etat: '5'});
+      await flush();
+      const [url, init] = lastRequest();
+      expect(url).not.toMatch(/etagere|vendeur|num_exemplaire/);
+      expect(url).toContain('etat=5');
+      expect(Object.fromEntries(new URLSearchParams(init.body))).toEqual(texts);
+    });
+
     it('sends an emptied comment, so that the server clears it', async () => {
       server.dataResponses = [jsonResponse({error: '', timestamp: 77})];
       APIManager.updateAlbumInCollection(12, jest.fn(), {comment: ''});
